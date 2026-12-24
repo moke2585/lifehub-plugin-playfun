@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "pageId": "play",
+  "title": "对局中",
+  "nodes": [
+    {
+      "type": "title",
+      "text": "对局中",
+      "level": 2
+    },
+    {
+      "type": "text",
+      "text": "旧宿主降级视图：使用下方方向按钮操作棋盘，升级 LifeHub 可体验滑动与动效舞台。"
+    },
+    {
+      "type": "metrics",
+      "sourceId": "play_state"
+    },
+    {
+      "type": "recordList",
+      "sourceId": "play_state",
+      "emptyTitle": "暂无对局",
+      "emptyMessage": "请从游戏详情或联机房间开始一局。"
+    },
+    {
+      "type": "button",
+      "label": "向上滑动",
+      "emphasis": "primary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "up"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "向下滑动",
+      "emphasis": "primary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "down"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "向左滑动",
+      "emphasis": "primary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "left"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "向右滑动",
+      "emphasis": "primary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "right"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "撤销一步",
+      "emphasis": "secondary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_undo"
+      }
+    },
+    {
+      "type": "button",
+      "label": "重新开始",
+      "emphasis": "secondary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_restart",
+        "confirm": {
+          "title": "重新开始",
+          "message": "当前进度会被清空，确定重新开始这一局？",
+          "confirmLabel": "重新开始",
+          "cancelLabel": "取消"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "结束本局",
+      "emphasis": "secondary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_end",
+        "confirm": {
+          "title": "结束本局",
+          "message": "结束后本局会写入历史记录，确定结束？",
+          "confirmLabel": "结束",
+          "cancelLabel": "取消"
+        }
+      }
+    },
+    {
+      "type": "button",
+      "label": "返回大厅",
+      "emphasis": "secondary",
+      "action": {
+        "type": "navigate",
+        "pageId": "hub"
+      }
+    }
+  ]
+}

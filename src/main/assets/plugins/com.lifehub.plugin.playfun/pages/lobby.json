@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "pageId": "lobby",
+  "title": "联机房间",
+  "nodes": [
+    {
+      "type": "title",
+      "text": "联机房间",
+      "level": 2
+    },
+    {
+      "type": "text",
+      "text": "双人热点玩法：房主点击「创建房间」，把显示的 IP 与端口告诉对手；对手连接同一热点/局域网后输入 IP 与端口加入。"
+    },
+    {
+      "type": "metrics",
+      "sourceId": "lobby_state"
+    },
+    {
+      "type": "section",
+      "title": "加入房间",
+      "children": [
+        {
+          "type": "input",
+          "id": "host",
+          "label": "房主 IP",
+          "placeholder": "例如 192.168.43.1"
+        },
+        {
+          "type": "input",
+          "id": "port",
+          "label": "端口",
+          "placeholder": "例如 19090"
+        },
+        {
+          "type": "button",
+          "label": "加入房间",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_join"
+          }
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "title": "房间操作",
+      "children": [
+        {
+          "type": "button",
+          "label": "创建房间",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_create"
+          }
+        },
+        {
+          "type": "button",
+          "label": "刷新状态",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_refresh"
+          }
+        },
+        {
+          "type": "button",
+          "label": "准备并开始对局",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_start"
+          }
+        },
+        {
+          "type": "button",
+          "label": "离开房间",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_leave"
+          }
+        }
+      ]
+    },
+    {
+      "type": "recordList",
+      "sourceId": "lobby_state",
+      "emptyTitle": "尚未创建房间",
+      "emptyMessage": "点击「创建房间」，或输入 IP 与端口加入。"
+    },
+    {
+      "type": "button",
+      "label": "返回大厅",
+      "emphasis": "secondary",
+      "action": {
+        "type": "navigate",
+        "pageId": "hub"
+      }
+    }
+  ]
+}

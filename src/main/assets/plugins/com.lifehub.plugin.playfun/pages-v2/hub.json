@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "pageId": "hub",
+  "title": "玩趣",
+  "topBarActions": [
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    },
+    {
+      "icon": "settings",
+      "contentDescription": "设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "settings"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "title",
+      "text": "玩趣",
+      "level": 1
+    },
+    {
+      "type": "text",
+      "text": "轻松小游戏合集：单人解谜随时来一局，双人热点竞速一决高下。"
+    },
+    {
+      "type": "metrics",
+      "sourceId": "hub_games"
+    },
+    {
+      "type": "section",
+      "title": "筛选",
+      "children": [
+        {
+          "type": "chips",
+          "id": "filter_players",
+          "label": "人数",
+          "options": [
+            {"label": "全部", "value": "all"},
+            {"label": "单人", "value": "single"},
+            {"label": "双人热点", "value": "lan"}
+          ],
+          "defaultValue": "all",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.hub_filter"
+          }
+        },
+        {
+          "type": "chips",
+          "id": "filter_category",
+          "label": "类型",
+          "options": [
+            {"label": "全部", "value": "all"},
+            {"label": "益智", "value": "puzzle"},
+            {"label": "推理", "value": "deduction"},
+            {"label": "棋盘", "value": "board"},
+            {"label": "卡牌", "value": "card"}
+          ],
+          "defaultValue": "all",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.hub_filter"
+          }
+        }
+      ]
+    },
+    {
+      "type": "cardList",
+      "sourceId": "hub_games",
+      "columns": 2,
+      "emptyTitle": "没有符合条件的游戏",
+      "emptyMessage": "换个筛选条件试试，或重置筛选。",
+      "emptyActionLabel": "重置筛选",
+      "emptyAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.hub_reset_filters"
+      }
+    }
+  ]
+}

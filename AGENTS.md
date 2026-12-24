@@ -1,0 +1,46 @@
+# AGENTS.md — 玩趣插件
+
+阅读顺序：本文件 → `README.md` → `CLAUDE.md` → 宿主 [AGENTS.md](https://github.com/moke2585/lifehub/blob/main/AGENTS.md)。本仓库只描述插件侧规则，宿主通用规则以宿主仓库为准。
+
+## 仓库定位
+
+LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主渲染声明式页面与动效舞台，插件通过 `ContentProvider` 提供 manifest、页面、action、data、`lanEvent` 与备份。插件 ID `com.lifehub.plugin.playfun`，Provider authority `com.lifehub.plugin.playfun.provider`。
+
+## 修改原则
+
+- 最小改动；每个任务只触碰完成它所需的代码。
+- 新增或修改的代码写中文注释，解释「为什么」而不是复述代码。
+- 不在插件模块引入宿主 Compose、市场、备份管理器或 Android UI 组件。
+- 页面只改 `pages-v2/`，再运行宿主 `python tools/generate_v1_pages.py` 生成 `pages/`；不要手工编辑生成物。
+- 新游戏通过 `PlayFunGameEngine` + `GameCatalog` 扩展，不改动大厅 / 历史页面的数据结构。
+- 历史记录字段新增要兼容旧记录（`ignoreUnknownKeys` + 默认值），不要破坏 `history` 集合语义。
+
+## 协议与 schema
+
+- 页面 schema：v1/v2 双轨；v1 不得使用 v2 专属节点（`motionBoard`、`switch` 等）；双轨字段、数据源、动作引用必须一致。
+- 插件协议：manifest、`page`、`action`、`data`、`lanEvent`、`export_backup`、`import_backup`；响应 JSON 不超过 512 KiB。
+- 联机消息只通过 `PluginLanEventRequest` / `PluginLanEventResponse` 与 `network.lan` 模型交互；消息体保持小而无敏感信息。
+- 数据 schema：`dataSchemaVersion` 变更时同步 manifest 与 `PlayFunApkStorage.DATA_SCHEMA_VERSION`，并说明迁移方式。
+
+## 安全与隐私
+
+- 不提交 keystore、口令、token 或签名材料；签名只通过 GitHub Secrets 或本机 Gradle 属性注入。
+- 插件不声明 `INTERNET`；双人热点经宿主 `network.lan`，未授权时不影响单人 / 历史 / 设置。
+- 不在日志或错误文案中输出完整棋盘或与玩法无关的个人信息。
+- 修改 provider 调用方校验时必须补测试并说明影响。
+
+## 验证
+
+```powershell
+.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 6 个页面双轨契约）
+.\gradlew.bat :plugins:playfun-apk:assembleDebug
+```
+
+涉及数据写入、备份导入导出、联机流程或 provider 调用方校验的改动，需要在真机上验证对应路径。
+
+## Git 提交
+
+- 一个提交一件事，标题写清做了什么。
+- 格式：`[type]: 内容`，type 使用 `feat` / `fix` / `docs` / `test` / `refactor` / `release`。
+- 不要使用「update」「修改」「fix bug」这类标题。
+- 各插件仓库独立提交，不跨仓库混提交。

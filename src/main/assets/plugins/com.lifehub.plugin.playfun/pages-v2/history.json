@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 2,
+  "pageId": "history",
+  "title": "历史记录",
+  "nodes": [
+    {
+      "type": "title",
+      "text": "历史记录",
+      "level": 2
+    },
+    {
+      "type": "metrics",
+      "sourceId": "history"
+    },
+    {
+      "type": "section",
+      "title": "筛选",
+      "children": [
+        {
+          "type": "chips",
+          "id": "filter_history_mode",
+          "label": "模式",
+          "options": [
+            {"label": "全部", "value": "all"},
+            {"label": "单人", "value": "single"},
+            {"label": "双人热点", "value": "lan"}
+          ],
+          "defaultValue": "all",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.history_filter"
+          }
+        },
+        {
+          "type": "selector",
+          "id": "filter_history_game",
+          "icon": "filter",
+          "label": "游戏",
+          "options": [
+            {"label": "全部游戏", "value": "all"},
+            {"label": "2048", "value": "2048"},
+            {"label": "2048 竞速", "value": "2048_race"}
+          ],
+          "defaultValue": "all",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.history_filter"
+          }
+        }
+      ]
+    },
+    {
+      "type": "cardList",
+      "sourceId": "history",
+      "columns": 2,
+      "emptyTitle": "还没有对局记录",
+      "emptyMessage": "完成一局游戏后，结果会保存在这里。"
+    },
+    {
+      "type": "button",
+      "label": "返回大厅",
+      "emphasis": "secondary",
+      "action": {
+        "type": "navigate",
+        "pageId": "hub"
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 双人联机时调用宿主局域网能力并查询宿主 provider。 -->
+    <queries>
+        <intent>
+            <action android:name="com.lifehub.host.apk.PROVIDER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_plugin_launcher"
+        android:label="@string/plugin_name">
+
+        <meta-data
+            android:name="com.lifehub.plugin.apk.id"
+            android:value="com.lifehub.plugin.playfun" />
+        <meta-data
+            android:name="com.lifehub.plugin.apk.protocol"
+            android:value="2" />
+        <meta-data
+            android:name="com.lifehub.plugin.apk.assets"
+            android:value="plugins/com.lifehub.plugin.playfun" />
+
+        <provider
+            android:name=".PlayFunApkProvider"
+            android:authorities="com.lifehub.plugin.playfun.provider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.lifehub.plugin.apk.PROVIDER" />
+            </intent-filter>
+        </provider>
+    </application>
+
+</manifest>

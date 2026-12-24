@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "pageId": "settings",
+  "title": "设置",
+  "nodes": [
+    {
+      "type": "title",
+      "text": "设置",
+      "level": 2
+    },
+    {
+      "type": "metrics",
+      "sourceId": "settings_state"
+    },
+    {
+      "type": "input",
+      "id": "nickname",
+      "label": "玩家昵称",
+      "placeholder": "双人联机时显示，最多 12 个字"
+    },
+    {
+      "type": "chips",
+      "id": "anim_merge_pulse",
+      "label": "合并 / 弹出脉冲动效",
+      "options": [
+        {
+          "label": "开启",
+          "value": "true"
+        },
+        {
+          "label": "关闭",
+          "value": "false"
+        }
+      ],
+      "defaultValue": "true"
+    },
+    {
+      "type": "chips",
+      "id": "anim_merge_pulse",
+      "label": "合并 / 弹出脉冲动效",
+      "options": [
+        {
+          "label": "开启",
+          "value": "true"
+        },
+        {
+          "label": "关闭",
+          "value": "false"
+        }
+      ],
+      "defaultValue": "true"
+    },
+    {
+      "type": "chips",
+      "id": "anim_spring",
+      "label": "弹性位移动效（关闭后使用平滑滑动）",
+      "options": [
+        {
+          "label": "开启",
+          "value": "true"
+        },
+        {
+          "label": "关闭",
+          "value": "false"
+        }
+      ],
+      "defaultValue": "true"
+    },
+    {
+      "type": "button",
+      "label": "保存设置",
+      "emphasis": "primary",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.settings_save"
+      }
+    },
+    {
+      "type": "section",
+      "title": "数据",
+      "children": [
+        {
+          "type": "button",
+          "label": "清空历史记录",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.settings_clear_history",
+            "confirm": {
+              "title": "清空历史记录",
+              "message": "将删除全部对局历史记录，且无法恢复。确定清空？",
+              "confirmLabel": "清空",
+              "cancelLabel": "取消"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "已存在的 v* 标签"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      # 自 ADR-0016 起本仓库独立构建：通过 Maven 构件依赖宿主发布的插件 SDK，
+      # 无需检出宿主或其他插件仓库；签名密钥仍与宿主统一（四个 Secrets）。
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Make wrapper executable
+        run: chmod +x gradlew
+
+      - name: Validate tag and versions
+        run: python3 .github/scripts/check_versions.py
+
+      # 依赖下载撞上 Maven Central 429 或缓存过期时自动重试，避免每次都要手动重跑。
+      - name: Unit tests and package self-validation
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew testDebugUnitTest --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::第 ${attempt} 次执行失败，30 秒后重试（常见原因：Maven Central 429 或依赖缓存过期）"
+              sleep 30
+            fi
+          done
+          exit 1
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LIFEHUB_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "LIFEHUB_KEYSTORE_BASE64 is not configured" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/lifehub-release.keystore"
+          test -s "$RUNNER_TEMP/lifehub-release.keystore"
+
+      - name: Build signed plugin APK
+        env:
+          LIFEHUB_RELEASE_STORE_FILE: ${{ runner.temp }}/lifehub-release.keystore
+          LIFEHUB_RELEASE_STORE_PASSWORD: ${{ secrets.LIFEHUB_RELEASE_STORE_PASSWORD }}
+          LIFEHUB_RELEASE_KEY_ALIAS: ${{ secrets.LIFEHUB_RELEASE_KEY_ALIAS }}
+          LIFEHUB_RELEASE_KEY_PASSWORD: ${{ secrets.LIFEHUB_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :plugins:playfun-apk:assembleRelease --stacktrace
+
+      - name: Verify APK and write metadata
+        env:
+          APK: apk/build/outputs/apk/release/playfun-apk-release.apk
+          REPO_URL: https://github.com/${{ github.repository }}
+        run: |
+          test -f "$APK"
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
+          SIGNER=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/apksigner.txt" | head -n 1)
+          test -n "$SIGNER"
+          sha256sum "$APK" > "$RUNNER_TEMP/sha256.txt"
+          SHA=$(cut -d' ' -f1 "$RUNNER_TEMP/sha256.txt")
+          echo "$SHA  playfun-apk-release.apk" > "$RUNNER_TEMP/playfun-apk-release.apk.sha256"
+          python3 .github/scripts/write_release_metadata.py \
+            --manifest "src/main/assets/plugins/com.lifehub.plugin.playfun/manifest.json" \
+            --gradle "apk/build.gradle.kts" \
+            --apk "$APK" \
+            --signer "$SIGNER" \
+            --url "$REPO_URL/releases/download/$TAG/playfun-apk-release.apk" \
+            --repo "$REPO_URL" \
+            --tag "$TAG" \
+            --commit "$(git rev-parse HEAD)" \
+            --out "$RUNNER_TEMP/plugin-release.json"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK: apk/build/outputs/apk/release/playfun-apk-release.apk
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "$APK" \
+              "$RUNNER_TEMP/plugin-release.json" \
+              "$RUNNER_TEMP/playfun-apk-release.apk.sha256" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "$APK" \
+              "$RUNNER_TEMP/plugin-release.json" \
+              "$RUNNER_TEMP/playfun-apk-release.apk.sha256" \
+              --title "$TAG" \
+              --notes "玩趣插件 $TAG"
+          fi
