@@ -49,6 +49,16 @@ class TwentyFortyEightEngine(
     override val definition: GameDefinition,
 ) : PlayFunGameEngine {
 
+    override val hasBoardSizeOption: Boolean = true
+
+    override val lanSyncMode: LanSyncMode = LanSyncMode.RACE
+
+    override fun sanitizeBoardSize(value: Int): Int = TwentyFortyEightEngine.sanitizeBoardSize(value)
+
+    override fun singleActiveKey(boardSize: Int): String = statsKey(boardSize)
+
+    override fun detailStatsKey(boardSize: Int): String = statsKey(boardSize)
+
     private enum class Direction { LEFT, RIGHT, UP, DOWN }
 
     private data class SlideOutcome(
@@ -162,7 +172,12 @@ class TwentyFortyEightEngine(
         val singleBest = scoped.filter { it.mode == GameMode.SINGLE }.maxOfOrNull { it.score } ?: 0
         val lanBest = scoped.filter { it.mode == GameMode.LAN_2P }.maxOfOrNull { it.score } ?: 0
         return listOf(
-            PlayFunStat(STAT_BEST, "本规格最高", formatPlayFunScoreOrDash(singleBest)),
+            PlayFunStat(
+                STAT_BEST,
+                "本规格最高",
+                formatPlayFunScoreOrDash(singleBest),
+                PluginDataTone.POSITIVE,
+            ),
             PlayFunStat(STAT_LAN_BEST, "双人最佳", formatPlayFunScoreOrDash(lanBest)),
             PlayFunStat(STAT_PLAYS, "游玩次数", scoped.size.toString()),
         )

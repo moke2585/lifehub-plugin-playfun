@@ -1,8 +1,8 @@
 {
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
-  "version": "1.1.0",
-  "description": "轻松小游戏合集：2048 支持单人解谜与双人热点对战，可选 3×3–6×6 棋盘；支持扫码或输入 IP 快速加入房间，按规格独立统计最高分并记录历史。",
+  "version": "1.2.0",
+  "description": "轻松小游戏合集：2048、中国象棋、五子棋，支持单人人机对战与双人热点对战；支持扫码或输入 IP 快速加入房间，按游戏与规格独立记录战绩。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -43,6 +43,12 @@
       "fileV2": "pages-v2/game_detail.json"
     },
     {
+      "id": "board_detail",
+      "title": "游戏详情",
+      "file": "pages/board_detail.json",
+      "fileV2": "pages-v2/board_detail.json"
+    },
+    {
       "id": "lobby",
       "title": "联机房间",
       "file": "pages/lobby.json",
@@ -55,10 +61,28 @@
       "fileV2": "pages-v2/play.json"
     },
     {
+      "id": "xiangqi_play",
+      "title": "中国象棋",
+      "file": "pages/xiangqi_play.json",
+      "fileV2": "pages-v2/xiangqi_play.json"
+    },
+    {
+      "id": "gomoku_play",
+      "title": "五子棋",
+      "file": "pages/gomoku_play.json",
+      "fileV2": "pages-v2/gomoku_play.json"
+    },
+    {
       "id": "play_options",
       "title": "规格与设置",
       "file": "pages/play_options.json",
       "fileV2": "pages-v2/play_options.json"
+    },
+    {
+      "id": "board_options",
+      "title": "对局设置",
+      "file": "pages/board_options.json",
+      "fileV2": "pages-v2/board_options.json"
     },
     {
       "id": "history",

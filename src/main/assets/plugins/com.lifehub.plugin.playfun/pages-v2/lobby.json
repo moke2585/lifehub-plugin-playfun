@@ -10,7 +10,7 @@
     },
     {
       "type": "text",
-      "text": "双人热点玩法：房主选好棋盘规格并点击「创建房间」，把显示的 IP 与端口告诉对手；对手连接同一热点/局域网后输入 IP 与端口加入，规格与随机序列由房主同步。"
+      "text": "双人热点玩法：房主点击「创建房间」，把显示的 IP、端口或二维码告诉对手；对手连接同一热点/局域网后扫描二维码或输入 IP 与端口加入。"
     },
     {
       "type": "metrics",
@@ -23,35 +23,8 @@
     },
     {
       "type": "section",
-      "title": "棋盘规格（房主选定）",
+      "title": "房间操作",
       "children": [
-        {
-          "type": "segmented",
-          "id": "board_size",
-          "options": [
-            {
-              "label": "3×3",
-              "value": "3x3"
-            },
-            {
-              "label": "4×4",
-              "value": "4x4"
-            },
-            {
-              "label": "5×5",
-              "value": "5x5"
-            },
-            {
-              "label": "6×6",
-              "value": "6x6"
-            }
-          ],
-          "defaultValue": "4x4",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_board_size"
-          }
-        },
         {
           "type": "row",
           "children": [
@@ -61,10 +34,7 @@
               "emphasis": "primary",
               "action": {
                 "type": "host",
-                "actionId": "com.lifehub.plugin.playfun.lobby_create",
-                "params": {
-                  "gameId": "2048"
-                }
+                "actionId": "com.lifehub.plugin.playfun.lobby_create"
               }
             },
             {
@@ -179,7 +149,7 @@
       },
       {
         "type": "text",
-        "text": "双人热点玩法：房主选好棋盘规格并点击「创建房间」，把显示的 IP 与端口告诉对手；对手连接同一热点/局域网后输入 IP 与端口加入，规格与随机序列由房主同步。"
+        "text": "双人热点玩法：房主点击「创建房间」，把显示的 IP、端口或二维码告诉对手；对手连接同一热点/局域网后扫描二维码或输入 IP 与端口加入。"
       },
       {
         "type": "metrics",
@@ -187,35 +157,8 @@
       },
       {
         "type": "section",
-        "title": "棋盘规格（房主选定）",
+        "title": "房间操作",
         "children": [
-          {
-            "type": "segmented",
-            "id": "board_size",
-            "options": [
-              {
-                "label": "3×3",
-                "value": "3x3"
-              },
-              {
-                "label": "4×4",
-                "value": "4x4"
-              },
-              {
-                "label": "5×5",
-                "value": "5x5"
-              },
-              {
-                "label": "6×6",
-                "value": "6x6"
-              }
-            ],
-            "defaultValue": "4x4",
-            "action": {
-              "type": "host",
-              "actionId": "com.lifehub.plugin.playfun.lobby_board_size"
-            }
-          },
           {
             "type": "row",
             "children": [
@@ -225,10 +168,7 @@
                 "emphasis": "primary",
                 "action": {
                   "type": "host",
-                  "actionId": "com.lifehub.plugin.playfun.lobby_create",
-                  "params": {
-                    "gameId": "2048"
-                  }
+                  "actionId": "com.lifehub.plugin.playfun.lobby_create"
                 }
               },
               {

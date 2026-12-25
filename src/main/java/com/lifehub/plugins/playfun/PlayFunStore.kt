@@ -25,7 +25,12 @@ internal object PlayFunStore {
         val record = storage.get(COLLECTION_SETTINGS, SETTINGS_ID) ?: return PlayFunSettings()
         return runCatching { playFunJson.decodeFromString<PlayFunSettings>(record.payload) }
             .getOrDefault(PlayFunSettings())
-            .let { it.copy(boardSize = TwentyFortyEightEngine.sanitizeBoardSize(it.boardSize)) }
+            .let {
+                it.copy(
+                    boardSize = TwentyFortyEightEngine.sanitizeBoardSize(it.boardSize),
+                    lastGameId = GameCatalog.find(it.lastGameId)?.id ?: GameCatalog.ID_2048,
+                )
+            }
     }
 
     fun saveSettings(storage: PluginStorage, settings: PlayFunSettings): PlayFunSettings {
@@ -58,17 +63,12 @@ internal object PlayFunStore {
         )
     }
 
-    /** 兼容旧记录：`2048_race` 归并到 `2048`，补齐 boardSize 与 statsKey。 */
+    /** 兼容旧记录：`2048_race` 归并到 `2048`，并按游戏引擎补齐 boardSize 与 statsKey。 */
     private fun HistoryRecord.normalized(): HistoryRecord {
         val normalizedId = GameCatalog.normalizeId(gameId)
-        val side = if (normalizedId == GameCatalog.ID_2048) {
-            TwentyFortyEightEngine.sanitizeBoardSize(boardSize)
-        } else {
-            boardSize
-        }
-        val key = statsKey.ifBlank {
-            if (normalizedId == GameCatalog.ID_2048) TwentyFortyEightEngine.statsKey(side) else ""
-        }
+        val engine = GameCatalog.engine(normalizedId)
+        val side = engine?.sanitizeBoardSize(boardSize) ?: boardSize
+        val key = statsKey.ifBlank { engine?.detailStatsKey(side) ?: "" }
         return if (normalizedId == gameId && side == boardSize && key == statsKey) {
             this
         } else {
@@ -87,14 +87,9 @@ internal object PlayFunStore {
         note: String = draft.note,
     ): HistoryRecord {
         val gameId = GameCatalog.normalizeId(draft.gameId)
-        val side = if (gameId == GameCatalog.ID_2048) {
-            TwentyFortyEightEngine.sanitizeBoardSize(draft.boardSize)
-        } else {
-            draft.boardSize
-        }
-        val key = draft.statsKey.ifBlank {
-            if (gameId == GameCatalog.ID_2048) TwentyFortyEightEngine.statsKey(side) else ""
-        }
+        val engine = GameCatalog.engine(gameId)
+        val side = engine?.sanitizeBoardSize(draft.boardSize) ?: draft.boardSize
+        val key = draft.statsKey.ifBlank { engine?.detailStatsKey(side) ?: "" }
         val record = HistoryRecord(
             id = UUID.randomUUID().toString(),
             gameId = gameId,
@@ -170,7 +165,14 @@ internal object PlayFunStore {
         val record = storage.get(COLLECTION_ACTIVE, LAN_SESSION_ID) ?: return null
         return runCatching { playFunJson.decodeFromString<LanSession>(record.payload) }
             .getOrNull()
-            ?.let { it.copy(boardSize = TwentyFortyEightEngine.sanitizeBoardSize(it.boardSize)) }
+            ?.let { session ->
+                val gameId = GameCatalog.normalizeId(session.gameId)
+                val engine = GameCatalog.engine(gameId)
+                session.copy(
+                    gameId = gameId,
+                    boardSize = engine?.sanitizeBoardSize(session.boardSize) ?: session.boardSize,
+                )
+            }
     }
 
     fun saveLanSession(storage: PluginStorage, session: LanSession) {

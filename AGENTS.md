@@ -12,7 +12,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 - 新增或修改的代码写中文注释，解释「为什么」而不是复述代码。
 - 不在插件模块引入宿主 Compose、市场、备份管理器或 Android UI 组件。
 - 页面只改 `pages-v2/`，再运行宿主 `python tools/generate_v1_pages.py` 生成 `pages/`；不要手工编辑生成物。
-- 新游戏通过 `PlayFunGameEngine` + `GameCatalog` 扩展，不改动大厅 / 历史页面的数据结构。
+- 新游戏通过 `PlayFunGameEngine` + `GameCatalog` 扩展；2048 类走共享 `play` 页，回合制棋盘游戏需新增 `*_play` 页并在 `PlayFunPlugin.playPageId` 映射，保持大厅 / 历史数据源结构不变。
 - 历史记录字段新增要兼容旧记录（`ignoreUnknownKeys` + 默认值），不要破坏 `history` 集合语义。
 
 ## 协议与 schema
@@ -32,7 +32,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 ## 验证
 
 ```powershell
-.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 7 个页面双轨契约）
+.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 11 个页面双轨契约）
 .\gradlew.bat :plugins:playfun-apk:assembleDebug
 ```
 

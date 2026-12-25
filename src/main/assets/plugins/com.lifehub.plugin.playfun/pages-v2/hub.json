@@ -28,7 +28,7 @@
     },
     {
       "type": "text",
-      "text": "轻松小游戏合集：单人解谜随时来一局，双人热点竞速一决高下。"
+      "text": "轻松小游戏合集：2048、中国象棋、五子棋都支持单人（人机对战）与双人热点对战。"
     },
     {
       "type": "metrics",
@@ -43,9 +43,18 @@
           "id": "filter_players",
           "label": "人数",
           "options": [
-            {"label": "全部", "value": "all"},
-            {"label": "单人", "value": "single"},
-            {"label": "双人热点", "value": "lan"}
+            {
+              "label": "全部",
+              "value": "all"
+            },
+            {
+              "label": "单人",
+              "value": "single"
+            },
+            {
+              "label": "双人热点",
+              "value": "lan"
+            }
           ],
           "defaultValue": "all",
           "action": {
@@ -58,11 +67,26 @@
           "id": "filter_category",
           "label": "类型",
           "options": [
-            {"label": "全部", "value": "all"},
-            {"label": "益智", "value": "puzzle"},
-            {"label": "推理", "value": "deduction"},
-            {"label": "棋盘", "value": "board"},
-            {"label": "卡牌", "value": "card"}
+            {
+              "label": "全部",
+              "value": "all"
+            },
+            {
+              "label": "益智",
+              "value": "puzzle"
+            },
+            {
+              "label": "推理",
+              "value": "deduction"
+            },
+            {
+              "label": "棋盘",
+              "value": "board"
+            },
+            {
+              "label": "卡牌",
+              "value": "card"
+            }
           ],
           "defaultValue": "all",
           "action": {

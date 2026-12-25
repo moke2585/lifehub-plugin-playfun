@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "pageId": "board_detail",
+  "title": "游戏详情",
+  "nodes": [
+    {
+      "type": "title",
+      "text": "游戏详情",
+      "level": 2
+    },
+    {
+      "type": "metrics",
+      "sourceId": "game_detail"
+    },
+    {
+      "type": "recordList",
+      "sourceId": "game_detail",
+      "emptyTitle": "未找到游戏",
+      "emptyMessage": "请返回大厅重新选择游戏。"
+    },
+    {
+      "type": "section",
+      "title": "开始游戏",
+      "children": [
+        {
+          "type": "button",
+          "label": "单人开局（人机对战）",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.game_start"
+          }
+        },
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "button",
+              "label": "双人热点 · 创建房间",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.open_lobby_host"
+              }
+            },
+            {
+              "type": "button",
+              "label": "双人热点 · 加入房间",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.open_lobby_join"
+              }
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "label": "返回大厅",
+          "emphasis": "secondary",
+          "action": {
+            "type": "navigate",
+            "pageId": "hub"
+          }
+        }
+      ]
+    }
+  ]
+}

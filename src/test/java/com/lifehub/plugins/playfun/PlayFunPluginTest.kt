@@ -63,7 +63,11 @@ class PlayFunPluginTest {
 
         assertEquals(listOf("玩过", "总场次", "最近玩"), result.metrics.map { it.label })
         assertEquals(listOf("0 款", "0 局", "-"), result.metrics.map { it.value })
-        val card = result.items.single()
+        assertEquals(
+            listOf("game_2048", "game_xiangqi", "game_gomoku"),
+            result.items.map { it.id },
+        )
+        val card = result.items.first()
         assertEquals("game_2048", card.id)
         assertTrue(card.title.contains("2048"))
         assertEquals("1–2 人 · 益智", card.badge)
@@ -73,6 +77,19 @@ class PlayFunPluginTest {
         val click = card.clickAction as PluginAction.Navigate
         assertEquals("game_detail", click.pageId)
         assertEquals(GameCatalog.ID_2048, click.params["gameId"])
+
+        val chess = result.items.first { it.id == "game_xiangqi" }
+        assertTrue(chess.title.contains("中国象棋"))
+        assertEquals("1–2 人 · 棋盘", chess.badge)
+        assertTrue(chess.subtitle.contains("人机对战"))
+        val chessClick = chess.clickAction as PluginAction.Navigate
+        assertEquals("board_detail", chessClick.pageId)
+        assertEquals(GameCatalog.ID_XIANGQI, chessClick.params["gameId"])
+
+        val gomoku = result.items.first { it.id == "game_gomoku" }
+        assertTrue(gomoku.title.contains("五子棋"))
+        assertEquals("1–2 人 · 棋盘", gomoku.badge)
+        assertEquals(GameCatalog.ID_GOMOKU, (gomoku.clickAction as PluginAction.Navigate).params["gameId"])
     }
 
     @Test
@@ -82,7 +99,10 @@ class PlayFunPluginTest {
             mapOf("filter_players" to "single", "filter_category" to "all"),
         )
         assertRefresh(single, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(listOf("game_2048"), data(PlayFunPlugin.SOURCE_HUB).items.map { it.id })
+        assertEquals(
+            listOf("game_2048", "game_xiangqi", "game_gomoku"),
+            data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
+        )
 
         val lan = action(
             PlayFunPlugin.ACTION_HUB_FILTER,
@@ -90,6 +110,16 @@ class PlayFunPluginTest {
         )
         assertRefresh(lan, PlayFunPlugin.SOURCE_HUB)
         assertEquals(listOf("game_2048"), data(PlayFunPlugin.SOURCE_HUB).items.map { it.id })
+
+        val board = action(
+            PlayFunPlugin.ACTION_HUB_FILTER,
+            mapOf("filter_players" to "lan", "filter_category" to "board"),
+        )
+        assertRefresh(board, PlayFunPlugin.SOURCE_HUB)
+        assertEquals(
+            listOf("game_xiangqi", "game_gomoku"),
+            data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
+        )
 
         action(
             PlayFunPlugin.ACTION_HUB_FILTER,
@@ -101,7 +131,7 @@ class PlayFunPluginTest {
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(1, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(3, data(PlayFunPlugin.SOURCE_HUB).items.size)
 
         // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
         PlayFunStore.addHistory(
@@ -124,7 +154,8 @@ class PlayFunPluginTest {
         )
         val hub = data(PlayFunPlugin.SOURCE_HUB)
         assertEquals(listOf("1 款", "2 局", "2048"), hub.metrics.map { it.value })
-        assertEquals("已玩 2 局", hub.items.single().footer)
+        assertEquals("已玩 2 局", hub.items.first { it.id == "game_2048" }.footer)
+        assertEquals("已玩 0 局", hub.items.first { it.id == "game_xiangqi" }.footer)
     }
 
     // ------------------------------------------------------------------

@@ -2,6 +2,7 @@ package com.lifehub.plugins.playfun
 
 import com.lifehub.pluginapi.HostLanSendResult
 import com.lifehub.pluginapi.HostLanStatusResult
+import com.lifehub.pluginapi.PluginDataTone
 import com.lifehub.pluginapi.PluginLanEventRequest
 import com.lifehub.pluginapi.PluginLanEventResponse
 import com.lifehub.pluginapi.PluginLanOutbound
@@ -102,6 +103,8 @@ data class GameStateEnvelope(
     val undoJson: String? = null,
     /** 棋盘规格边长（n×n）；旧存档缺失时按 4 处理。 */
     val boardSize: Int = 4,
+    /** 本机执方：0 先手（单人固定为玩家、联机房主）/ 1 后手（联机加入者）；旧存档默认 0。 */
+    val localSide: Int = 0,
 )
 
 data class GameStepResult(
@@ -112,11 +115,70 @@ data class GameStepResult(
 
 /** 引擎自带的通用统计项，只显示在该游戏对应的详情/对局/历史中。 */
 data class PlayFunStat(
-    /** 固定 key：`best` 表示当前规格个人最佳，供对局页指标复用。 */
+    /** 固定 key：例如 `best`（2048 当前规格最高）、`wins` / `losses` / `plays`（棋盘游戏战绩）。 */
     val key: String,
     val label: String,
     val value: String,
+    val tone: PluginDataTone = PluginDataTone.NEUTRAL,
 )
+
+/** 联机同步协议：RACE 为 2048 式分数/最高块/限时；TURN_BASED 为回合制棋盘逐步移动同步。 */
+enum class LanSyncMode { RACE, TURN_BASED }
+
+/** 引擎通用选项 key。2048 兼容使用同名常量。 */
+const val PLAYFUN_OPTION_MODE = "mode"
+const val PLAYFUN_OPTION_BOARD_SIZE = "boardSize"
+const val PLAYFUN_OPTION_LOCAL_SIDE = "localSide"
+
+/** 回合制棋盘通用动作：点选/落子与撤销。 */
+const val PLAYFUN_ACTION_TAP = "tap"
+const val PLAYFUN_ACTION_UNDO = "undo"
+
+/** 棋盘游戏通用统计 key。 */
+const val BOARD_STAT_WINS = "wins"
+const val BOARD_STAT_LOSSES = "losses"
+const val BOARD_STAT_PLAYS = "plays"
+
+internal fun playFunOptions(mode: GameMode, boardSize: Int, localSide: Int): Map<String, String> = mapOf(
+    PLAYFUN_OPTION_MODE to mode.name,
+    PLAYFUN_OPTION_BOARD_SIZE to boardSize.toString(),
+    PLAYFUN_OPTION_LOCAL_SIDE to localSide.toString(),
+)
+
+internal fun Map<String, String>.playFunMode(default: GameMode): GameMode = this[PLAYFUN_OPTION_MODE]
+    ?.let { raw -> GameMode.entries.firstOrNull { it.name == raw } }
+    ?: default
+
+internal fun Map<String, String>.playFunLocalSide(): Int =
+    this[PLAYFUN_OPTION_LOCAL_SIDE]?.toIntOrNull()?.coerceIn(0, 1) ?: 0
+
+/** 胜负编号（-1 未结束 / 0 先手胜 / 1 后手胜 / 2 和棋）换算为本机视角的结果。 */
+internal fun outcomeResult(outcome: Int, localSide: Int): HistoryResult? = when {
+    outcome < 0 -> null
+    outcome == 2 -> HistoryResult.FINISHED
+    outcome == localSide -> HistoryResult.WIN
+    else -> HistoryResult.LOSE
+}
+
+/** 棋盘游戏对局状态文案（对局页指标与棋盘副标题共用）。 */
+internal fun boardStatusText(turn: Int, localSide: Int, result: HistoryResult?): String = when (result) {
+    HistoryResult.WIN -> "胜利"
+    HistoryResult.LOSE -> "落败"
+    HistoryResult.FINISHED -> "和棋"
+    null -> if (turn == localSide) "轮到你" else "等待对手"
+}
+
+/** 棋类游戏通用战绩统计：胜局 / 负局 / 游玩次数。 */
+internal fun boardStatsFor(records: List<HistoryRecord>, gameId: String, statsKey: String): List<PlayFunStat> {
+    val scoped = records.filter { it.gameId == gameId && it.statsKey == statsKey }
+    val wins = scoped.count { it.result == HistoryResult.WIN }
+    val losses = scoped.count { it.result == HistoryResult.LOSE }
+    return listOf(
+        PlayFunStat(BOARD_STAT_WINS, "胜局", wins.toString(), PluginDataTone.POSITIVE),
+        PlayFunStat(BOARD_STAT_LOSSES, "负局", losses.toString(), PluginDataTone.NEGATIVE),
+        PlayFunStat(BOARD_STAT_PLAYS, "游玩次数", scoped.size.toString()),
+    )
+}
 
 /**
  * 玩法引擎统一契约：目录与玩法解耦，新增游戏只需实现本接口并注册进 [GameCatalog]。
@@ -126,6 +188,24 @@ data class PlayFunStat(
  */
 interface PlayFunGameEngine {
     val definition: GameDefinition
+
+    /** 联机同步协议；2048 默认走 RACE，棋盘游戏覆盖为 TURN_BASED。 */
+    val lanSyncMode: LanSyncMode get() = LanSyncMode.RACE
+
+    /** 是否支持 3×3–6×6 棋盘规格切换（仅 2048）；棋盘游戏固定规格。 */
+    val hasBoardSizeOption: Boolean get() = false
+
+    /** 校验并归一化棋盘规格数值：2048 为边长（3..6），棋盘游戏为固定标记值（棋盘行数）。 */
+    fun sanitizeBoardSize(value: Int): Int = value
+
+    /** 对局/历史/大厅展示的棋盘描述，例如 `4×4`、`9×10`、`12×12`。 */
+    fun boardLabel(boardSize: Int): String = "${boardSize}×${boardSize}"
+
+    /** 单人未完成存档的 key；2048 按规格隔离，棋盘游戏按 gameId。 */
+    fun singleActiveKey(boardSize: Int): String = definition.id
+
+    /** 详情页/单人统计使用的 statsKey。 */
+    fun detailStatsKey(boardSize: Int): String
 
     fun startNew(
         seed: Long,
@@ -139,6 +219,23 @@ interface PlayFunGameEngine {
         params: Map<String, String>,
         nowMillis: Long,
     ): GameStepResult
+
+    /** 棋盘点击（motionBoard 的 itemAction / cellAction）；params 含 row、col。 */
+    fun handleTap(
+        state: GameStateEnvelope,
+        params: Map<String, String>,
+        nowMillis: Long,
+    ): GameStepResult = handleAction(state, PLAYFUN_ACTION_TAP, params, nowMillis)
+
+    /** 回合制联机：本局上一步可重放的移动 token；无移动时返回 null。 */
+    fun lastMoveToken(state: GameStateEnvelope): String? = null
+
+    /** 回合制联机：应用对手发来的移动 token；非法或非对手回合时 changed=false。 */
+    fun applyRemoteMove(
+        state: GameStateEnvelope,
+        token: String,
+        nowMillis: Long,
+    ): GameStepResult = GameStepResult(state, changed = false)
 
     fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData
 
@@ -160,8 +257,10 @@ data class PlayFunSettings(
     val historyMode: String = "all",
     val historyGame: String = "all",
     val playerToken: String = "",
-    /** 单人模式最近选择的棋盘规格边长（3/4/5/6）。 */
+    /** 单人 2048 最近选择的棋盘规格边长（3/4/5/6）。 */
     val boardSize: Int = 4,
+    /** 最近进入的游戏 id（详情/设置/大厅缺省上下文，只用已注册游戏 id）。 */
+    val lastGameId: String = "2048",
 )
 
 /** 双人热点房间与对局状态（存于 active_sessions/lan_current）。 */

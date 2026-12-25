@@ -15,14 +15,21 @@ class TwentyFortyEightEngineTest {
     private val engine = TwentyFortyEightEngine(GameCatalog.definitions.first { it.id == GameCatalog.ID_2048 })
 
     @Test
-    fun catalogExposesOneGameSupportingBothModes() {
-        assertEquals(1, GameCatalog.definitions.size)
-        val definition = GameCatalog.definitions.single()
-        assertEquals(GameCatalog.ID_2048, definition.id)
-        assertTrue(definition.supportsSingle)
-        assertTrue(definition.supportsLan)
-        assertEquals("1–2 人", definition.playerBadge)
-        assertEquals(definition.id, GameCatalog.find(GameCatalog.LEGACY_ID_2048_RACE)?.id)
+    fun catalogExposesGamesSupportingBothModes() {
+        assertEquals(3, GameCatalog.definitions.size)
+        assertEquals(
+            listOf(GameCatalog.ID_2048, GameCatalog.ID_XIANGQI, GameCatalog.ID_GOMOKU),
+            GameCatalog.definitions.map { it.id },
+        )
+        GameCatalog.definitions.forEach { definition ->
+            assertTrue(definition.supportsSingle)
+            assertTrue(definition.supportsLan)
+            assertEquals("1–2 人", definition.playerBadge)
+        }
+        assertEquals(GameCatalog.ID_2048, GameCatalog.find(GameCatalog.LEGACY_ID_2048_RACE)?.id)
+        assertEquals(GameCategory.PUZZLE, GameCatalog.find(GameCatalog.ID_2048)?.category)
+        assertEquals(GameCategory.BOARD, GameCatalog.find(GameCatalog.ID_XIANGQI)?.category)
+        assertEquals(GameCategory.BOARD, GameCatalog.find(GameCatalog.ID_GOMOKU)?.category)
     }
 
     @Test

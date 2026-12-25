@@ -21,9 +21,18 @@
           "id": "filter_history_mode",
           "label": "模式",
           "options": [
-            {"label": "全部", "value": "all"},
-            {"label": "单人", "value": "single"},
-            {"label": "双人热点", "value": "lan"}
+            {
+              "label": "全部",
+              "value": "all"
+            },
+            {
+              "label": "单人",
+              "value": "single"
+            },
+            {
+              "label": "双人热点",
+              "value": "lan"
+            }
           ],
           "defaultValue": "all",
           "action": {
@@ -37,8 +46,22 @@
           "icon": "filter",
           "label": "游戏",
           "options": [
-            {"label": "全部游戏", "value": "all"},
-            {"label": "2048", "value": "2048"}
+            {
+              "label": "全部游戏",
+              "value": "all"
+            },
+            {
+              "label": "2048",
+              "value": "2048"
+            },
+            {
+              "label": "中国象棋",
+              "value": "xiangqi"
+            },
+            {
+              "label": "五子棋",
+              "value": "gomoku"
+            }
           ],
           "defaultValue": "all",
           "action": {

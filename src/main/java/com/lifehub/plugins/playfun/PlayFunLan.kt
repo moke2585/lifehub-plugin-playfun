@@ -27,12 +27,14 @@ object PlayFunLan {
     const val MSG_WELCOME = "welcome"
     const val MSG_START = "start"
     const val MSG_PROGRESS = "progress"
+    const val MSG_MOVE = "move"
 
     const val REASON_TARGET = "target"
     const val REASON_TIMEOUT = "timeout"
     const val REASON_BLOCKED = "blocked"
     const val REASON_END = "end"
     const val REASON_OPPONENT_LEFT = "opponent_left"
+    const val REASON_MOVE = "move"
 
     @Serializable
     data class PeerMessage(
@@ -47,6 +49,8 @@ object PlayFunLan {
         val reason: String = "",
         /** 房主选定的棋盘规格边长；start / welcome 消息携带，客户端据此使用同一 n×n 盘面。 */
         val boardSize: Int = TwentyFortyEightEngine.DEFAULT_BOARD_SIZE,
+        /** 回合制棋盘联机（象棋/五子棋）的移动 token，例如 `r1,c1,r2,c2` 或 `r,c`。 */
+        val move: String = "",
     )
 
     fun bridge(): PlayFunLanBridge = PlayFunRuntime.lan ?: NoOpPlayFunLanBridge
@@ -86,12 +90,7 @@ object PlayFunLan {
                 PluginLanEventTypes.CLIENT_DISCONNECTED,
                 -> onDisconnected(storage, session, nowMillis)
 
-                PluginLanEventTypes.SERVER_STOPPED -> {
-                    if (session.role == ROLE_HOST) PlayFunStore.clearLanSession(storage)
-                    PluginLanEventResponse(
-                        refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
-                    )
-                }
+                PluginLanEventTypes.SERVER_STOPPED -> onServerStopped(storage, session, nowMillis)
 
                 else -> PluginLanEventResponse()
             }
@@ -199,7 +198,7 @@ object PlayFunLan {
                         opponentName = message.name.ifBlank { "对手" },
                         opponentReady = true,
                         connected = true,
-                        boardSize = TwentyFortyEightEngine.sanitizeBoardSize(message.boardSize),
+                        boardSize = sanitizeBoardSize(session.gameId, message.boardSize),
                     ),
                 )
                 PluginLanEventResponse(refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY))
@@ -210,14 +209,11 @@ object PlayFunLan {
             MSG_START -> if (session.role == ROLE_CLIENT) {
                 val engine = GameCatalog.engine(session.gameId) ?: return PluginLanEventResponse()
                 val startedAt = if (message.startedAt > 0L) message.startedAt else nowMillis
-                val side = TwentyFortyEightEngine.sanitizeBoardSize(message.boardSize)
+                val side = sanitizeBoardSize(session.gameId, message.boardSize)
                 val state = engine.startNew(
                     message.seed,
                     startedAt,
-                    mapOf(
-                        TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
-                        TwentyFortyEightEngine.OPTION_MODE to GameMode.LAN_2P.name,
-                    ),
+                    playFunOptions(GameMode.LAN_2P, side, localSide = 1),
                 )
                 PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, state)
                 PlayFunStore.saveLanSession(
@@ -242,9 +238,128 @@ object PlayFunLan {
             }
 
             MSG_PROGRESS -> onProgress(storage, session, message, nowMillis)
+            MSG_MOVE -> onRemoteMove(storage, session, message, nowMillis)
             else -> PluginLanEventResponse()
         }
     }
+
+    /** 回合制棋盘联机：接收对手落子/走子 token 并在本地重放，保持双方局面一致。 */
+    private fun onRemoteMove(
+        storage: PluginStorage,
+        session: LanSession,
+        message: PeerMessage,
+        nowMillis: Long,
+    ): PluginLanEventResponse {
+        if (session.phase != PHASE_PLAYING || session.matchFinished) return PluginLanEventResponse()
+        val engine = GameCatalog.engine(session.gameId) ?: return PluginLanEventResponse()
+        if (engine.lanSyncMode != LanSyncMode.TURN_BASED) return PluginLanEventResponse()
+        val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID) ?: return PluginLanEventResponse()
+        val step = engine.applyRemoteMove(state, message.move, nowMillis)
+        if (!step.changed) return PluginLanEventResponse()
+        PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, step.state)
+        if (step.state.finished) {
+            finalizeTurnBasedMatch(
+                storage = storage,
+                session = session,
+                state = step.state,
+                result = step.state.result ?: HistoryResult.FINISHED,
+                reason = REASON_MOVE,
+                nowMillis = nowMillis,
+            )
+            return PluginLanEventResponse(
+                refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
+            )
+        }
+        return PluginLanEventResponse(refreshSourceIds = listOf(PlayFunPlugin.SOURCE_PLAY))
+    }
+
+    /** 回合制棋盘联机结算：按本机视角写入历史、结束房间状态；双方各自根据同一局面的本地结果落库。 */
+    fun finalizeTurnBasedMatch(
+        storage: PluginStorage,
+        session: LanSession,
+        state: GameStateEnvelope,
+        result: HistoryResult,
+        reason: String,
+        nowMillis: Long,
+        noteOverride: String = "",
+    ): Pair<LanSession, GameStateEnvelope> {
+        val engine = GameCatalog.engine(session.gameId)
+        val startedAt = session.startedAt.takeIf { it > 0L }
+            ?: state.startedAt.takeIf { it > 0L }
+            ?: nowMillis
+        val durationMs = (nowMillis - startedAt).coerceAtLeast(0L)
+        val durationSec = (durationMs / 1000L).toInt()
+        val finished = state.copy(finished = true, result = result, elapsedMs = durationMs)
+        val draft = engine?.summarizeForHistory(finished, "") ?: HistoryDraft(
+            gameId = session.gameId,
+            mode = GameMode.LAN_2P,
+            category = GameCatalog.find(session.gameId)?.category ?: GameCategory.BOARD,
+            result = result,
+            score = state.score,
+            maxTile = state.maxTile,
+            steps = state.steps,
+            durationSec = durationSec,
+            boardSize = state.boardSize,
+            statsKey = engine?.detailStatsKey(state.boardSize) ?: "",
+        )
+        val note = noteOverride.ifBlank { draft.note.ifBlank { reasonNote(reason) } }
+        PlayFunStore.addHistory(
+            storage = storage,
+            draft = draft,
+            playedAt = nowMillis,
+            result = result,
+            opponentName = session.opponentName.ifBlank { "对手" },
+            opponentScore = null,
+            durationSec = durationSec,
+            note = note,
+        )
+        PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, finished)
+        val updated = session.copy(
+            phase = PHASE_FINISHED,
+            matchFinished = true,
+            localResult = result.name,
+            finishedReason = reason,
+        )
+        PlayFunStore.saveLanSession(storage, updated)
+        return updated to finished
+    }
+
+    private fun onServerStopped(
+        storage: PluginStorage,
+        session: LanSession,
+        nowMillis: Long,
+    ): PluginLanEventResponse {
+        if (session.role == ROLE_HOST) {
+            PlayFunStore.clearLanSession(storage)
+            return PluginLanEventResponse(
+                refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
+            )
+        }
+        val engine = GameCatalog.engine(session.gameId)
+        if (engine?.lanSyncMode == LanSyncMode.TURN_BASED &&
+            session.phase == PHASE_PLAYING &&
+            !session.matchFinished
+        ) {
+            val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
+            if (state != null) {
+                finalizeTurnBasedMatch(
+                    storage = storage,
+                    session = session.copy(connected = false, opponentReady = false),
+                    state = state,
+                    result = HistoryResult.WIN,
+                    reason = REASON_OPPONENT_LEFT,
+                    nowMillis = nowMillis,
+                    noteOverride = "房主已结束房间",
+                )
+            }
+        }
+        return PluginLanEventResponse(
+            refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
+        )
+    }
+
+    private fun sanitizeBoardSize(gameId: String, raw: Int): Int =
+        GameCatalog.engine(gameId)?.sanitizeBoardSize(raw) ?: raw
 
     private fun onProgress(
         storage: PluginStorage,
@@ -252,6 +367,11 @@ object PlayFunLan {
         message: PeerMessage,
         nowMillis: Long,
     ): PluginLanEventResponse {
+        // progress 分数协议仅用于 2048 竞速；回合制棋盘通过 move 同步，不处理分数进度。
+        val progressEngine = GameCatalog.engine(session.gameId)
+        if (progressEngine != null && progressEngine.lanSyncMode != LanSyncMode.RACE) {
+            return PluginLanEventResponse()
+        }
         val updated = session.copy(
             opponentScore = message.score.coerceAtLeast(0),
             opponentMaxTile = message.maxTile.coerceAtLeast(0),
@@ -301,6 +421,25 @@ object PlayFunLan {
         val updated = session.copy(connected = false, opponentReady = false)
         if (session.phase == PHASE_PLAYING && !session.matchFinished) {
             val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
+            val engine = GameCatalog.engine(session.gameId)
+            if (engine?.lanSyncMode == LanSyncMode.TURN_BASED) {
+                if (state != null) {
+                    finalizeTurnBasedMatch(
+                        storage = storage,
+                        session = updated,
+                        state = state,
+                        result = HistoryResult.WIN,
+                        reason = REASON_OPPONENT_LEFT,
+                        nowMillis = nowMillis,
+                        noteOverride = "对手已断开",
+                    )
+                } else {
+                    PlayFunStore.saveLanSession(storage, updated)
+                }
+                return PluginLanEventResponse(
+                    refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
+                )
+            }
             finalizeMatch(
                 storage = storage,
                 session = updated,
@@ -431,6 +570,7 @@ object PlayFunLan {
         REASON_BLOCKED -> "棋盘无法继续移动"
         REASON_END -> "主动结束"
         REASON_OPPONENT_LEFT -> "对手已断开"
+        REASON_MOVE -> ""
         else -> ""
     }
 }
