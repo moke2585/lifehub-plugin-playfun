@@ -30,10 +30,22 @@
           "type": "segmented",
           "id": "board_size",
           "options": [
-            {"label": "3×3", "value": "3x3"},
-            {"label": "4×4", "value": "4x4"},
-            {"label": "5×5", "value": "5x5"},
-            {"label": "6×6", "value": "6x6"}
+            {
+              "label": "3×3",
+              "value": "3x3"
+            },
+            {
+              "label": "4×4",
+              "value": "4x4"
+            },
+            {
+              "label": "5×5",
+              "value": "5x5"
+            },
+            {
+              "label": "6×6",
+              "value": "6x6"
+            }
           ],
           "defaultValue": "4x4",
           "action": {
@@ -54,7 +66,9 @@
           "action": {
             "type": "host",
             "actionId": "com.lifehub.plugin.playfun.game_start",
-            "params": {"gameId": "2048"}
+            "params": {
+              "gameId": "2048"
+            }
           }
         }
       ]
@@ -72,7 +86,7 @@
               "emphasis": "secondary",
               "action": {
                 "type": "host",
-                "actionId": "com.lifehub.plugin.playfun.play_end",
+                "actionId": "com.lifehub.plugin.playfun.play_options_end",
                 "confirm": {
                   "title": "结束本局",
                   "message": "结束后本局会写入历史记录；双人联机时还会通知对手并离开房间。确定结束？",
@@ -88,7 +102,9 @@
               "action": {
                 "type": "navigate",
                 "pageId": "lobby",
-                "params": {"gameId": "2048"}
+                "params": {
+                  "gameId": "2048"
+                }
               }
             }
           ]

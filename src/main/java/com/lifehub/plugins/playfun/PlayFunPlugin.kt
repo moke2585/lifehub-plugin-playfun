@@ -62,6 +62,7 @@ object PlayFunPlugin : PluginModule {
     const val ACTION_PLAY_UNDO = PREFIX + "play_undo"
     const val ACTION_PLAY_RESTART = PREFIX + "play_restart"
     const val ACTION_PLAY_END = PREFIX + "play_end"
+    const val ACTION_PLAY_OPTIONS_END = PREFIX + "play_options_end"
     const val ACTION_HISTORY_REPLAY = PREFIX + "history_replay"
     const val ACTION_HISTORY_DELETE = PREFIX + "history_delete"
     const val ACTION_HISTORY_FILTER = PREFIX + "history_filter"
@@ -90,6 +91,7 @@ object PlayFunPlugin : PluginModule {
         ACTION_PLAY_UNDO to PluginActionHandler(::playUndo),
         ACTION_PLAY_RESTART to PluginActionHandler(::playRestart),
         ACTION_PLAY_END to PluginActionHandler(::playEnd),
+        ACTION_PLAY_OPTIONS_END to PluginActionHandler(::playOptionsEnd),
         ACTION_HISTORY_REPLAY to PluginActionHandler(::historyReplay),
         ACTION_HISTORY_DELETE to PluginActionHandler(::historyDelete),
         ACTION_HISTORY_FILTER to PluginActionHandler(::historyFilter),
@@ -1029,6 +1031,20 @@ object PlayFunPlugin : PluginModule {
         )
         PlayFunStore.saveActive(storage, PlayFunStore.singleActiveKey(side), state)
         return okRefresh(SOURCE_PLAY, message = "已重新开始（${boardSizeLabel(side)}）")
+    }
+
+    /**
+     * 对局设置页的「结束本局」：设置页不带对局参数，只能按当前真实上下文判断——
+     * 联机对局进行中 / 联机房间已结束待关闭时优先结束联机会话；否则结束当前规格的单人存档。
+     */
+    private fun playOptionsEnd(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val session = PlayFunStore.loadLanSession(storage)
+        if (session != null && session.phase != PlayFunLan.PHASE_LOBBY) {
+            endLanSession(storage, session, now())
+            return Navigate("hub")
+        }
+        return playEnd(context)
     }
 
     private fun playEnd(context: PluginActionContext): PluginActionResult {

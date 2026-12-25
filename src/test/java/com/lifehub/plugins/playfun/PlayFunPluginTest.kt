@@ -799,7 +799,7 @@ class PlayFunPluginTest {
         action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
 
         val end = action(
-            PlayFunPlugin.ACTION_PLAY_END,
+            PlayFunPlugin.ACTION_PLAY_OPTIONS_END,
             mapOf("board_size" to "4x4"),
             pageId = "play_options",
         )
@@ -811,6 +811,51 @@ class PlayFunPluginTest {
         assertEquals(GameMode.LAN_2P, record.mode)
         assertEquals(HistoryResult.LOSE, record.result)
         assertEquals("主动结束", record.note)
+    }
+
+    @Test
+    fun playOptionsEndInSingleModeEndsSingleSaveAndKeepsRoom() {
+        action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
+        assertNotNull(PlayFunStore.loadSingleActive(storage, 4))
+
+        val end = action(
+            PlayFunPlugin.ACTION_PLAY_OPTIONS_END,
+            mapOf("board_size" to "4x4"),
+            pageId = "play_options",
+        )
+
+        assertEquals("hub", (end as PluginActionResult.Navigate).pageId)
+        assertNull(PlayFunStore.loadSingleActive(storage, 4))
+        val record = PlayFunStore.loadHistory(storage).single()
+        assertEquals(GameMode.SINGLE, record.mode)
+        assertEquals(4, record.boardSize)
+        assertEquals("2048_4x4", record.statsKey)
+    }
+
+    @Test
+    fun playOptionsEndAfterLanMatchFinishedClosesRoom() {
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
+        lanEvent(PluginLanEventTypes.PEER_CONNECTED, peerId = "guest-1")
+        lanEvent(
+            PluginLanEventTypes.PEER_MESSAGE,
+            peerId = "guest-1",
+            payloadJson = playFunJson.encodeToString(
+                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明"),
+            ),
+        )
+        action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
+        lanEvent(PluginLanEventTypes.PEER_DISCONNECTED, peerId = "guest-1")
+        assertEquals(PlayFunLan.PHASE_FINISHED, PlayFunStore.loadLanSession(storage)!!.phase)
+
+        val end = action(
+            PlayFunPlugin.ACTION_PLAY_OPTIONS_END,
+            mapOf("board_size" to "4x4"),
+            pageId = "play_options",
+        )
+
+        assertEquals("hub", (end as PluginActionResult.Navigate).pageId)
+        assertNull(PlayFunStore.loadLanSession(storage))
+        assertEquals(1, bridge.stopCalls)
     }
 
     @Test

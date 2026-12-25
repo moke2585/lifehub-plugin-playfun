@@ -86,7 +86,7 @@
               "emphasis": "secondary",
               "action": {
                 "type": "host",
-                "actionId": "com.lifehub.plugin.playfun.play_end",
+                "actionId": "com.lifehub.plugin.playfun.play_options_end",
                 "confirm": {
                   "title": "结束本局",
                   "message": "结束后本局会写入历史记录；双人联机时还会通知对手并离开房间。确定结束？",
