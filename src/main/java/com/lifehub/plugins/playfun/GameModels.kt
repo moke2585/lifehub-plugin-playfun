@@ -209,6 +209,9 @@ object PlayFunRuntime {
     @Volatile
     var lan: PlayFunLanBridge? = null
 
+    /** 宿主是否支持内置扫码页；由 APK Provider 启动时探测 HostApiProvider 注入。 */
+    var qrScanSupported: () -> Boolean = { false }
+
     var clock: () -> Long = System::currentTimeMillis
 
     var seedGenerator: () -> Long = { Random.nextLong() }

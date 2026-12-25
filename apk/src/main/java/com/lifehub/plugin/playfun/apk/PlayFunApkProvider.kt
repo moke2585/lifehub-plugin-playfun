@@ -38,7 +38,9 @@ class PlayFunApkProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         val appContext = requireNotNull(context).applicationContext
         storage = PlayFunApkStorage(appContext)
-        PlayFunRuntime.lan = ContentResolverLanBridge(appContext)
+        val bridge = ContentResolverLanBridge(appContext)
+        PlayFunRuntime.lan = bridge
+        PlayFunRuntime.qrScanSupported = bridge::supportsQrScan
         return true
     }
 

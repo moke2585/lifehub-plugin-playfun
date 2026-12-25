@@ -15,6 +15,7 @@ import com.lifehub.pluginapi.PluginLanEventTypes
 import com.lifehub.pluginapi.PluginMotionStyle
 import com.lifehub.pluginapi.PluginPageDataContext
 import com.lifehub.pluginapi.PluginPageDataRequest
+import com.lifehub.pluginapi.PluginQrScanContract
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import org.junit.After
@@ -41,6 +42,7 @@ class PlayFunPluginTest {
         PlayFunRuntime.lan = bridge
         PlayFunRuntime.clock = { now }
         PlayFunRuntime.seedGenerator = { nextSeed }
+        PlayFunRuntime.qrScanSupported = { false }
     }
 
     @After
@@ -48,6 +50,7 @@ class PlayFunPluginTest {
         PlayFunRuntime.lan = null
         PlayFunRuntime.clock = System::currentTimeMillis
         PlayFunRuntime.seedGenerator = { kotlin.random.Random.nextLong() }
+        PlayFunRuntime.qrScanSupported = { false }
     }
 
     // ------------------------------------------------------------------
@@ -856,6 +859,74 @@ class PlayFunPluginTest {
         assertEquals("hub", (end as PluginActionResult.Navigate).pageId)
         assertNull(PlayFunStore.loadLanSession(storage))
         assertEquals(1, bridge.stopCalls)
+    }
+
+    @Test
+    fun lobbyScanRequestsHostScannerOnlyWhenHostSupportsIt() {
+        val unsupported = action(PlayFunPlugin.ACTION_LOBBY_SCAN)
+        assertTrue(unsupported is PluginActionResult.Failure)
+        assertTrue((unsupported as PluginActionResult.Failure).message.contains("不支持扫码"))
+
+        PlayFunRuntime.qrScanSupported = { true }
+        val request = action(PlayFunPlugin.ACTION_LOBBY_SCAN)
+        val scan = request as PluginActionResult.RequestQrScan
+        assertEquals(PlayFunPlugin.ACTION_LOBBY_SCAN_RESULT, scan.onResultActionId)
+        assertTrue(scan.title.contains("扫码"))
+        assertTrue(scan.hint.contains("二维码"))
+    }
+
+    @Test
+    fun lobbyScanResultParsesQrAndJoinsRoomWithHostSpec() {
+        val payload = PlayFunQrCode.encode("10.142.8.240", 46471, GameCatalog.ID_2048, 5)
+        val result = action(
+            PlayFunPlugin.ACTION_LOBBY_SCAN_RESULT,
+            mapOf(PluginQrScanContract.PARAM_PAYLOAD to payload),
+        )
+        assertRefresh(result, PlayFunPlugin.SOURCE_LOBBY)
+        val join = bridge.joined.single()
+        assertEquals("10.142.8.240", join.first)
+        assertEquals(46471, join.second)
+        val session = PlayFunStore.loadLanSession(storage)!!
+        assertEquals(PlayFunLan.ROLE_CLIENT, session.role)
+        assertEquals(GameCatalog.ID_2048, session.gameId)
+        assertEquals(5, session.boardSize)
+        assertEquals(5, PlayFunStore.loadSettings(storage).boardSize)
+
+        val invalid = action(
+            PlayFunPlugin.ACTION_LOBBY_SCAN_RESULT,
+            mapOf(PluginQrScanContract.PARAM_PAYLOAD to "https://example.com/x"),
+        )
+        assertTrue(invalid is PluginActionResult.Failure)
+    }
+
+    @Test
+    fun lobbyDataExposesRoomQrCodeForHostOnly() {
+        val before = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048))
+        assertNull(before.qrCode)
+
+        action(
+            PlayFunPlugin.ACTION_BOARD_SIZE_SET,
+            mapOf("board_size" to "5x5"),
+            pageId = "game_detail",
+        )
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
+        val host = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048))
+        val qr = host.qrCode
+        assertNotNull(qr)
+        val target = PlayFunQrCode.parse(qr!!.payload)
+        assertNotNull(target)
+        assertEquals("192.168.43.1", target!!.host)
+        assertEquals(19090, target.port)
+        assertEquals(GameCatalog.ID_2048, target.gameId)
+        assertEquals(5, target.boardSize)
+        assertTrue(qr.label.contains("扫码"))
+
+        action(PlayFunPlugin.ACTION_LOBBY_LEAVE)
+        action(
+            PlayFunPlugin.ACTION_LOBBY_JOIN,
+            mapOf("host" to "192.168.43.1", "port" to "19090", "gameId" to GameCatalog.ID_2048),
+        )
+        assertNull(data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048)).qrCode)
     }
 
     @Test

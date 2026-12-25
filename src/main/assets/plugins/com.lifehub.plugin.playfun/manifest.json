@@ -1,8 +1,8 @@
 {
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
-  "version": "1.0.0",
-  "description": "轻松小游戏合集：2048 支持单人解谜与双人热点对战，可选 3×3–6×6 棋盘，按规格独立统计最高分并记录历史。",
+  "version": "1.1.0",
+  "description": "轻松小游戏合集：2048 支持单人解谜与双人热点对战，可选 3×3–6×6 棋盘；支持扫码或输入 IP 快速加入房间，按规格独立统计最高分并记录历史。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -18,6 +18,10 @@
     {
       "id": "storage.private",
       "reason": "保存未完成对局、历史对局记录与个人设置"
+    },
+    {
+      "id": "device.scan",
+      "reason": "在加入联机房间时扫描房主屏幕上的房间二维码以快速加入；不扫码时仍可手动输入 IP 与端口"
     },
     {
       "id": "network.lan",

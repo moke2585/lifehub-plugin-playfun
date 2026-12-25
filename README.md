@@ -4,9 +4,9 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 
 - 插件 ID / APK 包名：`com.lifehub.plugin.playfun`
 - Provider authority：`com.lifehub.plugin.playfun.provider`
-- 版本 1.0.0（versionCode 1），数据 schema 1
+- 版本 1.1.0（versionCode 2），数据 schema 1
 - 页面 7：`hub` / `game_detail` / `lobby` / `play` / `play_options` / `history` / `settings`
-- 能力：`ui.action`、`storage.private`、`network.lan`（仅双人联机调用）
+- 能力：`ui.action`、`storage.private`、`network.lan`（仅双人联机调用）、`device.scan`（仅扫码加入房间时调用宿主内置扫码页）
 - APK 协议 v2（支持 `lanEvent` 联机事件回调）
 
 ## 功能
@@ -17,7 +17,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 - **规格与设置页**（`play_options`）：切换单人棋盘规格（有未完成对局时由页面确认弹窗防误触）、开始/继续该规格、结束本局、进入联机房间、查看规则。
 - **2048**（单人 + 双人热点 · 益智）：滑动合并相同数字，按合并值累计分数，无路可走时自动结算；`motionBoard` 方块使用稳定自增 id（合并保留目标块并标记 `merged`、新块标记 `spawned`），支持 1 步撤销与退出自动保存；旧宿主回退为文本棋盘 + 方向按钮。
 - **双人热点竞速**（同一款 2048 内的模式）：房主在联机房间选定棋盘规格并创建房间，开局时通过 `start` 消息把种子与 `boardSize` 同步给客户端，双方使用相同规格与随机序列；每次有效滑动只同步 `{type:"progress", score, maxTile, finished}`，先合出 512 者立即获胜，3 分钟限时结束按总分高者胜；结算写入双方历史并记录对手昵称与比分。
-- **联机房间**：房主选棋盘规格、创建房间并展示热点 / 局域网 IP 与端口（含端口），对手输入 IP 与端口加入；连接后自动交换昵称并视为准备完成；支持刷新状态、开始与离开房间。
+- **联机房间**：房主选棋盘规格、创建房间并展示热点 / 局域网 IP 与端口，同时由宿主 `qrCode` 节点渲染房间二维码（内容 `lifehub://playfun/join?host=…&port=…&game=2048&size=5x5`）；对手可点「扫码加入房间」调起宿主内置扫码页，扫到后自动解析地址、端口、游戏与规格并复用 `lanClientJoin` 流程，也可手动输入 IP 与端口；旧宿主/旧插件自动回退手输；连接后自动交换昵称并视为准备完成；支持刷新状态、开始与离开房间。
 - **历史记录**：按对局粒度保存（含主动结束），顶部统计总场次 / 胜率 / 总时长；支持模式与游戏筛选，卡片展示模式、规格（如 `4×4`）、成绩与对手比分，可「再来一局」（单人按原规格直接开局，双人回到联机房间）或「删除记录」；旧版 `2048_race` 记录读取时自动归并到 `2048`。
 - **设置**：玩家昵称（双人联机显示，最多 12 字）、合并脉冲 / 弹性位移动效偏好、清空历史记录（带确认弹窗）。
 - **备份**：`settings`、`history`、`active_sessions` 三个集合纳入宿主统一快照备份。

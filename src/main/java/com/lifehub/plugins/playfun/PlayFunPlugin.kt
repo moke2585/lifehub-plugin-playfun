@@ -16,6 +16,8 @@ import com.lifehub.pluginapi.PluginMotionStyle
 import com.lifehub.pluginapi.PluginPageDataContext
 import com.lifehub.pluginapi.PluginPageDataHandler
 import com.lifehub.pluginapi.PluginPageDataRequest
+import com.lifehub.pluginapi.PluginQrCodeData
+import com.lifehub.pluginapi.PluginQrScanContract
 import com.lifehub.pluginapi.PluginStorage
 import java.time.Instant
 import java.time.ZoneId
@@ -58,6 +60,8 @@ object PlayFunPlugin : PluginModule {
     const val ACTION_LOBBY_BOARD_SIZE = PREFIX + "lobby_board_size"
     const val ACTION_LOBBY_START = PREFIX + "lobby_start"
     const val ACTION_LOBBY_LEAVE = PREFIX + "lobby_leave"
+    const val ACTION_LOBBY_SCAN = PREFIX + "lobby_scan"
+    const val ACTION_LOBBY_SCAN_RESULT = PREFIX + "lobby_scan_result"
     const val ACTION_PLAY_SWIPE = PREFIX + "play_swipe"
     const val ACTION_PLAY_UNDO = PREFIX + "play_undo"
     const val ACTION_PLAY_RESTART = PREFIX + "play_restart"
@@ -87,6 +91,8 @@ object PlayFunPlugin : PluginModule {
         ACTION_LOBBY_BOARD_SIZE to PluginActionHandler(::lobbyBoardSize),
         ACTION_LOBBY_START to PluginActionHandler(::lobbyStart),
         ACTION_LOBBY_LEAVE to PluginActionHandler(::lobbyLeave),
+        ACTION_LOBBY_SCAN to PluginActionHandler(::lobbyScan),
+        ACTION_LOBBY_SCAN_RESULT to PluginActionHandler(::lobbyScanResult),
         ACTION_PLAY_SWIPE to PluginActionHandler(::playSwipe),
         ACTION_PLAY_UNDO to PluginActionHandler(::playUndo),
         ACTION_PLAY_RESTART to PluginActionHandler(::playRestart),
@@ -590,6 +596,37 @@ object PlayFunPlugin : PluginModule {
         }
     }
 
+    /** 请求宿主打开内置扫码页；旧宿主没有扫码能力时提示手动输入。 */
+    private fun lobbyScan(context: PluginActionContext): PluginActionResult {
+        if (!PlayFunRuntime.qrScanSupported()) {
+            return failure("当前 LifeHub 版本不支持扫码加入，请手动输入房主 IP 与端口")
+        }
+        return PluginActionResult.RequestQrScan(
+            onResultActionId = ACTION_LOBBY_SCAN_RESULT,
+            title = "扫码加入房间",
+            hint = "将房主屏幕上的房间二维码放入取景框",
+        )
+    }
+
+    /** 宿主扫码回调：解析房间二维码并复用与手动输入完全相同的加入流程。 */
+    private fun lobbyScanResult(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val payload = context.request.params[PluginQrScanContract.PARAM_PAYLOAD]
+        val target = PlayFunQrCode.parse(payload)
+            ?: return failure("二维码不是有效的玩趣房间码")
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = target.boardSize ?: settings.boardSize
+        if (settings.boardSize != side) {
+            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
+        }
+        val joinParams = mapOf(
+            "host" to target.host,
+            "port" to target.port.toString(),
+            "gameId" to target.gameId,
+        )
+        return lobbyJoin(context.copy(request = context.request.copy(params = joinParams)))
+    }
+
     private fun lobbyBoardSize(context: PluginActionContext): PluginActionResult {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
         val side = TwentyFortyEightEngine.parseBoardSize(context.request.params["board_size"])
@@ -801,6 +838,25 @@ object PlayFunPlugin : PluginModule {
             session.connected -> "已连接"
             else -> "-"
         }
+        val roomQr = if (
+            session.role == PlayFunLan.ROLE_HOST &&
+            session.phase == PlayFunLan.PHASE_LOBBY &&
+            session.addresses.isNotEmpty() &&
+            session.port > 0
+        ) {
+            PluginQrCodeData(
+                payload = PlayFunQrCode.encode(
+                    host = session.addresses.first(),
+                    port = session.port,
+                    gameId = session.gameId,
+                    boardSize = side,
+                ),
+                label = "对手扫码加入房间",
+                hint = "同一热点 / 局域网下，在加入页点「扫码加入房间」扫描此二维码",
+            )
+        } else {
+            null
+        }
         metrics.add(PluginMetric(label = "状态", value = phaseText))
         metrics.add(
             PluginMetric(
@@ -865,6 +921,7 @@ object PlayFunPlugin : PluginModule {
         return PluginDataResult(
             metrics = metrics,
             items = items,
+            qrCode = roomQr,
             fieldValues = mapOf("board_size" to boardSizeValue(side)),
         )
     }

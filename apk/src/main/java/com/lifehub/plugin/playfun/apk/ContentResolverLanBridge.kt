@@ -88,6 +88,10 @@ internal class ContentResolverLanBridge(context: Context) : PlayFunLanBridge {
         call(PluginHostProtocol.METHOD_LAN_STATUS, null),
     )
 
+    /** 旧宿主没有 qrScanSupported 方法会返回未知方法错误，据此回退手输。 */
+    fun supportsQrScan(): Boolean =
+        runCatching { call(PluginHostProtocol.METHOD_QR_SCAN_SUPPORTED, null) }.isSuccess
+
     private companion object {
         const val HOST_PACKAGE = "com.lifehub.app"
         const val HOST_DEBUG_PACKAGE = "com.lifehub.app.debug"

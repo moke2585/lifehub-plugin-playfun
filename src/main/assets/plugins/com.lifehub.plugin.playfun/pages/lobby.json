@@ -109,6 +109,19 @@
       "title": "加入房间",
       "children": [
         {
+          "type": "button",
+          "label": "扫码加入房间",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_scan"
+          }
+        },
+        {
+          "type": "text",
+          "text": "或手动输入房主屏幕上显示的 IP 与端口"
+        },
+        {
           "type": "input",
           "id": "host",
           "label": "房主 IP",
