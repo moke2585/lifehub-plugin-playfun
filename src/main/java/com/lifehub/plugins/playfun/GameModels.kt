@@ -7,6 +7,7 @@ import com.lifehub.pluginapi.PluginLanEventResponse
 import com.lifehub.pluginapi.PluginLanOutbound
 import com.lifehub.pluginapi.PluginMetric
 import com.lifehub.pluginapi.PluginMotionBoardData
+import java.util.Locale
 import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,17 +21,32 @@ enum class GameMode { SINGLE, LAN_2P }
 
 enum class GameCategory { PUZZLE, DEDUCTION, BOARD, CARD }
 
+/**
+ * 一款游戏的目录定义。
+ *
+ * 同一款游戏可以同时支持单人玩法与双人热点玩法（例如 2048）：
+ * 大厅里永远只占一张卡片，模式切换收进游戏内部。
+ */
 data class GameDefinition(
     val id: String,
     val name: String,
     val icon: String,
-    val mode: GameMode,
+    val modes: Set<GameMode>,
     val category: GameCategory,
     val minPlayers: Int,
     val maxPlayers: Int,
     val summary: String,
     val rules: String,
-)
+) {
+    val supportsSingle: Boolean get() = GameMode.SINGLE in modes
+
+    val supportsLan: Boolean get() = GameMode.LAN_2P in modes
+
+    val defaultMode: GameMode get() = if (supportsSingle) GameMode.SINGLE else GameMode.LAN_2P
+
+    /** 大厅徽标用的人数描述，例如 `1–2 人`。 */
+    val playerBadge: String get() = "$minPlayers–$maxPlayers 人"
+}
 
 @Serializable
 enum class HistoryResult { WIN, LOSE, FINISHED }
@@ -45,6 +61,9 @@ data class HistoryDraft(
     val steps: Int,
     val durationSec: Int,
     val note: String = "",
+    val boardSize: Int = 4,
+    /** 按玩法规格隔离统计的 key，例如 `2048_4x4`；同一游戏不同规格互不影响。 */
+    val statsKey: String = "",
 )
 
 @Serializable
@@ -62,6 +81,8 @@ data class HistoryRecord(
     val opponentScore: Int? = null,
     val playedAt: Long,
     val note: String = "",
+    val boardSize: Int = 4,
+    val statsKey: String = "",
 )
 
 /** 一局对局的通用状态外壳；具体棋盘/牌面保存在 [boardJson]，由各游戏引擎自行编解码。 */
@@ -79,6 +100,8 @@ data class GameStateEnvelope(
     val elapsedMs: Long = 0,
     val boardJson: String = "",
     val undoJson: String? = null,
+    /** 棋盘规格边长（n×n）；旧存档缺失时按 4 处理。 */
+    val boardSize: Int = 4,
 )
 
 data class GameStepResult(
@@ -87,13 +110,28 @@ data class GameStepResult(
     val message: String? = null,
 )
 
+/** 引擎自带的通用统计项，只显示在该游戏对应的详情/对局/历史中。 */
+data class PlayFunStat(
+    /** 固定 key：`best` 表示当前规格个人最佳，供对局页指标复用。 */
+    val key: String,
+    val label: String,
+    val value: String,
+)
+
 /**
  * 玩法引擎统一契约：目录与玩法解耦，新增游戏只需实现本接口并注册进 [GameCatalog]。
+ *
+ * 大厅只展示跨游戏通用指标；各游戏自己的成绩由 [statsFor] 输出 `label + value`，
+ * 只出现在该游戏的详情页、对局页与历史记录里。
  */
 interface PlayFunGameEngine {
     val definition: GameDefinition
 
-    fun startNew(seed: Long, nowMillis: Long): GameStateEnvelope
+    fun startNew(
+        seed: Long,
+        nowMillis: Long,
+        options: Map<String, String> = emptyMap(),
+    ): GameStateEnvelope
 
     fun handleAction(
         state: GameStateEnvelope,
@@ -107,6 +145,9 @@ interface PlayFunGameEngine {
     fun renderMetrics(state: GameStateEnvelope, viewerId: String): List<PluginMetric>
 
     fun summarizeForHistory(state: GameStateEnvelope, viewerId: String): HistoryDraft
+
+    /** 该游戏在指定规格（[statsKey]）下的专属统计。 */
+    fun statsFor(records: List<HistoryRecord>, statsKey: String): List<PlayFunStat>
 }
 
 @Serializable
@@ -119,6 +160,8 @@ data class PlayFunSettings(
     val historyMode: String = "all",
     val historyGame: String = "all",
     val playerToken: String = "",
+    /** 单人模式最近选择的棋盘规格边长（3/4/5/6）。 */
+    val boardSize: Int = 4,
 )
 
 /** 双人热点房间与对局状态（存于 active_sessions/lan_current）。 */
@@ -143,6 +186,8 @@ data class LanSession(
     val localResult: String = "",
     val finishedReason: String = "",
     val lastError: String = "",
+    /** 房主选定的棋盘规格边长；开局时通过 start 消息同步给客户端。 */
+    val boardSize: Int = 4,
 )
 
 /** 宿主 network.lan 的跨模块桥接接口；测试可注入内存实现。 */
@@ -186,3 +231,8 @@ internal data class LanBridgeEvent(
 ) {
     fun outboundPayloads(): List<String> = response.outbound.map(PluginLanOutbound::payloadJson)
 }
+
+internal fun formatPlayFunScore(score: Int): String = String.format(Locale.US, "%,d", score)
+
+internal fun formatPlayFunScoreOrDash(score: Int): String =
+    if (score > 0) formatPlayFunScore(score) else "-"

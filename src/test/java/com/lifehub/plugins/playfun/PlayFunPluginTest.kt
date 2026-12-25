@@ -50,33 +50,43 @@ class PlayFunPluginTest {
         PlayFunRuntime.seedGenerator = { kotlin.random.Random.nextLong() }
     }
 
+    // ------------------------------------------------------------------
+    // 大厅：一款游戏一张卡 + 通用指标 + 支持模式过滤
+    // ------------------------------------------------------------------
+
     @Test
-    fun hubShowsCatalogMetricsAndGameCards() {
+    fun hubShowsOneCardPerGameWithOnlyUniversalMetrics() {
         val result = data(PlayFunPlugin.SOURCE_HUB)
 
-        assertEquals(listOf("已玩局数", "最佳纪录", "可玩游戏数"), result.metrics.map { it.label })
-        assertEquals("0", result.metrics[0].value)
-        assertEquals("2", result.metrics[2].value)
-        assertEquals(listOf("game_2048", "game_2048_race"), result.items.map { it.id })
-        val classicCard = result.items[0]
-        assertTrue(classicCard.title.contains("2048"))
-        assertTrue(classicCard.badge.contains("单人"))
-        assertTrue(classicCard.badge.contains("益智"))
-        val raceCard = result.items[1]
-        assertTrue(raceCard.badge.contains("双人"))
-        val click = raceCard.clickAction as PluginAction.Navigate
+        assertEquals(listOf("玩过", "总场次", "最近玩"), result.metrics.map { it.label })
+        assertEquals(listOf("0 款", "0 局", "-"), result.metrics.map { it.value })
+        val card = result.items.single()
+        assertEquals("game_2048", card.id)
+        assertTrue(card.title.contains("2048"))
+        assertEquals("1–2 人 · 益智", card.badge)
+        assertTrue(card.subtitle.contains("单人"))
+        assertTrue(card.subtitle.contains("双人热点"))
+        assertEquals("已玩 0 局", card.footer)
+        val click = card.clickAction as PluginAction.Navigate
         assertEquals("game_detail", click.pageId)
-        assertEquals(GameCatalog.ID_2048_RACE, click.params["gameId"])
+        assertEquals(GameCatalog.ID_2048, click.params["gameId"])
     }
 
     @Test
-    fun hubFilterPersistsAndRefreshesOnlyHubSource() {
-        val filtered = action(
+    fun hubFiltersMatchSupportedModesWithoutDuplicatingCards() {
+        val single = action(
+            PlayFunPlugin.ACTION_HUB_FILTER,
+            mapOf("filter_players" to "single", "filter_category" to "all"),
+        )
+        assertRefresh(single, PlayFunPlugin.SOURCE_HUB)
+        assertEquals(listOf("game_2048"), data(PlayFunPlugin.SOURCE_HUB).items.map { it.id })
+
+        val lan = action(
             PlayFunPlugin.ACTION_HUB_FILTER,
             mapOf("filter_players" to "lan", "filter_category" to "puzzle"),
         )
-        assertRefresh(filtered, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(listOf("game_2048_race"), data(PlayFunPlugin.SOURCE_HUB).items.map { it.id })
+        assertRefresh(lan, PlayFunPlugin.SOURCE_HUB)
+        assertEquals(listOf("game_2048"), data(PlayFunPlugin.SOURCE_HUB).items.map { it.id })
 
         action(
             PlayFunPlugin.ACTION_HUB_FILTER,
@@ -88,11 +98,38 @@ class PlayFunPluginTest {
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(2, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(1, data(PlayFunPlugin.SOURCE_HUB).items.size)
+
+        // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                GameCatalog.ID_2048, GameMode.SINGLE, GameCategory.PUZZLE,
+                HistoryResult.FINISHED, 320, 64, 20, 120,
+            ),
+            playedAt = now,
+        )
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                GameCatalog.ID_2048, GameMode.LAN_2P, GameCategory.PUZZLE,
+                HistoryResult.WIN, 640, 512, 40, 180,
+            ),
+            playedAt = now + 1_000L,
+            opponentName = "阿明",
+            opponentScore = 320,
+        )
+        val hub = data(PlayFunPlugin.SOURCE_HUB)
+        assertEquals(listOf("1 款", "2 局", "2048"), hub.metrics.map { it.value })
+        assertEquals("已玩 2 局", hub.items.single().footer)
     }
 
+    // ------------------------------------------------------------------
+    // 游戏详情：规格选择 + 按规格统计
+    // ------------------------------------------------------------------
+
     @Test
-    fun detailShowsRulesBestScoresAndRecentThree() {
+    fun detailShowsPerSpecStatsRulesAndRecentThree() {
         repeat(4) { index ->
             PlayFunStore.addHistory(
                 storage,
@@ -105,26 +142,59 @@ class PlayFunPluginTest {
                     maxTile = 16 * (index + 1),
                     steps = 10 + index,
                     durationSec = 60 + index,
+                    boardSize = 4,
                 ),
                 playedAt = now + index,
             )
         }
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                gameId = GameCatalog.ID_2048,
+                mode = GameMode.SINGLE,
+                category = GameCategory.PUZZLE,
+                result = HistoryResult.FINISHED,
+                score = 900,
+                maxTile = 128,
+                steps = 30,
+                durationSec = 90,
+                boardSize = 5,
+            ),
+            playedAt = now - 100,
+        )
 
         val detail = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to GameCatalog.ID_2048))
 
-        assertEquals("400", detail.metrics[0].value)
-        assertEquals("4", detail.metrics[2].value)
+        assertEquals(listOf("本规格最高", "双人最佳", "游玩次数"), detail.metrics.map { it.label })
+        assertEquals(listOf("400", "-", "4"), detail.metrics.map { it.value })
+        assertEquals("4x4", detail.fieldValues["board_size"])
         assertEquals("rules", detail.items.first().id)
         assertTrue(detail.items.first().title.contains("2048"))
         assertTrue(detail.items.first().subtitle.contains("滑动"))
-        // rules 之后是 3 条最近记录（倒序）
+        assertEquals("1–2 人", detail.items.first().badge)
         val recent = detail.items.drop(2)
         assertEquals(3, recent.size)
+        assertTrue(recent.first().title.contains("4×4"))
         assertTrue(recent.first().subtitle.contains("400"))
+
+        // 切换规格：只刷新详情数据源，5×5 的统计与 4×4 互不干扰
+        val switched = action(
+            PlayFunPlugin.ACTION_BOARD_SIZE_SET,
+            mapOf("board_size" to "5x5"),
+            pageId = "game_detail",
+        )
+        assertRefresh(switched, PlayFunPlugin.SOURCE_DETAIL)
+        val wide = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to GameCatalog.ID_2048))
+        assertEquals(listOf("900", "-", "1"), wide.metrics.map { it.value })
+        assertEquals("5x5", wide.fieldValues["board_size"])
 
         val missing = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to "nope"))
         assertEquals("未找到游戏", missing.emptyTitle)
     }
+
+    // ------------------------------------------------------------------
+    // 单人 2048：紧凑指标 + 撤销/重开/结束写历史
+    // ------------------------------------------------------------------
 
     @Test
     fun singleGameFlowSwipeUndoRestartAndEndWritesHistory() {
@@ -132,19 +202,20 @@ class PlayFunPluginTest {
         val navigate = start as PluginActionResult.Navigate
         assertEquals("play", navigate.pageId)
         assertEquals("single", navigate.params["mode"])
+        assertEquals("4", navigate.params["side"])
 
-        val playParams = mapOf("gameId" to GameCatalog.ID_2048, "mode" to "single")
+        val playParams = mapOf("gameId" to GameCatalog.ID_2048, "mode" to "single", "side" to "4")
         val initial = data(PlayFunPlugin.SOURCE_PLAY, playParams)
         val initialBoard = initial.motionBoard!!
         assertEquals(4, initialBoard.rows)
         assertEquals(4, initialBoard.cols)
         assertEquals(PluginMotionStyle.SPRING, initialBoard.defaultMotion)
         assertTrue(initialBoard.items.size >= 2)
+        assertTrue(initialBoard.subtitle.contains("最高块"))
         assertEquals(4, initial.items.size) // v1 文本棋盘 4 行
-        assertTrue(initial.metrics.any { it.label == "分数" })
-        assertTrue(initial.metrics.any { it.label == "最高块" })
+        assertEquals(listOf("分数", "步数", "本规格最高"), initial.metrics.map { it.label })
+        assertEquals("-", initial.metrics.last().value)
 
-        // 依次尝试方向，找到一个会改变棋盘的滑动
         var changed = false
         listOf("left", "down", "right", "up").forEach { dir ->
             if (!changed) {
@@ -156,38 +227,102 @@ class PlayFunPluginTest {
             }
         }
         assertTrue(changed)
-        val afterSwipe = PlayFunStore.loadActive(storage, GameCatalog.ID_2048)!!
+        val afterSwipe = PlayFunStore.loadSingleActive(storage, 4)!!
         assertEquals(1, afterSwipe.steps)
         assertNotNull(afterSwipe.undoJson)
+        assertNull(PlayFunStore.loadActive(storage, GameCatalog.ID_2048))
 
         val undo = action(PlayFunPlugin.ACTION_PLAY_UNDO, playParams)
         assertRefresh(undo, PlayFunPlugin.SOURCE_PLAY)
-        assertEquals(0, PlayFunStore.loadActive(storage, GameCatalog.ID_2048)!!.steps)
+        assertEquals(0, PlayFunStore.loadSingleActive(storage, 4)!!.steps)
 
         val restart = action(PlayFunPlugin.ACTION_PLAY_RESTART, playParams)
         assertRefresh(restart, PlayFunPlugin.SOURCE_PLAY)
-        val restarted = PlayFunStore.loadActive(storage, GameCatalog.ID_2048)!!
+        val restarted = PlayFunStore.loadSingleActive(storage, 4)!!
         assertEquals(0, restarted.steps)
         assertNull(restarted.undoJson)
 
         now += 95_000L
         val end = action(PlayFunPlugin.ACTION_PLAY_END, playParams)
         assertEquals("hub", (end as PluginActionResult.Navigate).pageId)
-        assertNull(PlayFunStore.loadActive(storage, GameCatalog.ID_2048))
+        assertNull(PlayFunStore.loadSingleActive(storage, 4))
         val history = PlayFunStore.loadHistory(storage)
         assertEquals(1, history.size)
         val record = history.single()
         assertEquals(GameCatalog.ID_2048, record.gameId)
         assertEquals(GameMode.SINGLE, record.mode)
         assertEquals(HistoryResult.FINISHED, record.result)
+        assertEquals(4, record.boardSize)
+        assertEquals("2048_4x4", record.statsKey)
         assertEquals(95, record.durationSec)
 
         val historyData = data(PlayFunPlugin.SOURCE_HISTORY)
         assertEquals("1", historyData.metrics.first().value)
         val item = historyData.items.single()
+        assertTrue(item.title.contains("4×4"))
+        assertTrue(item.title.contains("单人"))
         assertEquals(2, item.actions.size)
         assertEquals("再来一局", item.actions[0].label)
         assertEquals("删除记录", item.actions[1].label)
+    }
+
+    @Test
+    fun boardSizesKeepSavesAndBestScoresSeparate() {
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                GameCatalog.ID_2048, GameMode.SINGLE, GameCategory.PUZZLE,
+                HistoryResult.FINISHED, 400, 64, 20, 120,
+                boardSize = 4,
+            ),
+            playedAt = now,
+        )
+        action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
+        assertNotNull(PlayFunStore.loadActive(storage, "2048_4x4"))
+
+        val switched = action(
+            PlayFunPlugin.ACTION_BOARD_SIZE_SET,
+            mapOf("board_size" to "3x3"),
+            pageId = "game_detail",
+        )
+        assertRefresh(switched, PlayFunPlugin.SOURCE_DETAIL)
+        now += 1_000L
+        val startSmall = action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
+        val navigate = startSmall as PluginActionResult.Navigate
+        assertEquals("3", navigate.params["side"])
+        assertNotNull(PlayFunStore.loadActive(storage, "2048_3x3"))
+        // 4×4 的未完成存档仍然保留，不会被 3×3 覆盖
+        assertNotNull(PlayFunStore.loadActive(storage, "2048_4x4"))
+
+        val playSmall = data(PlayFunPlugin.SOURCE_PLAY, mapOf("gameId" to "2048", "mode" to "single", "side" to "3"))
+        assertEquals(3, playSmall.motionBoard!!.rows)
+        assertEquals(3, playSmall.motionBoard!!.cols)
+        assertTrue(playSmall.motionBoard!!.subtitle.contains("3×3"))
+        assertEquals(3, playSmall.items.size) // v1 文本棋盘 3 行
+        assertEquals("-", playSmall.metrics.last().value)
+
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                GameCatalog.ID_2048, GameMode.SINGLE, GameCategory.PUZZLE,
+                HistoryResult.FINISHED, 150, 32, 18, 80,
+                boardSize = 3,
+            ),
+            playedAt = now + 1,
+        )
+        val smallAfter = data(PlayFunPlugin.SOURCE_PLAY, mapOf("gameId" to "2048", "mode" to "single", "side" to "3"))
+        assertEquals("150", smallAfter.metrics.last().value)
+        val classicAfter = data(PlayFunPlugin.SOURCE_PLAY, mapOf("gameId" to "2048", "mode" to "single", "side" to "4"))
+        assertEquals("400", classicAfter.metrics.last().value)
+
+        // 大厅只保留最近开始的未完成存档入口
+        val hub = data(PlayFunPlugin.SOURCE_HUB)
+        val resume = hub.items.first()
+        assertEquals("resume_2048", resume.id)
+        assertTrue(resume.title.contains("3×3"))
+        val resumed = action(PlayFunPlugin.ACTION_HUB_RESUME) as PluginActionResult.Navigate
+        assertEquals("play", resumed.pageId)
+        assertEquals("3", resumed.params["side"])
     }
 
     @Test
@@ -198,11 +333,29 @@ class PlayFunPluginTest {
         val resume = hub.items.first()
         assertEquals("resume_2048", resume.id)
         assertTrue(resume.title.contains("继续未完成"))
+        assertTrue(resume.title.contains("4×4"))
 
         val resumed = action(PlayFunPlugin.ACTION_HUB_RESUME)
         val navigate = resumed as PluginActionResult.Navigate
         assertEquals("play", navigate.pageId)
         assertEquals(GameCatalog.ID_2048, navigate.params["gameId"])
+        assertEquals("4", navigate.params["side"])
+    }
+
+    @Test
+    fun legacySingleSaveUnderGameIdMigratesToSpecKey() {
+        val legacy = engine.startNew(seed = 5L, nowMillis = now)
+        PlayFunStore.saveActive(storage, GameCatalog.ID_2048, legacy)
+
+        val hub = data(PlayFunPlugin.SOURCE_HUB)
+        assertEquals("resume_2048", hub.items.first().id)
+
+        val resumed = action(PlayFunPlugin.ACTION_HUB_RESUME) as PluginActionResult.Navigate
+        assertEquals("4", resumed.params["side"])
+        val play = data(PlayFunPlugin.SOURCE_PLAY, mapOf("gameId" to "2048", "mode" to "single", "side" to "4"))
+        assertEquals(4, play.motionBoard!!.rows)
+        assertNull(PlayFunStore.loadActive(storage, GameCatalog.ID_2048))
+        assertNotNull(PlayFunStore.loadActive(storage, "2048_4x4"))
     }
 
     @Test
@@ -229,14 +382,38 @@ class PlayFunPluginTest {
         action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
         val play = data(
             PlayFunPlugin.SOURCE_PLAY,
-            mapOf("gameId" to GameCatalog.ID_2048, "mode" to "single"),
+            mapOf("gameId" to GameCatalog.ID_2048, "mode" to "single", "side" to "4"),
         )
         assertEquals(PluginMotionStyle.SLIDE, play.motionBoard!!.defaultMotion)
         assertTrue(play.motionBoard!!.items.none { it.merged })
     }
 
     @Test
-    fun historyFiltersDeleteAndReplay() {
+    fun playOptionsShowRulesAndSwitchingSpecRefreshesOptions() {
+        action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
+        val options = data(PlayFunPlugin.SOURCE_OPTIONS)
+        assertEquals(listOf("当前模式", "棋盘规格", "本规格最高"), options.metrics.map { it.label })
+        assertEquals(listOf("单人", "4×4", "-"), options.metrics.map { it.value })
+        assertEquals("4x4", options.fieldValues["board_size"])
+        assertEquals("rules", options.items.first().id)
+
+        val switched = action(
+            PlayFunPlugin.ACTION_BOARD_SIZE_SET,
+            mapOf("board_size" to "6x6"),
+            pageId = "play_options",
+        )
+        assertRefresh(switched, PlayFunPlugin.SOURCE_OPTIONS)
+        val next = data(PlayFunPlugin.SOURCE_OPTIONS)
+        assertEquals(listOf("单人", "6×6", "-"), next.metrics.map { it.value })
+        assertEquals("6x6", next.fieldValues["board_size"])
+    }
+
+    // ------------------------------------------------------------------
+    // 历史记录：归一化旧记录、筛选、再来一局、删除
+    // ------------------------------------------------------------------
+
+    @Test
+    fun historyNormalizesLegacyRaceRecordsFiltersDeletesAndReplays() {
         val classic = PlayFunStore.addHistory(
             storage,
             HistoryDraft(
@@ -245,21 +422,37 @@ class PlayFunPluginTest {
             ),
             playedAt = now,
         )
-        val race = PlayFunStore.addHistory(
-            storage,
-            HistoryDraft(
-                GameCatalog.ID_2048_RACE, GameMode.LAN_2P, GameCategory.PUZZLE,
-                HistoryResult.WIN, 640, 512, 40, 180,
-            ),
-            playedAt = now + 1_000L,
+        // 旧版本双人竞速记录以独立 gameId 保存，读取时应归并到 2048 并补齐 4×4 规格
+        val legacy = HistoryRecord(
+            id = "legacy-race",
+            gameId = GameCatalog.LEGACY_ID_2048_RACE,
+            mode = GameMode.LAN_2P,
+            category = GameCategory.PUZZLE,
+            result = HistoryResult.WIN,
+            score = 640,
+            maxTile = 512,
+            steps = 40,
+            durationSec = 180,
             opponentName = "阿明",
             opponentScore = 320,
+            playedAt = now + 1_000L,
         )
+        storage.insert(PlayFunStore.COLLECTION_HISTORY, playFunJson.encodeToString(legacy), legacy.id)
+
+        val loaded = PlayFunStore.loadHistory(storage)
+        assertEquals(2, loaded.size)
+        assertEquals("legacy-race", loaded.first().id)
+        assertEquals(GameCatalog.ID_2048, loaded.first().gameId)
+        assertEquals("2048_4x4", loaded.first().statsKey)
+        assertEquals(4, loaded.first().boardSize)
 
         val all = data(PlayFunPlugin.SOURCE_HISTORY)
         assertEquals("2", all.metrics.first().value)
         assertEquals("100%", all.metrics[1].value)
-        assertEquals(listOf(race.id, classic.id), all.items.map { it.id })
+        assertEquals("05:00", all.metrics[2].value)
+        assertEquals(listOf("legacy-race", classic.id), all.items.map { it.id })
+        assertTrue(all.items.first().title.contains("2048"))
+        assertTrue(all.items.first().title.contains("4×4"))
         assertTrue(all.items.first().subtitle.contains("阿明"))
         assertTrue(all.items.first().subtitle.contains("320"))
 
@@ -268,69 +461,97 @@ class PlayFunPluginTest {
             mapOf("filter_history_mode" to "lan", "filter_history_game" to "all"),
         )
         assertRefresh(lanOnly, PlayFunPlugin.SOURCE_HISTORY)
-        assertEquals(listOf(race.id), data(PlayFunPlugin.SOURCE_HISTORY).items.map { it.id })
+        assertEquals(listOf("legacy-race"), data(PlayFunPlugin.SOURCE_HISTORY).items.map { it.id })
 
         val replay = action(
             PlayFunPlugin.ACTION_HISTORY_REPLAY,
-            mapOf("gameId" to GameCatalog.ID_2048, "mode" to GameMode.SINGLE.name),
+            mapOf("gameId" to GameCatalog.ID_2048, "mode" to GameMode.SINGLE.name, "side" to "4"),
         )
         val navigatePlay = replay as PluginActionResult.Navigate
         assertEquals("play", navigatePlay.pageId)
-        assertNotNull(PlayFunStore.loadActive(storage, GameCatalog.ID_2048))
+        assertEquals("4", navigatePlay.params["side"])
+        assertNotNull(PlayFunStore.loadSingleActive(storage, 4))
 
-        val delete = action(PlayFunPlugin.ACTION_HISTORY_DELETE, mapOf("id" to race.id))
+        val delete = action(PlayFunPlugin.ACTION_HISTORY_DELETE, mapOf("id" to "legacy-race"))
         assertRefresh(delete, PlayFunPlugin.SOURCE_HISTORY)
         assertEquals(1, PlayFunStore.loadHistory(storage).size)
 
         val replayLan = action(
             PlayFunPlugin.ACTION_HISTORY_REPLAY,
-            mapOf("gameId" to GameCatalog.ID_2048_RACE, "mode" to GameMode.LAN_2P.name),
+            mapOf("gameId" to GameCatalog.ID_2048, "mode" to GameMode.LAN_2P.name, "side" to "4"),
         )
         val navigateLobby = replayLan as PluginActionResult.Navigate
         assertEquals("lobby", navigateLobby.pageId)
         assertEquals("host", navigateLobby.params["role"])
+        assertEquals(GameCatalog.ID_2048, navigateLobby.params["gameId"])
     }
 
+    // ------------------------------------------------------------------
+    // 双人热点：房主选规格 → 同步 → 对局指标 → 结算
+    // ------------------------------------------------------------------
+
     @Test
-    fun lobbyHostFlowSyncsStartProgressAndTargetWin() {
-        assertEquals("尚未创建房间", data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048_RACE)).emptyTitle)
+    fun lobbyHostFlowSyncsBoardSizeStartProgressAndTargetWin() {
+        assertEquals(
+            "尚未创建房间",
+            data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048)).emptyTitle,
+        )
 
-        val created = action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+        val created = action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
         assertRefresh(created, PlayFunPlugin.SOURCE_LOBBY)
-        assertEquals(listOf(GameCatalog.ID_2048_RACE), bridge.startedRooms)
+        assertEquals(listOf(GameCatalog.ID_2048), bridge.startedRooms)
+        assertEquals(4, PlayFunStore.loadLanSession(storage)!!.boardSize)
 
-        val waiting = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048_RACE))
-        assertEquals("等待连接", waiting.metrics.first().value)
-        assertEquals("192.168.43.1", waiting.metrics[2].value)
-        assertEquals("19090", waiting.metrics[3].value)
+        // 房主在准备阶段切换规格
+        val resized = action(
+            PlayFunPlugin.ACTION_LOBBY_BOARD_SIZE,
+            mapOf("board_size" to "5x5"),
+            pageId = "lobby",
+        )
+        assertRefresh(resized, PlayFunPlugin.SOURCE_LOBBY)
+        assertEquals(5, PlayFunStore.loadLanSession(storage)!!.boardSize)
 
-        // 对手连上并发送 hello
+        val waiting = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048))
+        assertEquals(listOf("状态", "角色", "房间地址", "规格", "对手"), waiting.metrics.map { it.label })
+        assertEquals("等待连接", waiting.metrics[0].value)
+        assertEquals("房主", waiting.metrics[1].value)
+        assertEquals("192.168.43.1:19090", waiting.metrics[2].value)
+        assertEquals("5×5", waiting.metrics[3].value)
+        assertEquals("-", waiting.metrics[4].value)
+        assertEquals("5x5", waiting.fieldValues["board_size"])
+
+        // 对手连上并发送 hello；欢迎消息携带房主选定的规格
         val connected = lanEvent(PluginLanEventTypes.PEER_CONNECTED, peerId = "guest-1")
-        assertTrue(connected.outbound.single().payloadJson.contains("welcome"))
+        val welcome = playFunJson.decodeFromString<PlayFunLan.PeerMessage>(connected.outbound.single().payloadJson)
+        assertEquals(PlayFunLan.MSG_WELCOME, welcome.type)
+        assertEquals(5, welcome.boardSize)
         val hello = lanEvent(
             PluginLanEventTypes.PEER_MESSAGE,
             peerId = "guest-1",
             payloadJson = playFunJson.encodeToString(
-                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明"),
+                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明", boardSize = 4),
             ),
         )
         assertTrue(hello.outbound.single().payloadJson.contains("welcome"))
-        val ready = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048_RACE))
-        assertEquals("阿明", ready.metrics[4].value)
+        val ready = data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048))
         assertEquals("已连接，等待开始", ready.metrics[0].value)
+        assertEquals("阿明", ready.metrics[4].value)
 
-        val started = action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+        val started = action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
         val nav = started as PluginActionResult.Navigate
         assertEquals("play", nav.pageId)
         assertEquals("lan", nav.params["mode"])
         val startMessage = playFunJson.decodeFromString<PlayFunLan.PeerMessage>(bridge.sent.last())
         assertEquals(PlayFunLan.MSG_START, startMessage.type)
         assertEquals(nextSeed, startMessage.seed)
+        assertEquals(5, startMessage.boardSize)
 
-        val playParams = mapOf("gameId" to GameCatalog.ID_2048_RACE, "mode" to "lan")
+        val playParams = mapOf("gameId" to GameCatalog.ID_2048, "mode" to "lan")
         val play = data(PlayFunPlugin.SOURCE_PLAY, playParams)
-        assertNotNull(play.motionBoard)
-        assertTrue(play.metrics.any { it.label == "对手分数" })
+        assertEquals(5, play.motionBoard!!.rows)
+        assertEquals(5, play.motionBoard!!.cols)
+        assertEquals(listOf("我方", "对手", "倒计时"), play.metrics.map { it.label })
+        assertEquals("03:00", play.metrics.last().value)
 
         // 普通滑动：同步 progress（finished=false）
         val moved = swipeChangingDirection(playParams)
@@ -339,7 +560,7 @@ class PlayFunPluginTest {
         assertEquals(PlayFunLan.MSG_PROGRESS, progress.type)
         assertFalse(progress.finished)
 
-        // 构造只差一步合出 512 的局面，验证率先达成目标立即获胜并写入历史
+        // 构造只差一步合出 512 的 5×5 局面，验证率先达成目标立即获胜并写入历史
         val base = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)!!
         val targetBoard = BoardState(
             tiles = listOf(
@@ -371,20 +592,27 @@ class PlayFunPluginTest {
         assertEquals(512, finishedMessage.maxTile)
 
         val history = PlayFunStore.loadHistory(storage).single()
-        assertEquals(GameCatalog.ID_2048_RACE, history.gameId)
+        assertEquals(GameCatalog.ID_2048, history.gameId)
         assertEquals(GameMode.LAN_2P, history.mode)
         assertEquals(HistoryResult.WIN, history.result)
         assertEquals("阿明", history.opponentName)
+        assertEquals(5, history.boardSize)
+        assertEquals("2048_5x5", history.statsKey)
         assertEquals("率先合出 512", history.note)
-        assertEquals("对局已结束：胜", data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048_RACE)).metrics[0].value)
-        assertEquals("胜利", data(PlayFunPlugin.SOURCE_PLAY, playParams).metrics.last().value)
+        assertEquals(
+            "对局已结束：胜",
+            data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048)).metrics[0].value,
+        )
+        val finishedPlay = data(PlayFunPlugin.SOURCE_PLAY, playParams)
+        assertEquals("结果", finishedPlay.metrics.last().label)
+        assertEquals("胜利", finishedPlay.metrics.last().value)
     }
 
     @Test
-    fun lanClientJoinsReceivesStartAndLosesWhenOpponentFinishesFirst() {
+    fun lanClientJoinsReceivesBoardSizeAndLosesWhenOpponentFinishesFirst() {
         val joined = action(
             PlayFunPlugin.ACTION_LOBBY_JOIN,
-            mapOf("host" to "192.168.43.1", "port" to "19090", "gameId" to GameCatalog.ID_2048_RACE),
+            mapOf("host" to "192.168.43.1", "port" to "19090", "gameId" to GameCatalog.ID_2048),
         )
         assertRefresh(joined, PlayFunPlugin.SOURCE_LOBBY)
         assertEquals(1, bridge.joined.size)
@@ -400,15 +628,18 @@ class PlayFunPluginTest {
         lanEvent(
             PluginLanEventTypes.PEER_MESSAGE,
             payloadJson = playFunJson.encodeToString(
-                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_WELCOME, name = "房主"),
+                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_WELCOME, name = "房主", boardSize = 6),
             ),
         )
+        assertEquals(6, PlayFunStore.loadLanSession(storage)!!.boardSize)
+
         val startPayload = playFunJson.encodeToString(
             PlayFunLan.PeerMessage(
                 type = PlayFunLan.MSG_START,
-                gameId = GameCatalog.ID_2048_RACE,
+                gameId = GameCatalog.ID_2048,
                 seed = 777L,
                 startedAt = now,
+                boardSize = 6,
             ),
         )
         val started = lanEvent(PluginLanEventTypes.PEER_MESSAGE, payloadJson = startPayload)
@@ -416,12 +647,15 @@ class PlayFunPluginTest {
         val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)!!
         assertEquals(777L, state.seed)
         assertEquals(GameMode.LAN_2P, state.mode)
+        assertEquals(6, state.boardSize)
 
-        val playParams = mapOf("gameId" to GameCatalog.ID_2048_RACE, "mode" to "lan")
-        val enter = action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+        val playParams = mapOf("gameId" to GameCatalog.ID_2048, "mode" to "lan")
+        val enter = action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
         assertEquals("play", (enter as PluginActionResult.Navigate).pageId)
         val startedPlay = data(PlayFunPlugin.SOURCE_PLAY, playParams)
-        assertEquals("剩余时间", startedPlay.metrics.last().label)
+        assertEquals(6, startedPlay.motionBoard!!.rows)
+        assertEquals(6, startedPlay.motionBoard!!.cols)
+        assertEquals(listOf("我方", "对手", "倒计时"), startedPlay.metrics.map { it.label })
         assertEquals("03:00", startedPlay.metrics.last().value)
 
         lanEvent(
@@ -436,8 +670,7 @@ class PlayFunPluginTest {
             ),
         )
         val mid = data(PlayFunPlugin.SOURCE_PLAY, playParams)
-        assertTrue(mid.metrics.any { it.label == "对手分数" && it.value == "120" })
-        assertTrue(mid.metrics.any { it.label == "对手最高块" && it.value == "64" })
+        assertEquals("120 · 最大 64", mid.metrics.first { it.label == "对手" }.value)
 
         val finished = lanEvent(
             PluginLanEventTypes.PEER_MESSAGE,
@@ -456,7 +689,11 @@ class PlayFunPluginTest {
         assertEquals(HistoryResult.LOSE, record.result)
         assertEquals("房主", record.opponentName)
         assertEquals(520, record.opponentScore)
-        assertEquals("落败", data(PlayFunPlugin.SOURCE_PLAY, playParams).metrics.last().value)
+        assertEquals(6, record.boardSize)
+        assertEquals("2048_6x6", record.statsKey)
+        val finalPlay = data(PlayFunPlugin.SOURCE_PLAY, playParams)
+        assertEquals("结果", finalPlay.metrics.last().label)
+        assertEquals("落败", finalPlay.metrics.last().value)
     }
 
     @Test
@@ -471,7 +708,7 @@ class PlayFunPluginTest {
             storage,
             LanSession(
                 role = PlayFunLan.ROLE_HOST,
-                gameId = GameCatalog.ID_2048_RACE,
+                gameId = GameCatalog.ID_2048,
                 phase = PlayFunLan.PHASE_PLAYING,
                 seed = 9L,
                 startedAt = now - 200_000L,
@@ -479,20 +716,24 @@ class PlayFunPluginTest {
                 opponentName = "阿明",
                 opponentScore = 320,
                 opponentMaxTile = 16,
+                boardSize = 4,
             ),
         )
 
         val play = data(
             PlayFunPlugin.SOURCE_PLAY,
-            mapOf("gameId" to GameCatalog.ID_2048_RACE, "mode" to "lan"),
+            mapOf("gameId" to GameCatalog.ID_2048, "mode" to "lan"),
         )
 
+        assertEquals("320 · 最大 16", play.metrics.first { it.label == "对手" }.value)
+        assertEquals("结果", play.metrics.last().label)
         assertEquals("胜利", play.metrics.last().value)
         val record = PlayFunStore.loadHistory(storage).single()
         assertEquals(HistoryResult.WIN, record.result)
         assertEquals(500, record.score)
         assertEquals(320, record.opponentScore)
         assertEquals("限时结束比总分", record.note)
+        assertEquals("2048_4x4", record.statsKey)
         val finishedMessage = playFunJson.decodeFromString<PlayFunLan.PeerMessage>(bridge.sent.last())
         assertTrue(finishedMessage.finished)
         assertEquals(PlayFunLan.REASON_TIMEOUT, finishedMessage.reason)
@@ -501,15 +742,17 @@ class PlayFunPluginTest {
 
     @Test
     fun lobbyLeaveStopsHostOrLeavesClientAndClearsSession() {
-        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
         action(PlayFunPlugin.ACTION_LOBBY_LEAVE)
         assertEquals(1, bridge.stopCalls)
         assertNull(PlayFunStore.loadLanSession(storage))
-        assertTrue(data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048_RACE)).items.isNotEmpty())
+        assertTrue(
+            data(PlayFunPlugin.SOURCE_LOBBY, mapOf("gameId" to GameCatalog.ID_2048)).items.isNotEmpty(),
+        )
 
         action(
             PlayFunPlugin.ACTION_LOBBY_JOIN,
-            mapOf("host" to "192.168.43.1", "port" to "19090", "gameId" to GameCatalog.ID_2048_RACE),
+            mapOf("host" to "192.168.43.1", "port" to "19090", "gameId" to GameCatalog.ID_2048),
         )
         action(PlayFunPlugin.ACTION_LOBBY_LEAVE)
         assertEquals(1, bridge.leaveCalls)
@@ -517,8 +760,8 @@ class PlayFunPluginTest {
     }
 
     @Test
-    fun disconnectedOpponentDuringPlayAwardsWinByForfeit() {
-        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+    fun leavingRoomDuringLanGameRecordsForfeit() {
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
         lanEvent(PluginLanEventTypes.PEER_CONNECTED, peerId = "guest-1")
         lanEvent(
             PluginLanEventTypes.PEER_MESSAGE,
@@ -527,7 +770,61 @@ class PlayFunPluginTest {
                 PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明"),
             ),
         )
-        action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048_RACE))
+        action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
+
+        action(PlayFunPlugin.ACTION_LOBBY_LEAVE)
+
+        val record = PlayFunStore.loadHistory(storage).single()
+        assertEquals(HistoryResult.LOSE, record.result)
+        assertEquals("主动结束", record.note)
+        assertNull(PlayFunStore.loadLanSession(storage))
+        assertEquals(1, bridge.stopCalls)
+    }
+
+    @Test
+    fun playOptionsEndDuringLanGameEndsLanSessionNotSingleSave() {
+        // 4×4 单人存档存在时，在联机对局中从设置页点「结束本局」不能误删单人存档
+        val single = engine.startNew(seed = 3L, nowMillis = now)
+        PlayFunStore.saveActive(storage, PlayFunStore.singleActiveKey(4), single)
+
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
+        lanEvent(PluginLanEventTypes.PEER_CONNECTED, peerId = "guest-1")
+        lanEvent(
+            PluginLanEventTypes.PEER_MESSAGE,
+            peerId = "guest-1",
+            payloadJson = playFunJson.encodeToString(
+                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明"),
+            ),
+        )
+        action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
+
+        val end = action(
+            PlayFunPlugin.ACTION_PLAY_END,
+            mapOf("board_size" to "4x4"),
+            pageId = "play_options",
+        )
+
+        assertEquals("hub", (end as PluginActionResult.Navigate).pageId)
+        assertNull(PlayFunStore.loadLanSession(storage))
+        assertNotNull(PlayFunStore.loadSingleActive(storage, 4))
+        val record = PlayFunStore.loadHistory(storage).single()
+        assertEquals(GameMode.LAN_2P, record.mode)
+        assertEquals(HistoryResult.LOSE, record.result)
+        assertEquals("主动结束", record.note)
+    }
+
+    @Test
+    fun disconnectedOpponentDuringPlayAwardsWinByForfeit() {
+        action(PlayFunPlugin.ACTION_LOBBY_CREATE, mapOf("gameId" to GameCatalog.ID_2048))
+        lanEvent(PluginLanEventTypes.PEER_CONNECTED, peerId = "guest-1")
+        lanEvent(
+            PluginLanEventTypes.PEER_MESSAGE,
+            peerId = "guest-1",
+            payloadJson = playFunJson.encodeToString(
+                PlayFunLan.PeerMessage(type = PlayFunLan.MSG_HELLO, name = "阿明"),
+            ),
+        )
+        action(PlayFunPlugin.ACTION_LOBBY_START, mapOf("gameId" to GameCatalog.ID_2048))
 
         val response = lanEvent(PluginLanEventTypes.PEER_DISCONNECTED, peerId = "guest-1")
 
@@ -535,6 +832,7 @@ class PlayFunPluginTest {
         val record = PlayFunStore.loadHistory(storage).single()
         assertEquals(HistoryResult.WIN, record.result)
         assertEquals("对手已断开", record.note)
+        assertEquals("2048_4x4", record.statsKey)
         assertTrue(PlayFunStore.loadLanSession(storage)!!.matchFinished)
     }
 
@@ -569,13 +867,17 @@ class PlayFunPluginTest {
         now,
     )
 
-    private fun action(actionId: String, params: Map<String, String> = emptyMap()): PluginActionResult {
+    private fun action(
+        actionId: String,
+        params: Map<String, String> = emptyMap(),
+        pageId: String = "hub",
+    ): PluginActionResult {
         val handler = PlayFunPlugin.actionHandlers[actionId] ?: error("未注册动作：$actionId")
         return handler.handle(
             PluginActionContext(
                 request = PluginActionRequest(
                     pluginId = pluginId,
-                    pageId = "hub",
+                    pageId = pageId,
                     actionId = actionId,
                     params = params,
                 ),

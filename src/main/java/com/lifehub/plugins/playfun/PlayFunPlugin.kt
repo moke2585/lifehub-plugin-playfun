@@ -23,10 +23,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 玩趣（PlayFun）插件入口：游戏大厅、详情、联机房间、对局、历史与设置。
+ * 玩趣（PlayFun）插件入口：游戏大厅、详情、联机房间、对局、对局设置、历史与设置。
  *
- * 所有业务状态都在插件自有 SQLite（通过宿主 PluginStorage 集合）里，
- * 双人热点只调用宿主 network.lan，不直接持有网络权限。
+ * 信息架构约束：
+ * - 一款游戏只在大厅占一张卡片（2048 同时支持单人/双人热点，不拆卡）；
+ * - 大厅顶部只放跨游戏通用指标（玩过/总场次/最近玩），游戏专属成绩只出现在详情/对局/历史；
+ * - 对局页只有「1 行指标 + 1 个动效棋盘 + 1 行（≤3 个）按钮」，其余收进顶栏设置页。
  */
 object PlayFunPlugin : PluginModule {
 
@@ -37,6 +39,7 @@ object PlayFunPlugin : PluginModule {
     const val SOURCE_DETAIL = "game_detail"
     const val SOURCE_LOBBY = "lobby_state"
     const val SOURCE_PLAY = "play_state"
+    const val SOURCE_OPTIONS = "play_options"
     const val SOURCE_HISTORY = "history"
     const val SOURCE_SETTINGS = "settings_state"
 
@@ -46,11 +49,13 @@ object PlayFunPlugin : PluginModule {
     const val ACTION_HUB_RESET_FILTERS = PREFIX + "hub_reset_filters"
     const val ACTION_HUB_RESUME = PREFIX + "hub_resume"
     const val ACTION_GAME_START = PREFIX + "game_start"
+    const val ACTION_BOARD_SIZE_SET = PREFIX + "board_size_set"
     const val ACTION_OPEN_LOBBY_HOST = PREFIX + "open_lobby_host"
     const val ACTION_OPEN_LOBBY_JOIN = PREFIX + "open_lobby_join"
     const val ACTION_LOBBY_CREATE = PREFIX + "lobby_create"
     const val ACTION_LOBBY_JOIN = PREFIX + "lobby_join"
     const val ACTION_LOBBY_REFRESH = PREFIX + "lobby_refresh"
+    const val ACTION_LOBBY_BOARD_SIZE = PREFIX + "lobby_board_size"
     const val ACTION_LOBBY_START = PREFIX + "lobby_start"
     const val ACTION_LOBBY_LEAVE = PREFIX + "lobby_leave"
     const val ACTION_PLAY_SWIPE = PREFIX + "play_swipe"
@@ -72,11 +77,13 @@ object PlayFunPlugin : PluginModule {
         ACTION_HUB_RESET_FILTERS to PluginActionHandler(::hubResetFilters),
         ACTION_HUB_RESUME to PluginActionHandler(::hubResume),
         ACTION_GAME_START to PluginActionHandler(::gameStart),
+        ACTION_BOARD_SIZE_SET to PluginActionHandler(::boardSizeSet),
         ACTION_OPEN_LOBBY_HOST to PluginActionHandler { context -> openLobby(context, host = true) },
         ACTION_OPEN_LOBBY_JOIN to PluginActionHandler { context -> openLobby(context, host = false) },
         ACTION_LOBBY_CREATE to PluginActionHandler(::lobbyCreate),
         ACTION_LOBBY_JOIN to PluginActionHandler(::lobbyJoin),
         ACTION_LOBBY_REFRESH to PluginActionHandler(::lobbyRefresh),
+        ACTION_LOBBY_BOARD_SIZE to PluginActionHandler(::lobbyBoardSize),
         ACTION_LOBBY_START to PluginActionHandler(::lobbyStart),
         ACTION_LOBBY_LEAVE to PluginActionHandler(::lobbyLeave),
         ACTION_PLAY_SWIPE to PluginActionHandler(::playSwipe),
@@ -95,6 +102,7 @@ object PlayFunPlugin : PluginModule {
         dataSourceKey(PLUGIN_ID, SOURCE_DETAIL) to PluginPageDataHandler(::loadDetail),
         dataSourceKey(PLUGIN_ID, SOURCE_LOBBY) to PluginPageDataHandler(::loadLobby),
         dataSourceKey(PLUGIN_ID, SOURCE_PLAY) to PluginPageDataHandler(::loadPlay),
+        dataSourceKey(PLUGIN_ID, SOURCE_OPTIONS) to PluginPageDataHandler(::loadPlayOptions),
         dataSourceKey(PLUGIN_ID, SOURCE_HISTORY) to PluginPageDataHandler(::loadHistory),
         dataSourceKey(PLUGIN_ID, SOURCE_SETTINGS) to PluginPageDataHandler(::loadSettings),
     )
@@ -128,9 +136,9 @@ object PlayFunPlugin : PluginModule {
 
     private fun failure(message: String): PluginActionResult = PluginActionResult.Failure(message)
 
-    private fun formatScore(score: Int): String = String.format(Locale.US, "%,d", score)
+    private fun formatScore(score: Int): String = formatPlayFunScore(score)
 
-    private fun formatScoreOrDash(score: Int): String = if (score > 0) formatScore(score) else "-"
+    private fun formatScoreOrDash(score: Int): String = formatPlayFunScoreOrDash(score)
 
     private fun formatDuration(totalSeconds: Int): String {
         val seconds = totalSeconds.coerceAtLeast(0)
@@ -160,6 +168,12 @@ object PlayFunPlugin : PluginModule {
         GameMode.LAN_2P -> "双人"
     }
 
+    private fun definitionModeLabel(definition: GameDefinition): String = when {
+        definition.supportsSingle && definition.supportsLan -> "单人 / 双人热点"
+        definition.supportsSingle -> "单人"
+        else -> "双人热点"
+    }
+
     private fun categoryLabel(category: GameCategory): String = when (category) {
         GameCategory.PUZZLE -> "益智"
         GameCategory.DEDUCTION -> "推理"
@@ -182,6 +196,10 @@ object PlayFunPlugin : PluginModule {
 
     private fun resultFromName(name: String): HistoryResult? =
         runCatching { HistoryResult.valueOf(name) }.getOrNull()
+
+    private fun boardSizeLabel(side: Int): String = "${side}×${side}"
+
+    private fun boardSizeValue(side: Int): String = "${side}x${side}"
 
     // ---------------------------------------------------------------------
     // 大厅
@@ -228,25 +246,40 @@ object PlayFunPlugin : PluginModule {
                 )
             }
         }
-        for (definition in GameCatalog.definitions) {
-            if (definition.mode != GameMode.SINGLE) continue
-            val state = PlayFunStore.loadActive(storage, definition.id) ?: continue
-            if (!state.finished) {
-                return Navigate("play", mapOf("gameId" to definition.id, "mode" to "single"))
-            }
+        val unfinished = TwentyFortyEightEngine.BOARD_SIZES.mapNotNull { side ->
+            PlayFunStore.loadSingleActive(storage, side)
+                ?.takeIf { !it.finished }
+                ?.let { side to it }
+        }.sortedByDescending { it.second.startedAt }
+        val picked = unfinished.firstOrNull() ?: return failure("暂无未完成的对局")
+        val side = picked.first
+        val settings = PlayFunStore.loadSettings(storage)
+        if (settings.boardSize != side) {
+            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
         }
-        return failure("暂无未完成的对局")
+        return Navigate(
+            "play",
+            mapOf(
+                "gameId" to GameCatalog.ID_2048,
+                "mode" to "single",
+                "side" to side.toString(),
+            ),
+        )
     }
 
     private fun loadHub(context: PluginPageDataContext): PluginDataResult {
         val storage = storageOrNull(context) ?: return storageError()
         val settings = PlayFunStore.loadSettings(storage)
         val history = PlayFunStore.loadHistory(storage)
-        val singleBest = history.filter { it.mode == GameMode.SINGLE }.maxOfOrNull { it.score } ?: 0
+        val playedGames = history.map { it.gameId }.distinct()
+        val latest = history.firstOrNull()?.let { record ->
+            GameCatalog.find(record.gameId)?.name ?: record.gameId
+        } ?: "-"
+        // 大厅顶部只放跨游戏通用指标：不同游戏结算方式不同，绝不放大厅级「最高纪录」。
         val metrics = listOf(
-            PluginMetric(label = "已玩局数", value = history.size.toString()),
-            PluginMetric(label = "最佳纪录", value = formatScoreOrDash(singleBest)),
-            PluginMetric(label = "可玩游戏数", value = GameCatalog.definitions.size.toString()),
+            PluginMetric(label = "玩过", value = "${playedGames.size} 款"),
+            PluginMetric(label = "总场次", value = "${history.size} 局"),
+            PluginMetric(label = "最近玩", value = latest),
         )
         val items = ArrayList<PluginDataItem>()
 
@@ -256,10 +289,11 @@ object PlayFunPlugin : PluginModule {
             resumeItem(storage)?.let { items.add(it) }
         }
 
+        // 按「是否支持」过滤：同时支持单人+双人的游戏在三个筛选项下都能命中，且只出现一次。
         val filtered = GameCatalog.definitions.filter { definition ->
             val playersMatch = when (settings.hubPlayers) {
-                "single" -> definition.mode == GameMode.SINGLE
-                "lan" -> definition.mode == GameMode.LAN_2P
+                "single" -> definition.supportsSingle
+                "lan" -> definition.supportsLan
                 else -> true
             }
             val categoryMatch = settings.hubCategory == "all" ||
@@ -268,15 +302,14 @@ object PlayFunPlugin : PluginModule {
         }
         filtered.forEach { definition ->
             val records = history.filter { it.gameId == definition.id }
-            val best = records.maxOfOrNull { it.score } ?: 0
             items.add(
                 PluginDataItem(
                     id = "game_${definition.id}",
                     title = "${definition.icon} ${definition.name}",
                     subtitle = definition.summary,
                     leadingText = definition.icon,
-                    badge = "${modeBadge(definition.mode)} · ${categoryLabel(definition.category)}",
-                    footer = "最高分 ${formatScoreOrDash(best)} · 游玩 ${records.size} 次",
+                    badge = "${definition.playerBadge} · ${categoryLabel(definition.category)}",
+                    footer = "已玩 ${records.size} 局",
                     clickAction = PluginAction.Navigate(
                         "game_detail",
                         mapOf("gameId" to definition.id),
@@ -292,7 +325,7 @@ object PlayFunPlugin : PluginModule {
         )
     }
 
-    /** 未完成对局入口卡片：联机房间/对局优先，其次经典单人存档。 */
+    /** 未完成对局入口卡片：联机房间/对局优先，其次单人各规格存档中最近开始的一局。 */
     private fun resumeItem(storage: PluginStorage): PluginDataItem? {
         val lan = PlayFunStore.loadLanSession(storage)
         if (lan != null && (lan.phase == PlayFunLan.PHASE_PLAYING || lan.phase == PlayFunLan.PHASE_LOBBY)) {
@@ -301,7 +334,11 @@ object PlayFunPlugin : PluginModule {
             return PluginDataItem(
                 id = "resume_lan",
                 title = if (playing) "继续未完成 · $gameName" else "回到联机房间 · $gameName",
-                subtitle = if (playing) "双人热点对局进行中" else "房间已创建，等待对手加入或准备开始",
+                subtitle = if (playing) {
+                    "双人热点对局进行中 · ${boardSizeLabel(lan.boardSize)}"
+                } else {
+                    "房间已创建，等待对手加入或准备开始 · ${boardSizeLabel(lan.boardSize)}"
+                },
                 leadingText = "⏯",
                 trailing = "继续",
                 badge = "未完成",
@@ -309,22 +346,22 @@ object PlayFunPlugin : PluginModule {
                 clickAction = PluginAction.Host(ACTION_HUB_RESUME),
             )
         }
-        for (definition in GameCatalog.definitions) {
-            if (definition.mode != GameMode.SINGLE) continue
-            val state = PlayFunStore.loadActive(storage, definition.id) ?: continue
-            if (state.finished) continue
-            return PluginDataItem(
-                id = "resume_${definition.id}",
-                title = "继续未完成 · ${definition.name}",
-                subtitle = "分数 ${formatScore(state.score)} · 最高块 ${state.maxTile} · 已走 ${state.steps} 步",
-                leadingText = "⏯",
-                trailing = "继续",
-                badge = "未完成",
-                tone = PluginDataTone.POSITIVE,
-                clickAction = PluginAction.Host(ACTION_HUB_RESUME),
-            )
-        }
-        return null
+        val resumes = TwentyFortyEightEngine.BOARD_SIZES.mapNotNull { side ->
+            PlayFunStore.loadSingleActive(storage, side)
+                ?.takeIf { !it.finished }
+                ?.let { side to it }
+        }.sortedByDescending { it.second.startedAt }
+        val (side, state) = resumes.firstOrNull() ?: return null
+        return PluginDataItem(
+            id = "resume_${GameCatalog.ID_2048}",
+            title = "继续未完成 · 2048（${boardSizeLabel(side)}）",
+            subtitle = "分数 ${formatScore(state.score)} · 最高块 ${state.maxTile} · 已走 ${state.steps} 步",
+            leadingText = "⏯",
+            trailing = "继续",
+            badge = "未完成",
+            tone = PluginDataTone.POSITIVE,
+            clickAction = PluginAction.Host(ACTION_HUB_RESUME),
+        )
     }
 
     // ---------------------------------------------------------------------
@@ -333,24 +370,63 @@ object PlayFunPlugin : PluginModule {
 
     private fun gameStart(context: PluginActionContext): PluginActionResult {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val gameId = context.request.params["gameId"].orEmpty()
+        val params = context.request.params
+        val gameId = GameCatalog.normalizeId(params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048 })
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (definition.mode != GameMode.SINGLE) {
-            return failure("这是双人热点游戏，请使用「创建热点房」或「加入热点房」")
+        if (!definition.supportsSingle) {
+            return failure("该游戏仅支持双人热点，请创建或加入房间")
         }
         val engine = GameCatalog.engine(gameId) ?: return failure("玩法引擎不可用")
-        val existing = PlayFunStore.loadActive(storage, gameId)
-        if (existing == null || existing.finished) {
-            val state = engine.startNew(PlayFunRuntime.seedGenerator(), now())
-            PlayFunStore.saveActive(storage, gameId, state)
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(
+            TwentyFortyEightEngine.parseBoardSize(params["board_size"])
+                ?: params["side"]?.toIntOrNull()
+                ?: settings.boardSize,
+        )
+        if (settings.boardSize != side) {
+            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
         }
-        return Navigate("play", mapOf("gameId" to gameId, "mode" to "single"))
+        val key = PlayFunStore.singleActiveKey(side)
+        val existing = PlayFunStore.loadSingleActive(storage, side)
+        if (existing == null || existing.finished) {
+            val state = engine.startNew(
+                PlayFunRuntime.seedGenerator(),
+                now(),
+                mapOf(
+                    TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                    TwentyFortyEightEngine.OPTION_MODE to GameMode.SINGLE.name,
+                ),
+            )
+            PlayFunStore.saveActive(storage, key, state)
+        }
+        return Navigate(
+            "play",
+            mapOf(
+                "gameId" to gameId,
+                "mode" to "single",
+                "side" to side.toString(),
+            ),
+        )
+    }
+
+    private fun boardSizeSet(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val side = TwentyFortyEightEngine.parseBoardSize(context.request.params["board_size"])
+            ?: return failure("不支持的棋盘规格")
+        val current = PlayFunStore.loadSettings(storage)
+        if (current.boardSize != side) {
+            PlayFunStore.saveSettings(storage, current.copy(boardSize = side))
+        }
+        val source = if (context.request.pageId == "play_options") SOURCE_OPTIONS else SOURCE_DETAIL
+        return okRefresh(source, message = "棋盘规格已切换为 ${boardSizeLabel(side)}")
     }
 
     private fun openLobby(context: PluginActionContext, host: Boolean): PluginActionResult {
-        val gameId = context.request.params["gameId"].orEmpty()
+        val gameId = GameCatalog.normalizeId(
+            context.request.params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048 },
+        )
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (definition.mode != GameMode.LAN_2P) {
+        if (!definition.supportsLan) {
             return failure("该游戏为单人游戏，无需联机")
         }
         return Navigate(
@@ -361,42 +437,48 @@ object PlayFunPlugin : PluginModule {
 
     private fun loadDetail(context: PluginPageDataContext): PluginDataResult {
         val storage = storageOrNull(context) ?: return storageError()
-        val gameId = context.request.params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048 }
+        val gameId = GameCatalog.normalizeId(
+            context.request.params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048 },
+        )
         val definition = GameCatalog.find(gameId)
             ?: return PluginDataResult(
                 emptyTitle = "未找到游戏",
                 emptyMessage = "请返回大厅重新选择游戏。",
             )
-        val records = PlayFunStore.loadHistory(storage).filter { it.gameId == definition.id }
-        val singleBest = records.filter { it.mode == GameMode.SINGLE }.maxOfOrNull { it.score } ?: 0
-        val lanBest = records.filter { it.mode == GameMode.LAN_2P }.maxOfOrNull { it.score } ?: 0
-        val metrics = listOf(
-            PluginMetric(label = "个人最佳", value = formatScoreOrDash(singleBest)),
-            PluginMetric(label = "双人最佳", value = formatScoreOrDash(lanBest)),
-            PluginMetric(label = "游玩次数", value = records.size.toString()),
-        )
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(settings.boardSize)
+        val allRecords = PlayFunStore.loadHistory(storage).filter { it.gameId == definition.id }
+        val engine = GameCatalog.engine(gameId)
+        val stats = engine?.statsFor(allRecords, TwentyFortyEightEngine.statsKey(side)).orEmpty()
+        val metrics = stats.map { stat ->
+            PluginMetric(
+                label = stat.label,
+                value = stat.value,
+                tone = if (stat.key == TwentyFortyEightEngine.STAT_BEST) {
+                    PluginDataTone.POSITIVE
+                } else {
+                    PluginDataTone.NEUTRAL
+                },
+            )
+        }
         val items = ArrayList<PluginDataItem>()
         items.add(
             PluginDataItem(
                 id = "rules",
-                title = "${definition.icon} ${definition.name} · ${modeLabel(definition.mode)} · ${categoryLabel(definition.category)}",
+                title = "${definition.icon} ${definition.name} · ${definitionModeLabel(definition)} · ${categoryLabel(definition.category)}",
                 subtitle = definition.rules,
                 titleMaxLines = 1,
                 subtitleMaxLines = 8,
                 roomy = true,
-                badge = "${definition.minPlayers}-${definition.maxPlayers} 人",
+                badge = definition.playerBadge,
             ),
         )
-        if (records.isEmpty()) {
+        if (allRecords.isEmpty()) {
             items.add(
                 PluginDataItem(
                     id = "no_record",
                     title = "还没有对局记录",
-                    subtitle = if (definition.mode == GameMode.SINGLE) {
-                        "点击「开始游戏」，留下你的最佳成绩。"
-                    } else {
-                        "点击「创建热点房」，邀请对手来一局竞速。"
-                    },
+                    subtitle = "选择棋盘规格后点击「单人开局」，或创建热点房邀请对手来一局。",
                     leadingText = "🎮",
                 ),
             )
@@ -405,14 +487,18 @@ object PlayFunPlugin : PluginModule {
                 PluginDataItem(
                     id = "recent_header",
                     title = "最近 3 局",
-                    subtitle = "个人最佳与双人最佳分开统计",
+                    subtitle = "当前查看 ${boardSizeLabel(side)} 的专属成绩；各规格最高分独立统计",
                 ),
             )
-            records.take(3).forEach { record ->
+            allRecords.take(3).forEach { record ->
                 items.add(historyItem(record, withActions = false))
             }
         }
-        return PluginDataResult(metrics = metrics, items = items)
+        return PluginDataResult(
+            metrics = metrics,
+            items = items,
+            fieldValues = mapOf("board_size" to boardSizeValue(side)),
+        )
     }
 
     // ---------------------------------------------------------------------
@@ -421,15 +507,25 @@ object PlayFunPlugin : PluginModule {
 
     private fun lobbyCreate(context: PluginActionContext): PluginActionResult {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val params = context.request.params
         val session = PlayFunStore.loadLanSession(storage)
-        val gameId = context.request.params["gameId"].orEmpty()
-            .ifBlank { session?.gameId.orEmpty() }
-            .ifBlank { GameCatalog.ID_2048_RACE }
+        val gameId = GameCatalog.normalizeId(
+            params["gameId"].orEmpty()
+                .ifBlank { session?.gameId.orEmpty() }
+                .ifBlank { GameCatalog.ID_2048 },
+        )
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (definition.mode != GameMode.LAN_2P) return failure("该游戏不支持联机")
+        if (!definition.supportsLan) return failure("该游戏不支持联机")
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(
+            TwentyFortyEightEngine.parseBoardSize(params["board_size"]) ?: settings.boardSize,
+        )
         return try {
             val status = PlayFunLan.bridge().startHost(gameId.take(40))
             PlayFunStore.clearLanSession(storage)
+            if (settings.boardSize != side) {
+                PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
+            }
             PlayFunStore.saveLanSession(
                 storage,
                 LanSession(
@@ -439,6 +535,7 @@ object PlayFunPlugin : PluginModule {
                     port = status.port,
                     addresses = status.addresses,
                     lastError = status.lastError.orEmpty(),
+                    boardSize = side,
                 ),
             )
             okRefresh(SOURCE_LOBBY, message = "房间已创建：端口 ${status.port}")
@@ -455,11 +552,13 @@ object PlayFunPlugin : PluginModule {
         val portText = params["port"].orEmpty().trim()
         val port = portText.toIntOrNull() ?: return failure("端口必须是数字，例如 19090")
         val session = PlayFunStore.loadLanSession(storage)
-        val gameId = params["gameId"].orEmpty()
-            .ifBlank { session?.gameId.orEmpty() }
-            .ifBlank { GameCatalog.ID_2048_RACE }
+        val gameId = GameCatalog.normalizeId(
+            params["gameId"].orEmpty()
+                .ifBlank { session?.gameId.orEmpty() }
+                .ifBlank { GameCatalog.ID_2048 },
+        )
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (definition.mode != GameMode.LAN_2P) return failure("该游戏不支持联机")
+        if (!definition.supportsLan) return failure("该游戏不支持联机")
 
         var settings = PlayFunStore.loadSettings(storage)
         val token = settings.playerToken.ifBlank {
@@ -480,12 +579,34 @@ object PlayFunPlugin : PluginModule {
                     host = host,
                     port = port,
                     playerToken = token,
+                    boardSize = settings.boardSize,
                 ),
             )
             okRefresh(SOURCE_LOBBY, message = "正在加入 $host:$port")
         } catch (error: Exception) {
             failure(error.message ?: "加入房间失败")
         }
+    }
+
+    private fun lobbyBoardSize(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val side = TwentyFortyEightEngine.parseBoardSize(context.request.params["board_size"])
+            ?: return failure("不支持的棋盘规格")
+        val session = PlayFunStore.loadLanSession(storage)
+        if (session != null) {
+            if (session.role != PlayFunLan.ROLE_HOST) {
+                return failure("棋盘规格由房主选定")
+            }
+            if (session.phase != PlayFunLan.PHASE_LOBBY) {
+                return failure("对局开始后不能修改棋盘规格")
+            }
+            PlayFunStore.saveLanSession(storage, session.copy(boardSize = side))
+        }
+        val settings = PlayFunStore.loadSettings(storage)
+        if (settings.boardSize != side) {
+            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
+        }
+        return okRefresh(SOURCE_LOBBY, message = "棋盘规格：${boardSizeLabel(side)}")
     }
 
     private fun lobbyRefresh(context: PluginActionContext): PluginActionResult {
@@ -540,7 +661,15 @@ object PlayFunPlugin : PluginModule {
         val engine = GameCatalog.engine(session.gameId) ?: return failure("玩法引擎不可用")
         val startedAt = now()
         val seed = PlayFunRuntime.seedGenerator()
-        val state = engine.startNew(seed, startedAt)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(session.boardSize)
+        val state = engine.startNew(
+            seed,
+            startedAt,
+            mapOf(
+                TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                TwentyFortyEightEngine.OPTION_MODE to GameMode.LAN_2P.name,
+            ),
+        )
         PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, state)
         PlayFunStore.saveLanSession(
             storage,
@@ -548,6 +677,7 @@ object PlayFunPlugin : PluginModule {
                 phase = PlayFunLan.PHASE_PLAYING,
                 seed = seed,
                 startedAt = startedAt,
+                boardSize = side,
                 matchFinished = false,
                 localResult = "",
                 finishedReason = "",
@@ -563,6 +693,7 @@ object PlayFunPlugin : PluginModule {
                 gameId = session.gameId,
                 seed = seed,
                 startedAt = startedAt,
+                boardSize = side,
             ),
         )
         return Navigate("play", mapOf("gameId" to session.gameId, "mode" to "lan"))
@@ -572,36 +703,63 @@ object PlayFunPlugin : PluginModule {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
         val session = PlayFunStore.loadLanSession(storage)
         if (session != null) {
-            runCatching {
-                if (session.role == PlayFunLan.ROLE_HOST) {
-                    PlayFunLan.bridge().stopHost()
-                } else {
-                    PlayFunLan.bridge().leave()
-                }
+            endLanSession(storage, session, now())
+        }
+        return okRefresh(SOURCE_LOBBY, message = "已离开房间")
+    }
+
+    /** 结束当前联机会话：进行中的对局按主动结束记为负并通知对手，然后停止/离开宿主会话。 */
+    private fun endLanSession(storage: PluginStorage, session: LanSession, nowMillis: Long) {
+        if (session.phase == PlayFunLan.PHASE_PLAYING && !session.matchFinished) {
+            val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
+            val finished = state?.copy(
+                finished = true,
+                result = HistoryResult.LOSE,
+                elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            )
+            PlayFunLan.finalizeMatch(
+                storage = storage,
+                session = session,
+                envelope = finished,
+                result = HistoryResult.LOSE,
+                reason = PlayFunLan.REASON_END,
+                nowMillis = nowMillis,
+                notifyOpponent = true,
+            )
+        }
+        runCatching {
+            if (session.role == PlayFunLan.ROLE_HOST) {
+                PlayFunLan.bridge().stopHost()
+            } else {
+                PlayFunLan.bridge().leave()
             }
         }
         PlayFunStore.clearLanSession(storage)
-        return okRefresh(SOURCE_LOBBY, message = "已离开房间")
     }
 
     private fun loadLobby(context: PluginPageDataContext): PluginDataResult {
         val storage = storageOrNull(context) ?: return storageError()
         val params = context.request.params
+        val settings = PlayFunStore.loadSettings(storage)
         val session = PlayFunStore.loadLanSession(storage)
-        val gameId = session?.gameId ?: params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048_RACE }
+        val gameId = GameCatalog.normalizeId(
+            session?.gameId ?: params["gameId"].orEmpty().ifBlank { GameCatalog.ID_2048 },
+        )
         val definition = GameCatalog.find(gameId)
         val metrics = ArrayList<PluginMetric>()
         val items = ArrayList<PluginDataItem>()
 
         if (session == null) {
+            val side = TwentyFortyEightEngine.sanitizeBoardSize(settings.boardSize)
             metrics.add(PluginMetric(label = "状态", value = "未创建房间"))
             metrics.add(PluginMetric(label = "游戏", value = definition?.name ?: "-"))
+            metrics.add(PluginMetric(label = "规格", value = boardSizeLabel(side)))
             metrics.add(PluginMetric(label = "房间地址", value = "-"))
             items.add(
                 PluginDataItem(
                     id = "hint_host",
                     title = "我要当房主",
-                    subtitle = "点击「创建房间」，再把上方显示的 IP 与端口告诉对手。",
+                    subtitle = "先选好棋盘规格并点击「创建房间」，再把显示的 IP 与端口告诉对手。",
                     leadingText = "🏠",
                 ),
             )
@@ -609,23 +767,26 @@ object PlayFunPlugin : PluginModule {
                 PluginDataItem(
                     id = "hint_join",
                     title = "我要加入",
-                    subtitle = "与房主连接同一热点/局域网，输入房主 IP 与端口后点击「加入房间」。",
+                    subtitle = "与房主连接同一热点/局域网，输入房主 IP 与端口后点击「加入房间」，棋盘规格由房主同步。",
                     leadingText = "🔗",
                 ),
             )
             return PluginDataResult(
                 metrics = metrics,
                 items = items,
+                fieldValues = mapOf("board_size" to boardSizeValue(side)),
                 emptyTitle = "尚未创建房间",
                 emptyMessage = "点击「创建房间」，或输入 IP 与端口加入。",
             )
         }
 
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(session.boardSize)
+        val endpoint = if (session.port > 0) ":${session.port}" else ""
         val addressText = when {
             session.role == PlayFunLan.ROLE_HOST && session.addresses.isNotEmpty() ->
-                session.addresses.joinToString(" / ")
+                session.addresses.joinToString(" / ") + endpoint
 
-            session.host.isNotBlank() -> session.host
+            session.host.isNotBlank() -> session.host + endpoint
             else -> "-"
         }
         val phaseText = when (session.phase) {
@@ -646,14 +807,14 @@ object PlayFunPlugin : PluginModule {
             ),
         )
         metrics.add(PluginMetric(label = "房间地址", value = addressText))
-        metrics.add(PluginMetric(label = "端口", value = if (session.port > 0) session.port.toString() else "-"))
+        metrics.add(PluginMetric(label = "规格", value = boardSizeLabel(side)))
         metrics.add(PluginMetric(label = "对手", value = opponentText))
 
         items.add(
             PluginDataItem(
                 id = "room",
-                title = "游戏：${definition?.name ?: session.gameId}",
-                subtitle = "房间地址 $addressText · 端口 ${if (session.port > 0) session.port else "-"}",
+                title = "游戏：${definition?.name ?: session.gameId} · ${boardSizeLabel(side)}",
+                subtitle = "房间地址 $addressText · 棋盘 ${boardSizeLabel(side)}",
                 leadingText = definition?.icon ?: "🎮",
                 badge = if (session.role == PlayFunLan.ROLE_HOST) "房主" else "加入者",
                 roomy = true,
@@ -699,7 +860,11 @@ object PlayFunPlugin : PluginModule {
                 ),
             )
         }
-        return PluginDataResult(metrics = metrics, items = items)
+        return PluginDataResult(
+            metrics = metrics,
+            items = items,
+            fieldValues = mapOf("board_size" to boardSizeValue(side)),
+        )
     }
 
     // ---------------------------------------------------------------------
@@ -715,18 +880,23 @@ object PlayFunPlugin : PluginModule {
 
     internal fun resolvePlay(storage: PluginStorage, params: Map<String, String>): PlayContext? {
         val modeRaw = params["mode"].orEmpty()
-        val gameIdRaw = params["gameId"].orEmpty()
-        val wantLan = modeRaw == "lan" ||
-            (modeRaw.isBlank() && gameIdRaw == GameCatalog.ID_2048_RACE)
+        val gameIdRaw = GameCatalog.normalizeId(params["gameId"].orEmpty())
+        val wantLan = modeRaw == "lan"
         if (wantLan) {
             val session = PlayFunStore.loadLanSession(storage) ?: return null
             val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID) ?: return null
             return PlayContext(session.gameId, GameMode.LAN_2P, state, session)
         }
         val gameId = gameIdRaw.ifBlank { GameCatalog.ID_2048 }
-            .takeIf { GameCatalog.find(it)?.mode == GameMode.SINGLE }
+            .takeIf { GameCatalog.find(it)?.supportsSingle == true }
             ?: GameCatalog.ID_2048
-        val state = PlayFunStore.loadActive(storage, gameId) ?: return null
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(
+            params["side"]?.toIntOrNull()
+                ?: TwentyFortyEightEngine.parseBoardSize(params["board_size"])
+                ?: settings.boardSize,
+        )
+        val state = PlayFunStore.loadSingleActive(storage, side) ?: return null
         return PlayContext(gameId, GameMode.SINGLE, state, null)
     }
 
@@ -756,7 +926,8 @@ object PlayFunPlugin : PluginModule {
         if (!step.changed) {
             return step.message?.let(::failure) ?: PluginActionResult.Success
         }
-        PlayFunStore.saveActive(storage, gameId, step.state)
+        val key = PlayFunStore.singleActiveKey(step.state.boardSize)
+        PlayFunStore.saveActive(storage, key, step.state)
         if (step.state.finished) {
             val draft = engine.summarizeForHistory(step.state, "")
             PlayFunStore.addHistory(
@@ -838,7 +1009,7 @@ object PlayFunPlugin : PluginModule {
         val engine = GameCatalog.engine(ctx.gameId) ?: return failure("玩法引擎不可用")
         val step = engine.handleAction(ctx.state, TwentyFortyEightEngine.ACTION_UNDO, emptyMap(), now())
         if (!step.changed) return failure(step.message ?: "没有可撤销的操作")
-        PlayFunStore.saveActive(storage, ctx.gameId, step.state)
+        PlayFunStore.saveActive(storage, PlayFunStore.singleActiveKey(step.state.boardSize), step.state)
         return okRefresh(SOURCE_PLAY)
     }
 
@@ -847,43 +1018,36 @@ object PlayFunPlugin : PluginModule {
         val ctx = resolvePlay(storage, context.request.params) ?: return failure("没有进行中的对局")
         if (ctx.mode == GameMode.LAN_2P) return failure("联机模式请结束本局后重新创建房间")
         val engine = GameCatalog.engine(ctx.gameId) ?: return failure("玩法引擎不可用")
-        val state = engine.startNew(PlayFunRuntime.seedGenerator(), now())
-        PlayFunStore.saveActive(storage, ctx.gameId, state)
-        return okRefresh(SOURCE_PLAY, message = "已重新开始")
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(ctx.state.boardSize)
+        val state = engine.startNew(
+            PlayFunRuntime.seedGenerator(),
+            now(),
+            mapOf(
+                TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                TwentyFortyEightEngine.OPTION_MODE to GameMode.SINGLE.name,
+            ),
+        )
+        PlayFunStore.saveActive(storage, PlayFunStore.singleActiveKey(side), state)
+        return okRefresh(SOURCE_PLAY, message = "已重新开始（${boardSizeLabel(side)}）")
     }
 
     private fun playEnd(context: PluginActionContext): PluginActionResult {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val ctx = resolvePlay(storage, context.request.params) ?: return Navigate("hub")
         val now = now()
-        if (ctx.mode == GameMode.LAN_2P) {
-            val session = ctx.session
-            if (session != null && !session.matchFinished) {
-                val finished = ctx.state.copy(
-                    finished = true,
-                    result = HistoryResult.LOSE,
-                    elapsedMs = (now - ctx.state.startedAt).coerceAtLeast(0L),
-                )
-                PlayFunLan.finalizeMatch(
-                    storage = storage,
-                    session = session,
-                    envelope = finished,
-                    result = HistoryResult.LOSE,
-                    reason = PlayFunLan.REASON_END,
-                    nowMillis = now,
-                    notifyOpponent = true,
-                )
-            }
-            runCatching {
-                if (session?.role == PlayFunLan.ROLE_HOST) {
-                    PlayFunLan.bridge().stopHost()
-                } else {
-                    PlayFunLan.bridge().leave()
-                }
-            }
-            PlayFunStore.clearLanSession(storage)
+        // 对局设置页（顶栏 ⚙️）不带对局参数：联机对局进行中时优先结束联机会话，
+        // 避免误把同规格的单人存档结束掉。
+        val params = context.request.params
+        val lanSession = PlayFunStore.loadLanSession(storage)
+        if (params["mode"] != "single" && lanSession?.phase == PlayFunLan.PHASE_PLAYING) {
+            endLanSession(storage, lanSession, now)
             return Navigate("hub")
         }
+        val ctx = resolvePlay(storage, params) ?: return Navigate("hub")
+        if (ctx.mode == GameMode.LAN_2P) {
+            ctx.session?.let { endLanSession(storage, it, now) }
+            return Navigate("hub")
+        }
+        val key = PlayFunStore.singleActiveKey(ctx.state.boardSize)
         if (!ctx.state.finished) {
             val engine = GameCatalog.engine(ctx.gameId)
             val finished = ctx.state.copy(
@@ -903,7 +1067,7 @@ object PlayFunPlugin : PluginModule {
                 )
             }
         }
-        PlayFunStore.deleteActive(storage, ctx.gameId)
+        PlayFunStore.deleteActive(storage, key)
         return Navigate("hub")
     }
 
@@ -938,14 +1102,21 @@ object PlayFunPlugin : PluginModule {
                 rawBoard.items.map { item -> item.copy(merged = false) }
             },
         )
-        val baseMetrics = engine.renderMetrics(state, "")
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(state.boardSize)
         val metrics = ArrayList<PluginMetric>()
         if (ctx.mode == GameMode.LAN_2P && session != null) {
-            // 指标栏最多 5 项：分数、最高块、对手分数、对手最高块 + 结果/剩余时间。
-            metrics.add(baseMetrics.getOrElse(0) { PluginMetric("分数", state.score.toString()) })
-            metrics.add(baseMetrics.getOrElse(2) { PluginMetric("最高块", state.maxTile.toString()) })
-            metrics.add(PluginMetric(label = "对手分数", value = formatScore(session.opponentScore)))
-            metrics.add(PluginMetric(label = "对手最高块", value = session.opponentMaxTile.toString()))
+            // 双人对局一行指标：我方 | 对手 | 倒计时（结束后替换为结果）。
+            val opponentText = when {
+                session.opponentScore > 0 || session.opponentMaxTile > 0 -> buildString {
+                    append(formatScore(session.opponentScore))
+                    if (session.opponentMaxTile > 0) append(" · 最大 ${session.opponentMaxTile}")
+                }
+
+                session.connected -> "已连接"
+                else -> "等待"
+            }
+            metrics.add(PluginMetric(label = "我方", value = formatScore(state.score), tone = PluginDataTone.POSITIVE))
+            metrics.add(PluginMetric(label = "对手", value = opponentText))
             val finished = state.finished || session.matchFinished
             if (finished) {
                 val result = state.result ?: resultFromName(session.localResult)
@@ -968,32 +1139,30 @@ object PlayFunPlugin : PluginModule {
             } else {
                 val elapsed = (now() - session.startedAt).coerceAtLeast(0L)
                 val remaining = (TwentyFortyEightEngine.RACE_TIME_LIMIT_MS - elapsed).coerceAtLeast(0L)
-                metrics.add(PluginMetric(label = "剩余时间", value = formatDuration((remaining / 1000L).toInt())))
+                metrics.add(PluginMetric(label = "倒计时", value = formatDuration((remaining / 1000L).toInt())))
             }
         } else {
-            metrics.addAll(baseMetrics)
-            metrics.add(
-                PluginMetric(
-                    label = "状态",
-                    value = if (state.finished) "已结束" else "进行中",
-                ),
-            )
+            // 单人对局一行指标：分数 | 步数 | 本规格最高。
+            metrics.addAll(engine.renderMetrics(state, ""))
+            val best = engine.statsFor(PlayFunStore.loadHistory(storage), TwentyFortyEightEngine.statsKey(side))
+                .firstOrNull { it.key == TwentyFortyEightEngine.STAT_BEST }
+                ?.value
+                ?: "-"
+            metrics.add(PluginMetric(label = "本规格最高", value = best))
         }
 
-        // v1 降级视图：把 motionBoard 的方块转成 4 行文本棋盘。
-        val grid = Array(TwentyFortyEightEngine.BOARD_SIDE) {
-            arrayOfNulls<String>(TwentyFortyEightEngine.BOARD_SIDE)
-        }
+        // v1 降级视图：把 motionBoard 的方块按当前规格转成 n 行文本棋盘。
+        val grid = Array(side) { arrayOfNulls<String>(side) }
         board.items.forEach { item ->
-            if (item.row in grid.indices && item.col in grid[item.row].indices) {
+            if (item.row in 0 until side && item.col in 0 until side) {
                 grid[item.row][item.col] = item.label
             }
         }
-        val items = (0 until TwentyFortyEightEngine.BOARD_SIDE).map { row ->
+        val items = (0 until side).map { row ->
             PluginDataItem(
                 id = "row_$row",
                 title = grid[row].joinToString("   ") { it ?: "·" },
-                subtitle = if (row == 0) "文本棋盘（旧宿主降级视图）" else "",
+                subtitle = if (row == 0) "文本棋盘 ${boardSizeLabel(side)}（旧宿主降级视图）" else "",
                 titleMaxLines = 1,
             )
         }
@@ -1007,6 +1176,59 @@ object PlayFunPlugin : PluginModule {
     }
 
     // ---------------------------------------------------------------------
+    // 对局设置（对局页顶栏 ⚙️ 进入）
+    // ---------------------------------------------------------------------
+
+    private fun loadPlayOptions(context: PluginPageDataContext): PluginDataResult {
+        val storage = storageOrNull(context) ?: return storageError()
+        val settings = PlayFunStore.loadSettings(storage)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(settings.boardSize)
+        val lanSession = PlayFunStore.loadLanSession(storage)?.takeIf { it.phase == PlayFunLan.PHASE_PLAYING }
+        val definition = GameCatalog.find(GameCatalog.ID_2048)
+        val engine = GameCatalog.engine(GameCatalog.ID_2048)
+        val records = PlayFunStore.loadHistory(storage).filter { it.gameId == GameCatalog.ID_2048 }
+        val best = engine?.statsFor(records, TwentyFortyEightEngine.statsKey(side))
+            ?.firstOrNull { it.key == TwentyFortyEightEngine.STAT_BEST }
+            ?.value
+            ?: "-"
+        val metrics = listOf(
+            PluginMetric(label = "当前模式", value = if (lanSession != null) "双人热点" else "单人"),
+            PluginMetric(label = "棋盘规格", value = boardSizeLabel(side)),
+            PluginMetric(label = "本规格最高", value = best, tone = PluginDataTone.POSITIVE),
+        )
+        val items = ArrayList<PluginDataItem>()
+        if (definition != null) {
+            items.add(
+                PluginDataItem(
+                    id = "rules",
+                    title = "玩法规则",
+                    subtitle = definition.rules,
+                    leadingText = "📖",
+                    subtitleMaxLines = 8,
+                    roomy = true,
+                ),
+            )
+        }
+        if (lanSession != null) {
+            items.add(
+                PluginDataItem(
+                    id = "lan_hint",
+                    title = "联机对局进行中（${boardSizeLabel(lanSession.boardSize)}）",
+                    subtitle = "房间棋盘规格由房主在创建房间时选定；结束本局或离开房间请使用下方按钮或返回联机房间。",
+                    leadingText = "📡",
+                ),
+            )
+        }
+        return PluginDataResult(
+            metrics = metrics,
+            items = items,
+            fieldValues = mapOf("board_size" to boardSizeValue(side)),
+            emptyTitle = "暂无对局",
+            emptyMessage = "请从游戏详情开始一局。",
+        )
+    }
+
+    // ---------------------------------------------------------------------
     // 历史记录
     // ---------------------------------------------------------------------
 
@@ -1016,8 +1238,12 @@ object PlayFunPlugin : PluginModule {
         val current = PlayFunStore.loadSettings(storage)
         val mode = params["filter_history_mode"].orEmpty()
             .takeIf { it in setOf("all", "single", "lan") } ?: current.historyMode
-        val game = params["filter_history_game"].orEmpty()
-            .takeIf { it == "all" || GameCatalog.find(it) != null } ?: current.historyGame
+        val gameRaw = params["filter_history_game"].orEmpty()
+        val game = when {
+            gameRaw == "all" -> "all"
+            GameCatalog.find(gameRaw) != null -> GameCatalog.normalizeId(gameRaw)
+            else -> current.historyGame
+        }
         PlayFunStore.saveSettings(storage, current.copy(historyMode = mode, historyGame = game))
         return okRefresh(SOURCE_HISTORY)
     }
@@ -1025,16 +1251,40 @@ object PlayFunPlugin : PluginModule {
     private fun historyReplay(context: PluginActionContext): PluginActionResult {
         val storage = storageOrNull(context) ?: return failure("需要存储授权")
         val params = context.request.params
-        val gameId = params["gameId"].orEmpty()
+        val gameId = GameCatalog.normalizeId(params["gameId"].orEmpty())
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        val mode = params["mode"].orEmpty().ifBlank { definition.mode.name }
-        if (definition.mode == GameMode.LAN_2P || mode == GameMode.LAN_2P.name) {
+        val mode = params["mode"].orEmpty()
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(
+            TwentyFortyEightEngine.parseBoardSize(params["side"])
+                ?: params["side"]?.toIntOrNull()
+                ?: PlayFunStore.loadSettings(storage).boardSize,
+        )
+        val settings = PlayFunStore.loadSettings(storage)
+        if (settings.boardSize != side) {
+            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
+        }
+        val wantLan = mode == GameMode.LAN_2P.name || (mode.isBlank() && !definition.supportsSingle)
+        if (wantLan) {
             return Navigate("lobby", mapOf("gameId" to gameId, "role" to "host"))
         }
         val engine = GameCatalog.engine(gameId) ?: return failure("玩法引擎不可用")
-        val state = engine.startNew(PlayFunRuntime.seedGenerator(), now())
-        PlayFunStore.saveActive(storage, gameId, state)
-        return Navigate("play", mapOf("gameId" to gameId, "mode" to "single"))
+        val state = engine.startNew(
+            PlayFunRuntime.seedGenerator(),
+            now(),
+            mapOf(
+                TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                TwentyFortyEightEngine.OPTION_MODE to GameMode.SINGLE.name,
+            ),
+        )
+        PlayFunStore.saveActive(storage, PlayFunStore.singleActiveKey(side), state)
+        return Navigate(
+            "play",
+            mapOf(
+                "gameId" to gameId,
+                "mode" to "single",
+                "side" to side.toString(),
+            ),
+        )
     }
 
     private fun historyDelete(context: PluginActionContext): PluginActionResult {
@@ -1050,6 +1300,7 @@ object PlayFunPlugin : PluginModule {
 
     private fun historyItem(record: HistoryRecord, withActions: Boolean = true): PluginDataItem {
         val gameName = GameCatalog.find(record.gameId)?.name ?: record.gameId
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(record.boardSize)
         val mode = if (record.mode == GameMode.LAN_2P) "双人" else "单人"
         val resultLabel = resultText(record.result)
         val scoreLine = if (record.mode == GameMode.LAN_2P) {
@@ -1082,7 +1333,11 @@ object PlayFunPlugin : PluginModule {
                     label = "再来一局",
                     action = PluginAction.Host(
                         ACTION_HISTORY_REPLAY,
-                        mapOf("gameId" to record.gameId, "mode" to record.mode.name),
+                        mapOf(
+                            "gameId" to record.gameId,
+                            "mode" to record.mode.name,
+                            "side" to side.toString(),
+                        ),
                     ),
                 ),
                 PluginDataAction(
@@ -1102,10 +1357,10 @@ object PlayFunPlugin : PluginModule {
         }
         return PluginDataItem(
             id = record.id,
-            title = "$gameName · $mode",
+            title = "$gameName · ${boardSizeLabel(side)} · $mode",
             subtitle = meta,
             trailing = resultLabel,
-            badge = if (record.mode == GameMode.LAN_2P) "双人" else "单人",
+            badge = mode,
             subtitleMaxLines = 3,
             tone = when (record.result) {
                 HistoryResult.WIN -> PluginDataTone.POSITIVE
@@ -1132,13 +1387,18 @@ object PlayFunPlugin : PluginModule {
             ),
             PluginMetric(label = "总时长", value = formatDuration(totalSeconds)),
         )
+        val gameFilter = if (settings.historyGame == "all") {
+            "all"
+        } else {
+            GameCatalog.normalizeId(settings.historyGame)
+        }
         val filtered = all.filter { record ->
             val modeMatch = when (settings.historyMode) {
                 "single" -> record.mode == GameMode.SINGLE
                 "lan" -> record.mode == GameMode.LAN_2P
                 else -> true
             }
-            val gameMatch = settings.historyGame == "all" || record.gameId == settings.historyGame
+            val gameMatch = gameFilter == "all" || record.gameId == gameFilter
             modeMatch && gameMatch
         }
         val items = filtered.take(MAX_HISTORY_ITEMS).map { historyItem(it) }

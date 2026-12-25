@@ -83,18 +83,14 @@
         "id": "anim_merge_pulse",
         "label": "合并 / 弹出脉冲动效",
         "options": [
-          {"label": "开启", "value": "true"},
-          {"label": "关闭", "value": "false"}
-        ],
-        "defaultValue": "true"
-      },
-      {
-        "type": "chips",
-        "id": "anim_merge_pulse",
-        "label": "合并 / 弹出脉冲动效",
-        "options": [
-          {"label": "开启", "value": "true"},
-          {"label": "关闭", "value": "false"}
+          {
+            "label": "开启",
+            "value": "true"
+          },
+          {
+            "label": "关闭",
+            "value": "false"
+          }
         ],
         "defaultValue": "true"
       },
@@ -103,8 +99,14 @@
         "id": "anim_spring",
         "label": "弹性位移动效（关闭后使用平滑滑动）",
         "options": [
-          {"label": "开启", "value": "true"},
-          {"label": "关闭", "value": "false"}
+          {
+            "label": "开启",
+            "value": "true"
+          },
+          {
+            "label": "关闭",
+            "value": "false"
+          }
         ],
         "defaultValue": "true"
       },

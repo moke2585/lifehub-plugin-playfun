@@ -10,11 +10,99 @@
     },
     {
       "type": "text",
-      "text": "双人热点玩法：房主点击「创建房间」，把显示的 IP 与端口告诉对手；对手连接同一热点/局域网后输入 IP 与端口加入。"
+      "text": "双人热点玩法：房主选好棋盘规格并点击「创建房间」，把显示的 IP 与端口告诉对手；对手连接同一热点/局域网后输入 IP 与端口加入，规格与随机序列由房主同步。"
     },
     {
       "type": "metrics",
       "sourceId": "lobby_state"
+    },
+    {
+      "type": "section",
+      "title": "棋盘规格（房主选定）",
+      "children": [
+        {
+          "type": "segmented",
+          "id": "board_size",
+          "options": [
+            {
+              "label": "3×3",
+              "value": "3x3"
+            },
+            {
+              "label": "4×4",
+              "value": "4x4"
+            },
+            {
+              "label": "5×5",
+              "value": "5x5"
+            },
+            {
+              "label": "6×6",
+              "value": "6x6"
+            }
+          ],
+          "defaultValue": "4x4",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.lobby_board_size"
+          }
+        },
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "button",
+              "label": "创建房间",
+              "emphasis": "primary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.lobby_create",
+                "params": {
+                  "gameId": "2048"
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "刷新状态",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.lobby_refresh"
+              }
+            }
+          ]
+        },
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "button",
+              "label": "准备并开始对局",
+              "emphasis": "primary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.lobby_start"
+              }
+            },
+            {
+              "type": "button",
+              "label": "离开房间",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.lobby_leave",
+                "confirm": {
+                  "title": "离开房间",
+                  "message": "离开后房间会关闭；进行中的对局会按主动结束记录。确定离开？",
+                  "confirmLabel": "离开",
+                  "cancelLabel": "取消"
+                }
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "type": "section",
@@ -27,61 +115,24 @@
           "placeholder": "例如 192.168.43.1"
         },
         {
-          "type": "input",
-          "id": "port",
-          "label": "端口",
-          "placeholder": "例如 19090"
-        },
-        {
-          "type": "button",
-          "label": "加入房间",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_join"
-          }
-        }
-      ]
-    },
-    {
-      "type": "section",
-      "title": "房间操作",
-      "children": [
-        {
-          "type": "button",
-          "label": "创建房间",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_create"
-          }
-        },
-        {
-          "type": "button",
-          "label": "刷新状态",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_refresh"
-          }
-        },
-        {
-          "type": "button",
-          "label": "准备并开始对局",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_start"
-          }
-        },
-        {
-          "type": "button",
-          "label": "离开房间",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.lobby_leave"
-          }
+          "type": "row",
+          "children": [
+            {
+              "type": "input",
+              "id": "port",
+              "label": "端口",
+              "placeholder": "例如 19090"
+            },
+            {
+              "type": "button",
+              "label": "加入房间",
+              "emphasis": "primary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.lobby_join"
+              }
+            }
+          ]
         }
       ]
     },

@@ -45,6 +45,8 @@ object PlayFunLan {
         val maxTile: Int = 0,
         val finished: Boolean = false,
         val reason: String = "",
+        /** 房主选定的棋盘规格边长；start / welcome 消息携带，客户端据此使用同一 n×n 盘面。 */
+        val boardSize: Int = TwentyFortyEightEngine.DEFAULT_BOARD_SIZE,
     )
 
     fun bridge(): PlayFunLanBridge = PlayFunRuntime.lan ?: NoOpPlayFunLanBridge
@@ -111,7 +113,13 @@ object PlayFunLan {
             outbound = listOf(
                 PluginLanOutbound(
                     peerId = peerId.ifBlank { null },
-                    payloadJson = encode(PeerMessage(type = MSG_WELCOME, name = settings.nickname)),
+                    payloadJson = encode(
+                        PeerMessage(
+                            type = MSG_WELCOME,
+                            name = settings.nickname,
+                            boardSize = session.boardSize,
+                        ),
+                    ),
                 ),
             ),
             refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY),
@@ -133,7 +141,13 @@ object PlayFunLan {
             outbound = listOf(
                 PluginLanOutbound(
                     peerId = null,
-                    payloadJson = encode(PeerMessage(type = MSG_HELLO, name = settings.nickname)),
+                    payloadJson = encode(
+                        PeerMessage(
+                            type = MSG_HELLO,
+                            name = settings.nickname,
+                            boardSize = session.boardSize,
+                        ),
+                    ),
                 ),
             ),
             refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY),
@@ -164,7 +178,11 @@ object PlayFunLan {
                         PluginLanOutbound(
                             peerId = session.peerId.ifBlank { null },
                             payloadJson = encode(
-                                PeerMessage(type = MSG_WELCOME, name = settings.nickname),
+                                PeerMessage(
+                                    type = MSG_WELCOME,
+                                    name = settings.nickname,
+                                    boardSize = session.boardSize,
+                                ),
                             ),
                         ),
                     ),
@@ -181,6 +199,7 @@ object PlayFunLan {
                         opponentName = message.name.ifBlank { "对手" },
                         opponentReady = true,
                         connected = true,
+                        boardSize = TwentyFortyEightEngine.sanitizeBoardSize(message.boardSize),
                     ),
                 )
                 PluginLanEventResponse(refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY))
@@ -191,7 +210,15 @@ object PlayFunLan {
             MSG_START -> if (session.role == ROLE_CLIENT) {
                 val engine = GameCatalog.engine(session.gameId) ?: return PluginLanEventResponse()
                 val startedAt = if (message.startedAt > 0L) message.startedAt else nowMillis
-                val state = engine.startNew(message.seed, startedAt)
+                val side = TwentyFortyEightEngine.sanitizeBoardSize(message.boardSize)
+                val state = engine.startNew(
+                    message.seed,
+                    startedAt,
+                    mapOf(
+                        TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                        TwentyFortyEightEngine.OPTION_MODE to GameMode.LAN_2P.name,
+                    ),
+                )
                 PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, state)
                 PlayFunStore.saveLanSession(
                     storage,
@@ -199,6 +226,7 @@ object PlayFunLan {
                         phase = PHASE_PLAYING,
                         seed = message.seed,
                         startedAt = startedAt,
+                        boardSize = side,
                         connected = true,
                         opponentReady = true,
                         matchFinished = false,
@@ -309,7 +337,15 @@ object PlayFunLan {
         notifyOpponent: Boolean,
     ): Pair<LanSession, GameStateEnvelope?> {
         val engine = GameCatalog.engine(session.gameId)
-        val base = envelope ?: engine?.startNew(session.seed, session.startedAt.takeIf { it > 0L } ?: nowMillis)
+        val side = TwentyFortyEightEngine.sanitizeBoardSize(session.boardSize)
+        val base = envelope ?: engine?.startNew(
+            session.seed,
+            session.startedAt.takeIf { it > 0L } ?: nowMillis,
+            mapOf(
+                TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                TwentyFortyEightEngine.OPTION_MODE to GameMode.LAN_2P.name,
+            ),
+        )
         val startedAt = session.startedAt.takeIf { it > 0L } ?: base?.startedAt ?: nowMillis
         val durationMs = (nowMillis - startedAt).coerceAtLeast(0L)
         val durationSec = (durationMs / 1000L).toInt()
@@ -330,6 +366,8 @@ object PlayFunLan {
                 maxTile = base?.maxTile ?: 0,
                 steps = base?.steps ?: 0,
                 durationSec = durationSec,
+                boardSize = side,
+                statsKey = TwentyFortyEightEngine.statsKey(side),
             )
         }
         PlayFunStore.addHistory(

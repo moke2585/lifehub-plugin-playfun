@@ -12,23 +12,68 @@ import org.junit.Test
 
 class TwentyFortyEightEngineTest {
 
-    private val classic = TwentyFortyEightEngine(GameCatalog.definitions.first { it.id == GameCatalog.ID_2048 })
+    private val engine = TwentyFortyEightEngine(GameCatalog.definitions.first { it.id == GameCatalog.ID_2048 })
+
+    @Test
+    fun catalogExposesOneGameSupportingBothModes() {
+        assertEquals(1, GameCatalog.definitions.size)
+        val definition = GameCatalog.definitions.single()
+        assertEquals(GameCatalog.ID_2048, definition.id)
+        assertTrue(definition.supportsSingle)
+        assertTrue(definition.supportsLan)
+        assertEquals("1–2 人", definition.playerBadge)
+        assertEquals(definition.id, GameCatalog.find(GameCatalog.LEGACY_ID_2048_RACE)?.id)
+    }
 
     @Test
     fun startNewIsDeterministicForSameSeedAndSpawnsTwoTiles() {
-        val first = classic.startNew(seed = 2026L, nowMillis = 1_000L)
-        val second = classic.startNew(seed = 2026L, nowMillis = 1_000L)
-        val other = classic.startNew(seed = 2027L, nowMillis = 1_000L)
+        val first = engine.startNew(seed = 2026L, nowMillis = 1_000L)
+        val second = engine.startNew(seed = 2026L, nowMillis = 1_000L)
+        val other = engine.startNew(seed = 2027L, nowMillis = 1_000L)
 
         assertEquals(first.boardJson, second.boardJson)
-        val board = classic.decodeBoard(first)
+        assertEquals(4, first.boardSize)
+        assertEquals(GameMode.SINGLE, first.mode)
+        val board = engine.decodeBoard(first)
         assertEquals(2, board.tiles.size)
         assertEquals(2, board.tiles.map { it.id }.toSet().size)
         assertTrue(board.tiles.all { it.spawned })
         assertTrue(board.tiles.all { it.value == 2 || it.value == 4 })
         assertEquals(board.tiles.maxOf { it.value }, first.maxTile)
-        // 不同 seed 允许偶合，但至少状态格式与约束一致
-        assertNotNull(classic.decodeBoard(other))
+        assertNotNull(engine.decodeBoard(other))
+    }
+
+    @Test
+    fun boardSizeOptionsProduceMatchingBoardAndMotionStage() {
+        for (side in TwentyFortyEightEngine.BOARD_SIZES) {
+            val state = engine.startNew(
+                seed = 77L,
+                nowMillis = 1_000L,
+                options = mapOf(
+                    TwentyFortyEightEngine.OPTION_BOARD_SIZE to side.toString(),
+                    TwentyFortyEightEngine.OPTION_MODE to GameMode.LAN_2P.name,
+                ),
+            )
+            assertEquals(side, state.boardSize)
+            assertEquals(GameMode.LAN_2P, state.mode)
+            val board = engine.decodeBoard(state)
+            assertEquals(2, board.tiles.size)
+            assertTrue(board.tiles.all { it.row in 0 until side && it.col in 0 until side })
+
+            val stage = engine.renderBoard(state, "")
+            assertEquals(PluginMotionLayout.GRID, stage.layout)
+            assertEquals(side, stage.rows)
+            assertEquals(side, stage.cols)
+            assertTrue(stage.subtitle.contains("${side}×${side}"))
+            assertTrue(stage.subtitle.contains("先合出 512"))
+        }
+        assertEquals(4, TwentyFortyEightEngine.sanitizeBoardSize(9))
+        assertEquals(4, TwentyFortyEightEngine.sanitizeBoardSize(null))
+        assertEquals(3, TwentyFortyEightEngine.parseBoardSize("3x3"))
+        assertEquals(5, TwentyFortyEightEngine.parseBoardSize("5×5"))
+        assertEquals(6, TwentyFortyEightEngine.parseBoardSize("6"))
+        assertNull(TwentyFortyEightEngine.parseBoardSize("7x7"))
+        assertNull(TwentyFortyEightEngine.parseBoardSize(""))
     }
 
     @Test
@@ -43,7 +88,7 @@ class TwentyFortyEightEngineTest {
             revision = 2,
         )
 
-        val result = classic.handleAction(
+        val result = engine.handleAction(
             state,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "left"),
@@ -56,9 +101,8 @@ class TwentyFortyEightEngineTest {
         assertEquals(1, next.steps)
         assertEquals(4, next.maxTile)
         assertEquals(1_500L - next.startedAt, next.elapsedMs)
-        val board = classic.decodeBoard(next)
+        val board = engine.decodeBoard(next)
         val merged = board.tiles.single { it.merged }
-        // 合并保留靠边缘的目标块 id，数值翻倍并落在目标格
         assertEquals(1, merged.id)
         assertEquals(4, merged.value)
         assertEquals(0, merged.row)
@@ -67,7 +111,6 @@ class TwentyFortyEightEngineTest {
         assertTrue(spawned.value == 2 || spawned.value == 4)
         assertEquals(4, board.spawnCount)
         assertEquals(3, board.revision)
-        // 两次滑动合计：原 3 块合并掉 1 块 + 新生成 1 块 = 3 块
         assertEquals(3, board.tiles.size)
         assertNotNull(next.undoJson)
     }
@@ -84,17 +127,16 @@ class TwentyFortyEightEngineTest {
             revision = 0,
         )
 
-        val result = classic.handleAction(
+        val result = engine.handleAction(
             state,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "left"),
             nowMillis = 2_000L,
         )
 
-        val rowTiles = result.state.let(classic::decodeBoard).tiles
+        val rowTiles = result.state.let(engine::decodeBoard).tiles
             .filter { it.row == 0 }
             .sortedBy { it.col }
-        // [2,2,4] 只合并前两个为 4，不能连续合成 8
         assertEquals(listOf(4, 4), rowTiles.filter { !it.spawned }.map { it.value }.sorted())
         assertEquals(4, result.state.score)
         assertTrue(rowTiles.count { it.merged } == 1)
@@ -113,26 +155,25 @@ class TwentyFortyEightEngineTest {
             revision = 0,
         )
 
-        val right = classic.handleAction(
+        val right = engine.handleAction(
             state,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "right"),
             nowMillis = 3_000L,
         )
-        val rightBoard = classic.decodeBoard(right.state)
+        val rightBoard = engine.decodeBoard(right.state)
         val mergedRight = rightBoard.tiles.single { it.merged }
         assertEquals(3, mergedRight.col)
         assertEquals(0, mergedRight.row)
 
-        val up = classic.handleAction(
+        val up = engine.handleAction(
             state,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "up"),
             nowMillis = 3_000L,
         )
-        val upBoard = classic.decodeBoard(up.state)
+        val upBoard = engine.decodeBoard(up.state)
         val mergedUp = upBoard.tiles.single { it.merged }
-        // 向上滑动后合并块落在最上方（第 0 行），列保持不变
         assertEquals(0, mergedUp.row)
         assertEquals(2, mergedUp.col)
     }
@@ -148,7 +189,7 @@ class TwentyFortyEightEngineTest {
             revision = 1,
         )
 
-        val result = classic.handleAction(
+        val result = engine.handleAction(
             state,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "left"),
@@ -160,7 +201,7 @@ class TwentyFortyEightEngineTest {
         assertEquals(0, result.state.steps)
         assertFalse(result.state.finished)
         assertNotNull(
-            classic.handleAction(state, TwentyFortyEightEngine.ACTION_SWIPE, mapOf("direction" to "diagonal"), 4_000L)
+            engine.handleAction(state, TwentyFortyEightEngine.ACTION_SWIPE, mapOf("direction" to "diagonal"), 4_000L)
                 .message,
         )
     }
@@ -175,15 +216,15 @@ class TwentyFortyEightEngineTest {
             spawnCount = 2,
             revision = 0,
         )
-        val moved = classic.handleAction(
+        val moved = engine.handleAction(
             start,
             TwentyFortyEightEngine.ACTION_SWIPE,
             mapOf("direction" to "left"),
             nowMillis = 5_000L,
         ).state
-        val movedBoard = classic.decodeBoard(moved)
+        val movedBoard = engine.decodeBoard(moved)
 
-        val undone = classic.handleAction(
+        val undone = engine.handleAction(
             moved,
             TwentyFortyEightEngine.ACTION_UNDO,
             emptyMap(),
@@ -194,15 +235,37 @@ class TwentyFortyEightEngineTest {
         assertEquals(0, undone.state.score)
         assertEquals(0, undone.state.steps)
         assertNull(undone.state.undoJson)
-        val restored = classic.decodeBoard(undone.state)
+        val restored = engine.decodeBoard(undone.state)
         assertEquals(setOf(1 to 2, 2 to 2), restored.tiles.map { it.id to it.value }.toSet())
         assertTrue(restored.tiles.none { it.merged || it.spawned })
-        // 撤销后 revision 仍向前推进，保证宿主动画能识别为新一轮状态变化
         assertEquals(movedBoard.revision + 1, restored.revision)
 
-        val secondUndo = classic.handleAction(undone.state, TwentyFortyEightEngine.ACTION_UNDO, emptyMap(), 5_300L)
+        val secondUndo = engine.handleAction(undone.state, TwentyFortyEightEngine.ACTION_UNDO, emptyMap(), 5_300L)
         assertFalse(secondUndo.changed)
         assertNotNull(secondUndo.message)
+    }
+
+    @Test
+    fun smallBoardKeepsTilesInBoundsAcrossRepeatedSwipes() {
+        var state = engine.startNew(
+            seed = 99L,
+            nowMillis = 1_000L,
+            options = mapOf(TwentyFortyEightEngine.OPTION_BOARD_SIZE to "3"),
+        )
+        val directions = listOf("left", "up", "right", "down")
+        repeat(60) { index ->
+            state = engine.handleAction(
+                state,
+                TwentyFortyEightEngine.ACTION_SWIPE,
+                mapOf("direction" to directions[index % directions.size]),
+                nowMillis = 2_000L + index * 100L,
+            ).state
+            val board = engine.decodeBoard(state)
+            assertTrue("越界方块：$board", board.tiles.all { it.row in 0..2 && it.col in 0..2 })
+            assertEquals("重复 id：$board", board.tiles.size, board.tiles.map { it.id }.toSet().size)
+            assertTrue(board.tiles.size <= 9)
+        }
+        assertEquals(3, state.boardSize)
     }
 
     @Test
@@ -217,12 +280,14 @@ class TwentyFortyEightEngineTest {
             revision = 4,
         )
 
-        val board = classic.renderBoard(state, "viewer")
+        val board = engine.renderBoard(state, "viewer")
 
         assertEquals(PluginMotionLayout.GRID, board.layout)
         assertEquals(4, board.rows)
         assertEquals(4, board.cols)
         assertEquals(4, board.revision)
+        assertTrue(board.subtitle.contains("4×4"))
+        assertTrue(board.subtitle.contains("最高块 2048"))
         val tiles = board.items.associateBy { it.id }
         assertTrue(tiles.getValue("tile-1").spawned)
         assertTrue(tiles.getValue("tile-2").merged)
@@ -234,13 +299,34 @@ class TwentyFortyEightEngineTest {
         assertTrue(board.items.all { it.shape == PluginMotionShape.ROUNDED_RECT })
         assertTrue(board.items.all { !it.interactive })
 
-        val metrics = classic.renderMetrics(state, "viewer")
-        assertEquals(listOf("分数", "步数", "最高块"), metrics.map { it.label })
-        assertEquals("2048", metrics.last().value)
+        val metrics = engine.renderMetrics(state, "viewer")
+        assertEquals(listOf("分数", "步数"), metrics.map { it.label })
+        assertEquals("0", metrics.first().value)
+        assertEquals("0", metrics.last().value)
     }
 
     @Test
-    fun historyDraftUsesFinishedResultAndDuration() {
+    fun statsAreIsolatedPerBoardSize() {
+        val records = listOf(
+            history("2048", GameMode.SINGLE, 100, 4),
+            history("2048", GameMode.SINGLE, 300, 4),
+            history("2048", GameMode.LAN_2P, 200, 4),
+            history("2048", GameMode.SINGLE, 900, 5),
+        )
+
+        val classic = engine.statsFor(records, TwentyFortyEightEngine.statsKey(4))
+        assertEquals(listOf("本规格最高", "双人最佳", "游玩次数"), classic.map { it.label })
+        assertEquals(listOf("300", "200", "3"), classic.map { it.value })
+
+        val wide = engine.statsFor(records, TwentyFortyEightEngine.statsKey(5))
+        assertEquals(listOf("900", "-", "1"), wide.map { it.value })
+
+        val empty = engine.statsFor(records, TwentyFortyEightEngine.statsKey(3))
+        assertEquals(listOf("-", "-", "0"), empty.map { it.value })
+    }
+
+    @Test
+    fun historyDraftUsesFinishedResultBoardSizeAndStatsKey() {
         val state = stateOf(
             tiles = listOf(Tile(1, 32, 0, 0)),
             spawnCount = 10,
@@ -251,9 +337,10 @@ class TwentyFortyEightEngineTest {
             elapsedMs = 138_000L,
             finished = true,
             result = HistoryResult.FINISHED,
+            boardSize = 5,
         )
 
-        val draft = classic.summarizeForHistory(state, "")
+        val draft = engine.summarizeForHistory(state, "")
 
         assertEquals(GameCatalog.ID_2048, draft.gameId)
         assertEquals(GameMode.SINGLE, draft.mode)
@@ -262,7 +349,29 @@ class TwentyFortyEightEngineTest {
         assertEquals(32, draft.maxTile)
         assertEquals(45, draft.steps)
         assertEquals(138, draft.durationSec)
+        assertEquals(5, draft.boardSize)
+        assertEquals("2048_5x5", draft.statsKey)
     }
+
+    private fun history(
+        gameId: String,
+        mode: GameMode,
+        score: Int,
+        side: Int,
+    ): HistoryRecord = HistoryRecord(
+        id = "$gameId-$mode-$score-$side",
+        gameId = gameId,
+        mode = mode,
+        category = GameCategory.PUZZLE,
+        result = HistoryResult.FINISHED,
+        score = score,
+        maxTile = 32,
+        steps = 10,
+        durationSec = 60,
+        playedAt = 1_000L,
+        boardSize = side,
+        statsKey = TwentyFortyEightEngine.statsKey(side),
+    )
 
     private fun stateOf(
         tiles: List<Tile>,
@@ -275,5 +384,6 @@ class TwentyFortyEightEngineTest {
         startedAt = 100L,
         maxTile = tiles.maxOfOrNull { it.value } ?: 0,
         boardJson = playFunJson.encodeToString(BoardState(tiles, spawnCount, revision)),
+        boardSize = 4,
     )
 }

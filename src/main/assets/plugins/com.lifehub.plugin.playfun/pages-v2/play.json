@@ -2,12 +2,25 @@
   "schemaVersion": 2,
   "pageId": "play",
   "title": "对局中",
-  "nodes": [
+  "topBarActions": [
     {
-      "type": "title",
-      "text": "对局中",
-      "level": 2
+      "icon": "settings",
+      "contentDescription": "规格与设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "play_options"
+      }
     },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
     {
       "type": "metrics",
       "sourceId": "play_state"
@@ -24,71 +37,72 @@
       "swipeUpAction": {
         "type": "host",
         "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {"direction": "up"}
+        "params": {
+          "direction": "up"
+        }
       },
       "swipeDownAction": {
         "type": "host",
         "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {"direction": "down"}
+        "params": {
+          "direction": "down"
+        }
       },
       "swipeLeftAction": {
         "type": "host",
         "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {"direction": "left"}
+        "params": {
+          "direction": "left"
+        }
       },
       "swipeRightAction": {
         "type": "host",
         "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {"direction": "right"}
-      }
-    },
-    {
-      "type": "button",
-      "label": "撤销一步",
-      "emphasis": "secondary",
-      "action": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_undo"
-      }
-    },
-    {
-      "type": "button",
-      "label": "重新开始",
-      "emphasis": "secondary",
-      "action": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_restart",
-        "confirm": {
-          "title": "重新开始",
-          "message": "当前进度会被清空，确定重新开始这一局？",
-          "confirmLabel": "重新开始",
-          "cancelLabel": "取消"
+        "params": {
+          "direction": "right"
         }
       }
     },
     {
-      "type": "button",
-      "label": "结束本局",
-      "emphasis": "secondary",
-      "action": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_end",
-        "confirm": {
-          "title": "结束本局",
-          "message": "结束后本局会写入历史记录，确定结束？",
-          "confirmLabel": "结束",
-          "cancelLabel": "取消"
+      "type": "row",
+      "children": [
+        {
+          "type": "button",
+          "label": "撤销",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_undo"
+          }
+        },
+        {
+          "type": "button",
+          "label": "重开",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_restart",
+            "confirm": {
+              "title": "重新开始",
+              "message": "当前规格的进度会被清空并重新开局，确定重开？",
+              "confirmLabel": "重开",
+              "cancelLabel": "取消"
+            }
+          }
+        },
+        {
+          "type": "button",
+          "label": "联机",
+          "emphasis": "secondary",
+          "action": {
+            "type": "navigate",
+            "pageId": "lobby",
+            "params": {
+              "gameId": "2048"
+            }
+          }
         }
-      }
-    },
-    {
-      "type": "button",
-      "label": "返回大厅",
-      "emphasis": "secondary",
-      "action": {
-        "type": "navigate",
-        "pageId": "hub"
-      }
+      ]
     }
   ],
   "x-v1": {
@@ -113,92 +127,98 @@
         "emptyMessage": "请从游戏详情或联机房间开始一局。"
       },
       {
-        "type": "button",
-        "label": "向上滑动",
-        "emphasis": "primary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_swipe",
-          "params": {"direction": "up"}
-        }
-      },
-      {
-        "type": "button",
-        "label": "向下滑动",
-        "emphasis": "primary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_swipe",
-          "params": {"direction": "down"}
-        }
-      },
-      {
-        "type": "button",
-        "label": "向左滑动",
-        "emphasis": "primary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_swipe",
-          "params": {"direction": "left"}
-        }
-      },
-      {
-        "type": "button",
-        "label": "向右滑动",
-        "emphasis": "primary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_swipe",
-          "params": {"direction": "right"}
-        }
-      },
-      {
-        "type": "button",
-        "label": "撤销一步",
-        "emphasis": "secondary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_undo"
-        }
-      },
-      {
-        "type": "button",
-        "label": "重新开始",
-        "emphasis": "secondary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_restart",
-          "confirm": {
-            "title": "重新开始",
-            "message": "当前进度会被清空，确定重新开始这一局？",
-            "confirmLabel": "重新开始",
-            "cancelLabel": "取消"
+        "type": "row",
+        "children": [
+          {
+            "type": "button",
+            "label": "上滑",
+            "emphasis": "primary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_swipe",
+              "params": {
+                "direction": "up"
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "下滑",
+            "emphasis": "primary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_swipe",
+              "params": {
+                "direction": "down"
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "左滑",
+            "emphasis": "primary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_swipe",
+              "params": {
+                "direction": "left"
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "右滑",
+            "emphasis": "primary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_swipe",
+              "params": {
+                "direction": "right"
+              }
+            }
           }
-        }
+        ]
       },
       {
-        "type": "button",
-        "label": "结束本局",
-        "emphasis": "secondary",
-        "action": {
-          "type": "host",
-          "actionId": "com.lifehub.plugin.playfun.play_end",
-          "confirm": {
-            "title": "结束本局",
-            "message": "结束后本局会写入历史记录，确定结束？",
-            "confirmLabel": "结束",
-            "cancelLabel": "取消"
+        "type": "row",
+        "children": [
+          {
+            "type": "button",
+            "label": "撤销",
+            "emphasis": "secondary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_undo"
+            }
+          },
+          {
+            "type": "button",
+            "label": "重开",
+            "emphasis": "secondary",
+            "action": {
+              "type": "host",
+              "actionId": "com.lifehub.plugin.playfun.play_restart",
+              "confirm": {
+                "title": "重新开始",
+                "message": "当前规格的进度会被清空并重新开局，确定重开？",
+                "confirmLabel": "重开",
+                "cancelLabel": "取消"
+              }
+            }
+          },
+          {
+            "type": "button",
+            "label": "联机",
+            "emphasis": "secondary",
+            "action": {
+              "type": "navigate",
+              "pageId": "lobby",
+              "params": {
+                "gameId": "2048"
+              }
+            }
           }
-        }
-      },
-      {
-        "type": "button",
-        "label": "返回大厅",
-        "emphasis": "secondary",
-        "action": {
-          "type": "navigate",
-          "pageId": "hub"
-        }
+        ]
       }
     ]
   }

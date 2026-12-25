@@ -38,8 +38,7 @@
           "label": "游戏",
           "options": [
             {"label": "全部游戏", "value": "all"},
-            {"label": "2048", "value": "2048"},
-            {"label": "2048 竞速", "value": "2048_race"}
+            {"label": "2048", "value": "2048"}
           ],
           "defaultValue": "all",
           "action": {

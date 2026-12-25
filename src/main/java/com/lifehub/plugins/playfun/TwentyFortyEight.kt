@@ -40,9 +40,9 @@ internal data class UndoSnapshot(
 )
 
 /**
- * 《2048》玩法引擎；经典单人与双人竞速共用同一内核。
+ * 《2048》玩法引擎；经典单人、双人热点共用同一内核，支持 3×3 / 4×4 / 5×5 / 6×6 棋盘。
  *
- * 随机序列只由 `seed` 与 `spawnCount` 推导，双方使用同一 seed 时新块数值序列一致，
+ * 随机序列只由 `seed` 与 `spawnCount` 推导，双方使用同一 seed 与同一棋盘规格时新块数值序列一致，
  * 同时无需在局面中持久化 RNG 内部状态。
  */
 class TwentyFortyEightEngine(
@@ -57,17 +57,26 @@ class TwentyFortyEightEngine(
         val moved: Boolean,
     )
 
-    override fun startNew(seed: Long, nowMillis: Long): GameStateEnvelope {
-        val first = addSpawn(BoardState(), seed)
-        val second = addSpawn(first, seed)
+    override fun startNew(
+        seed: Long,
+        nowMillis: Long,
+        options: Map<String, String>,
+    ): GameStateEnvelope {
+        val side = sanitizeBoardSize(options[OPTION_BOARD_SIZE]?.toIntOrNull())
+        val mode = options[OPTION_MODE]
+            ?.let { raw -> GameMode.entries.firstOrNull { it.name == raw } }
+            ?: definition.defaultMode
+        val first = addSpawn(BoardState(), seed, side)
+        val second = addSpawn(first, seed, side)
         val maxTile = second.tiles.maxOfOrNull { it.value } ?: 0
         return GameStateEnvelope(
             gameId = definition.id,
-            mode = definition.mode,
+            mode = mode,
             seed = seed,
             startedAt = nowMillis,
             maxTile = maxTile,
             boardJson = encodeBoard(second),
+            boardSize = side,
         )
     }
 
@@ -88,6 +97,7 @@ class TwentyFortyEightEngine(
     }
 
     override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData {
+        val side = sanitizeBoardSize(state.boardSize)
         val board = decodeBoard(state)
         val items = board.tiles
             .sortedBy { it.id }
@@ -107,39 +117,56 @@ class TwentyFortyEightEngine(
                     interactive = false,
                 )
             }
+        val subtitle = if (state.mode == GameMode.LAN_2P) {
+            "先合出 ${RACE_TARGET_TILE} 获胜 · ${side}×${side} · 最高块 ${state.maxTile}"
+        } else {
+            "${side}×${side} 棋盘 · 最高块 ${state.maxTile}"
+        }
         return PluginMotionBoardData(
             layout = PluginMotionLayout.GRID,
-            rows = BOARD_SIDE,
-            cols = BOARD_SIDE,
+            rows = side,
+            cols = side,
             items = items,
-            subtitle = if (definition.mode == GameMode.LAN_2P) {
-                "先合出 ${RACE_TARGET_TILE} 获胜（限时 3 分钟）"
-            } else {
-                "4×4 棋盘 · 滑动合并相同数字"
-            },
+            subtitle = subtitle,
             revision = board.revision,
             defaultMotion = PluginMotionStyle.SLIDE,
-            defaultDurationMs = 150,
+            defaultDurationMs = if (side <= 4) 150 else 130,
         )
     }
 
+    /** 对局页只保留一行精简指标：分数 | 步数 | 本规格最高（由插件补齐）。 */
     override fun renderMetrics(state: GameStateEnvelope, viewerId: String): List<PluginMetric> = listOf(
         PluginMetric(label = "分数", value = state.score.toString(), tone = PluginDataTone.POSITIVE),
         PluginMetric(label = "步数", value = state.steps.toString()),
-        PluginMetric(label = "最高块", value = state.maxTile.toString()),
     )
 
-    override fun summarizeForHistory(state: GameStateEnvelope, viewerId: String): HistoryDraft = HistoryDraft(
-        gameId = definition.id,
-        mode = definition.mode,
-        category = definition.category,
-        result = state.result ?: HistoryResult.FINISHED,
-        score = state.score,
-        maxTile = state.maxTile,
-        steps = state.steps,
-        durationSec = (state.elapsedMs / 1000L).toInt().coerceAtLeast(0),
-        note = "",
-    )
+    override fun summarizeForHistory(state: GameStateEnvelope, viewerId: String): HistoryDraft {
+        val side = sanitizeBoardSize(state.boardSize)
+        return HistoryDraft(
+            gameId = definition.id,
+            mode = state.mode,
+            category = definition.category,
+            result = state.result ?: HistoryResult.FINISHED,
+            score = state.score,
+            maxTile = state.maxTile,
+            steps = state.steps,
+            durationSec = (state.elapsedMs / 1000L).toInt().coerceAtLeast(0),
+            note = "",
+            boardSize = side,
+            statsKey = statsKey(side),
+        )
+    }
+
+    override fun statsFor(records: List<HistoryRecord>, statsKey: String): List<PlayFunStat> {
+        val scoped = records.filter { it.gameId == definition.id && it.statsKey == statsKey }
+        val singleBest = scoped.filter { it.mode == GameMode.SINGLE }.maxOfOrNull { it.score } ?: 0
+        val lanBest = scoped.filter { it.mode == GameMode.LAN_2P }.maxOfOrNull { it.score } ?: 0
+        return listOf(
+            PlayFunStat(STAT_BEST, "本规格最高", formatPlayFunScoreOrDash(singleBest)),
+            PlayFunStat(STAT_LAN_BEST, "双人最佳", formatPlayFunScoreOrDash(lanBest)),
+            PlayFunStat(STAT_PLAYS, "游玩次数", scoped.size.toString()),
+        )
+    }
 
     /** 合并所得的新块数值等级：2→0、4→1…2048→10，钳制到宿主 level 上限 12。 */
     internal fun levelFor(value: Int): Int {
@@ -168,8 +195,9 @@ class TwentyFortyEightEngine(
             "down" -> Direction.DOWN
             else -> return GameStepResult(state, changed = false, message = "方向不合法：$directionRaw")
         }
+        val side = sanitizeBoardSize(state.boardSize)
         val board = decodeBoard(state)
-        val outcome = slide(board, direction)
+        val outcome = slide(board, direction, side)
         if (!outcome.moved) return GameStepResult(state, changed = false)
 
         val undo = UndoSnapshot(
@@ -185,11 +213,12 @@ class TwentyFortyEightEngine(
                 revision = board.revision + 1,
             ),
             state.seed,
+            side,
         )
         val newScore = state.score + outcome.gained
         val newSteps = state.steps + 1
         val newMax = maxOf(state.maxTile, afterSpawn.tiles.maxOfOrNull { it.value } ?: 0)
-        val locked = !hasLegalMove(afterSpawn.tiles)
+        val locked = !hasLegalMove(afterSpawn.tiles, side)
         val next = state.copy(
             finished = locked,
             result = if (locked) HistoryResult.FINISHED else null,
@@ -199,6 +228,7 @@ class TwentyFortyEightEngine(
             elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0),
             boardJson = encodeBoard(afterSpawn),
             undoJson = playFunJson.encodeToString(undo),
+            boardSize = side,
         )
         return GameStepResult(next, changed = true)
     }
@@ -207,6 +237,7 @@ class TwentyFortyEightEngine(
         val raw = state.undoJson ?: return GameStepResult(state, changed = false, message = "没有可撤销的操作")
         val snapshot = runCatching { playFunJson.decodeFromString<UndoSnapshot>(raw) }.getOrNull()
             ?: return GameStepResult(state, changed = false, message = "撤销记录已失效")
+        val side = sanitizeBoardSize(state.boardSize)
         val currentBoard = decodeBoard(state)
         val restored = decodeBoardJson(snapshot.boardJson).let { board ->
             // 撤销只回退一步：清掉旧标记并推进 revision，让宿主把方块平滑移回原位。
@@ -224,19 +255,20 @@ class TwentyFortyEightEngine(
             elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0),
             boardJson = encodeBoard(restored),
             undoJson = null,
+            boardSize = side,
         )
         return GameStepResult(next, changed = true)
     }
 
-    private fun slide(board: BoardState, direction: Direction): SlideOutcome {
+    private fun slide(board: BoardState, direction: Direction, side: Int): SlideOutcome {
         val normalized = board.tiles.map { it.copy(spawned = false, merged = false) }
         val result = ArrayList<Tile>(normalized.size)
         var gained = 0
-        for (line in 0 until BOARD_SIDE) {
+        for (line in 0 until side) {
             val ordered = normalized
                 .filter { lineOf(it, direction) == line }
-                .sortedBy { coordFromEdge(it, direction) }
-            val merged = ArrayList<Tile>(BOARD_SIDE)
+                .sortedBy { coordFromEdge(it, direction, side) }
+            val merged = ArrayList<Tile>(side)
             for (tile in ordered) {
                 val last = merged.lastOrNull()
                 if (last != null && last.value == tile.value && !last.merged) {
@@ -248,7 +280,7 @@ class TwentyFortyEightEngine(
                 }
             }
             merged.forEachIndexed { index, tile ->
-                val (row, col) = positionOf(direction, line, index)
+                val (row, col) = positionOf(direction, line, index, side)
                 result.add(tile.copy(row = row, col = col))
             }
         }
@@ -266,27 +298,27 @@ class TwentyFortyEightEngine(
     private fun lineOf(tile: Tile, direction: Direction): Int =
         if (direction == Direction.LEFT || direction == Direction.RIGHT) tile.row else tile.col
 
-    private fun coordFromEdge(tile: Tile, direction: Direction): Int = when (direction) {
+    private fun coordFromEdge(tile: Tile, direction: Direction, side: Int): Int = when (direction) {
         Direction.LEFT -> tile.col
-        Direction.RIGHT -> BOARD_SIDE - 1 - tile.col
+        Direction.RIGHT -> side - 1 - tile.col
         Direction.UP -> tile.row
-        Direction.DOWN -> BOARD_SIDE - 1 - tile.row
+        Direction.DOWN -> side - 1 - tile.row
     }
 
-    private fun positionOf(direction: Direction, line: Int, indexFromEdge: Int): Pair<Int, Int> =
+    private fun positionOf(direction: Direction, line: Int, indexFromEdge: Int, side: Int): Pair<Int, Int> =
         when (direction) {
             Direction.LEFT -> line to indexFromEdge
-            Direction.RIGHT -> line to (BOARD_SIDE - 1 - indexFromEdge)
+            Direction.RIGHT -> line to (side - 1 - indexFromEdge)
             Direction.UP -> indexFromEdge to line
-            Direction.DOWN -> (BOARD_SIDE - 1 - indexFromEdge) to line
+            Direction.DOWN -> (side - 1 - indexFromEdge) to line
         }
 
-    private fun addSpawn(board: BoardState, seed: Long): BoardState {
-        if (board.tiles.size >= BOARD_SIDE * BOARD_SIDE) return board
+    private fun addSpawn(board: BoardState, seed: Long, side: Int): BoardState {
+        if (board.tiles.size >= side * side) return board
         val occupied = board.tiles.map { it.row to it.col }.toSet()
-        val empty = ArrayList<Pair<Int, Int>>(BOARD_SIDE * BOARD_SIDE - board.tiles.size)
-        for (row in 0 until BOARD_SIDE) {
-            for (col in 0 until BOARD_SIDE) {
+        val empty = ArrayList<Pair<Int, Int>>(side * side - board.tiles.size)
+        for (row in 0 until side) {
+            for (col in 0 until side) {
                 if ((row to col) !in occupied) empty.add(row to col)
             }
         }
@@ -310,15 +342,19 @@ class TwentyFortyEightEngine(
         )
     }
 
-    private fun hasLegalMove(tiles: List<Tile>): Boolean {
-        if (tiles.size < BOARD_SIDE * BOARD_SIDE) return true
-        val grid = Array(BOARD_SIDE) { arrayOfNulls<Tile>(BOARD_SIDE) }
-        tiles.forEach { grid[it.row][it.col] = it }
-        for (row in 0 until BOARD_SIDE) {
-            for (col in 0 until BOARD_SIDE) {
+    private fun hasLegalMove(tiles: List<Tile>, side: Int): Boolean {
+        if (tiles.size < side * side) return true
+        val grid = Array(side) { arrayOfNulls<Tile>(side) }
+        tiles.forEach { tile ->
+            if (tile.row in 0 until side && tile.col in 0 until side) {
+                grid[tile.row][tile.col] = tile
+            }
+        }
+        for (row in 0 until side) {
+            for (col in 0 until side) {
                 val value = grid[row][col]?.value ?: return true
-                if (row + 1 < BOARD_SIDE && grid[row + 1][col]?.value == value) return true
-                if (col + 1 < BOARD_SIDE && grid[row][col + 1]?.value == value) return true
+                if (row + 1 < side && grid[row + 1][col]?.value == value) return true
+                if (col + 1 < side && grid[row][col + 1]?.value == value) return true
             }
         }
         return false
@@ -334,8 +370,35 @@ class TwentyFortyEightEngine(
     companion object {
         const val ACTION_SWIPE = "swipe"
         const val ACTION_UNDO = "undo"
-        const val BOARD_SIDE = 4
+
+        const val OPTION_BOARD_SIZE = "boardSize"
+        const val OPTION_MODE = "mode"
+
+        const val STAT_BEST = "best"
+        const val STAT_LAN_BEST = "lan_best"
+        const val STAT_PLAYS = "plays"
+
+        /** 支持的棋盘规格边长；3×3 快节奏、4×4 经典、5×5 宽松、6×6 休闲。 */
+        val BOARD_SIZES: List<Int> = listOf(3, 4, 5, 6)
+        const val DEFAULT_BOARD_SIZE = 4
+
         const val RACE_TARGET_TILE = 512
         const val RACE_TIME_LIMIT_MS = 180_000L
+
+        fun sanitizeBoardSize(value: Int?): Int = value?.takeIf { it in BOARD_SIZES } ?: DEFAULT_BOARD_SIZE
+
+        /** 规格统计 key，例如 `2048_4x4`；历史记录与按规格独立的最高分共用。 */
+        fun statsKey(side: Int): String {
+            val safe = sanitizeBoardSize(side)
+            return "${GameCatalog.ID_2048}_${safe}x${safe}"
+        }
+
+        /** 解析 `4x4` / `4` / `4×4` 形式的棋盘规格。 */
+        fun parseBoardSize(raw: String?): Int? {
+            val text = raw?.trim()?.lowercase().orEmpty()
+            if (text.isEmpty()) return null
+            val head = text.substringBefore('x').substringBefore('×').toIntOrNull() ?: return null
+            return head.takeIf { it in BOARD_SIZES }
+        }
     }
 }

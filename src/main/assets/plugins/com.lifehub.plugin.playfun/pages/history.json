@@ -53,10 +53,6 @@
             {
               "label": "2048",
               "value": "2048"
-            },
-            {
-              "label": "2048 竞速",
-              "value": "2048_race"
             }
           ],
           "defaultValue": "all",

@@ -32,7 +32,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 ## 验证
 
 ```powershell
-.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 6 个页面双轨契约）
+.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 7 个页面双轨契约）
 .\gradlew.bat :plugins:playfun-apk:assembleDebug
 ```
 

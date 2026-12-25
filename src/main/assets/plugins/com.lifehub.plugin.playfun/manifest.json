@@ -2,7 +2,7 @@
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
   "version": "1.0.0",
-  "description": "轻松小游戏合集：2048 单人解谜与 2048 竞速双人热点对战，支持历史记录与最佳成绩统计。",
+  "description": "轻松小游戏合集：2048 支持单人解谜与双人热点对战，可选 3×3–6×6 棋盘，按规格独立统计最高分并记录历史。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -49,6 +49,12 @@
       "title": "对局中",
       "file": "pages/play.json",
       "fileV2": "pages-v2/play.json"
+    },
+    {
+      "id": "play_options",
+      "title": "规格与设置",
+      "file": "pages/play_options.json",
+      "fileV2": "pages-v2/play_options.json"
     },
     {
       "id": "history",

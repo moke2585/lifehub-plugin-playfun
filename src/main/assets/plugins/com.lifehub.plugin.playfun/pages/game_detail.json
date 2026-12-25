@@ -13,6 +13,37 @@
       "sourceId": "game_detail"
     },
     {
+      "type": "text",
+      "text": "棋盘规格（各规格的存档与最高分独立保存）"
+    },
+    {
+      "type": "segmented",
+      "id": "board_size",
+      "options": [
+        {
+          "label": "3×3",
+          "value": "3x3"
+        },
+        {
+          "label": "4×4",
+          "value": "4x4"
+        },
+        {
+          "label": "5×5",
+          "value": "5x5"
+        },
+        {
+          "label": "6×6",
+          "value": "6x6"
+        }
+      ],
+      "defaultValue": "4x4",
+      "action": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.board_size_set"
+      }
+    },
+    {
       "type": "recordList",
       "sourceId": "game_detail",
       "emptyTitle": "未找到游戏",
@@ -24,30 +55,44 @@
       "children": [
         {
           "type": "button",
-          "label": "开始游戏 / 继续单人",
+          "label": "单人开局",
           "emphasis": "primary",
           "action": {
             "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.game_start"
+            "actionId": "com.lifehub.plugin.playfun.game_start",
+            "params": {
+              "gameId": "2048"
+            }
           }
         },
         {
-          "type": "button",
-          "label": "创建热点房",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.open_lobby_host"
-          }
-        },
-        {
-          "type": "button",
-          "label": "加入热点房",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.open_lobby_join"
-          }
+          "type": "row",
+          "children": [
+            {
+              "type": "button",
+              "label": "双人热点 · 创建房间",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.open_lobby_host",
+                "params": {
+                  "gameId": "2048"
+                }
+              }
+            },
+            {
+              "type": "button",
+              "label": "双人热点 · 加入房间",
+              "emphasis": "secondary",
+              "action": {
+                "type": "host",
+                "actionId": "com.lifehub.plugin.playfun.open_lobby_join",
+                "params": {
+                  "gameId": "2048"
+                }
+              }
+            }
+          ]
         },
         {
           "type": "button",

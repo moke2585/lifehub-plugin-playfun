@@ -8,6 +8,9 @@ import kotlinx.serialization.encodeToString
 /**
  * 插件集合读写封装：设置、历史记录与未完成对局分别落在独立集合，
  * 复用宿主备份快照的集合语义，不自定义数据库表。
+ *
+ * 单人 2048 的未完成对局按规格（`2048_3x3` / `2048_4x4` / `2048_5x5` / `2048_6x6`）
+ * 分开存放，互不覆盖；历史记录带 `statsKey`，最高分也按规格独立统计。
  */
 internal object PlayFunStore {
     const val COLLECTION_SETTINGS = "settings"
@@ -22,6 +25,7 @@ internal object PlayFunStore {
         val record = storage.get(COLLECTION_SETTINGS, SETTINGS_ID) ?: return PlayFunSettings()
         return runCatching { playFunJson.decodeFromString<PlayFunSettings>(record.payload) }
             .getOrDefault(PlayFunSettings())
+            .let { it.copy(boardSize = TwentyFortyEightEngine.sanitizeBoardSize(it.boardSize)) }
     }
 
     fun saveSettings(storage: PluginStorage, settings: PlayFunSettings): PlayFunSettings {
@@ -43,6 +47,7 @@ internal object PlayFunStore {
             page.forEach { record ->
                 runCatching { playFunJson.decodeFromString<HistoryRecord>(record.payload) }
                     .getOrNull()
+                    ?.normalized()
                     ?.let { records.add(it) }
             }
             if (page.size < PAGE_SIZE) break
@@ -51,6 +56,24 @@ internal object PlayFunStore {
         return records.sortedWith(
             compareByDescending<HistoryRecord> { it.playedAt }.thenByDescending { it.id },
         )
+    }
+
+    /** 兼容旧记录：`2048_race` 归并到 `2048`，补齐 boardSize 与 statsKey。 */
+    private fun HistoryRecord.normalized(): HistoryRecord {
+        val normalizedId = GameCatalog.normalizeId(gameId)
+        val side = if (normalizedId == GameCatalog.ID_2048) {
+            TwentyFortyEightEngine.sanitizeBoardSize(boardSize)
+        } else {
+            boardSize
+        }
+        val key = statsKey.ifBlank {
+            if (normalizedId == GameCatalog.ID_2048) TwentyFortyEightEngine.statsKey(side) else ""
+        }
+        return if (normalizedId == gameId && side == boardSize && key == statsKey) {
+            this
+        } else {
+            copy(gameId = normalizedId, boardSize = side, statsKey = key)
+        }
     }
 
     fun addHistory(
@@ -63,9 +86,18 @@ internal object PlayFunStore {
         durationSec: Int = draft.durationSec,
         note: String = draft.note,
     ): HistoryRecord {
+        val gameId = GameCatalog.normalizeId(draft.gameId)
+        val side = if (gameId == GameCatalog.ID_2048) {
+            TwentyFortyEightEngine.sanitizeBoardSize(draft.boardSize)
+        } else {
+            draft.boardSize
+        }
+        val key = draft.statsKey.ifBlank {
+            if (gameId == GameCatalog.ID_2048) TwentyFortyEightEngine.statsKey(side) else ""
+        }
         val record = HistoryRecord(
             id = UUID.randomUUID().toString(),
-            gameId = draft.gameId,
+            gameId = gameId,
             mode = draft.mode,
             category = draft.category,
             result = result,
@@ -77,6 +109,8 @@ internal object PlayFunStore {
             opponentScore = opponentScore,
             playedAt = playedAt,
             note = note.take(80),
+            boardSize = side,
+            statsKey = key,
         )
         storage.insert(COLLECTION_HISTORY, playFunJson.encodeToString(record), record.id)
         return record
@@ -109,9 +143,34 @@ internal object PlayFunStore {
         storage.delete(COLLECTION_ACTIVE, sessionId)
     }
 
+    /** 单人存档按规格命名，例如 `2048_4x4`。 */
+    fun singleActiveKey(side: Int): String = TwentyFortyEightEngine.statsKey(side)
+
+    /**
+     * 读取指定规格的单人未完成存档。
+     * 旧版本把 4×4 单人存档直接存在 gameId (`2048`) 下，首次读取时迁移到 `2048_4x4`。
+     */
+    fun loadSingleActive(storage: PluginStorage, side: Int): GameStateEnvelope? {
+        val safeSide = TwentyFortyEightEngine.sanitizeBoardSize(side)
+        val key = singleActiveKey(safeSide)
+        loadActive(storage, key)?.let { return it.copy(boardSize = safeSide) }
+        if (safeSide != TwentyFortyEightEngine.DEFAULT_BOARD_SIZE) return null
+        val legacy = loadActive(storage, GameCatalog.ID_2048) ?: return null
+        val migrated = legacy.copy(
+            gameId = GameCatalog.ID_2048,
+            mode = GameMode.SINGLE,
+            boardSize = safeSide,
+        )
+        saveActive(storage, key, migrated)
+        deleteActive(storage, GameCatalog.ID_2048)
+        return migrated
+    }
+
     fun loadLanSession(storage: PluginStorage): LanSession? {
         val record = storage.get(COLLECTION_ACTIVE, LAN_SESSION_ID) ?: return null
-        return runCatching { playFunJson.decodeFromString<LanSession>(record.payload) }.getOrNull()
+        return runCatching { playFunJson.decodeFromString<LanSession>(record.payload) }
+            .getOrNull()
+            ?.let { it.copy(boardSize = TwentyFortyEightEngine.sanitizeBoardSize(it.boardSize)) }
     }
 
     fun saveLanSession(storage: PluginStorage, session: LanSession) {
