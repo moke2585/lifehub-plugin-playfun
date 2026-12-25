@@ -91,6 +91,7 @@ class XiangqiEngine(
         boardJson = playFunJson.encodeToString(XiangqiBoardState()),
         boardSize = XIANGQI_ROWS,
         localSide = options.playFunLocalSide(),
+        lastActiveAt = nowMillis,
     )
 
     override fun handleAction(
@@ -148,7 +149,8 @@ class XiangqiEngine(
             finished = applied.outcome != -1,
             result = result,
             steps = state.steps + 1,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(applied),
         )
         return GameStepResult(next, changed = true, message = finishMessage(applied.outcome, state.localSide))
@@ -174,7 +176,32 @@ class XiangqiEngine(
             emptySet()
         }
         val captureTargets = targets.filter { cells[it] != '.' }.toSet()
-        val items = ArrayList<PluginMotionItem>(36)
+        val checkedKingIdx = if (ongoing && isKingInCheck(cells.toCharArray(), board.turn)) {
+            findKing(cells.toCharArray(), board.turn)
+        } else {
+            -1
+        }
+        val items = ArrayList<PluginMotionItem>(38)
+
+        // 上一步起止位置提示：起点为空格时绘制轻量虚位圆圈，方便看清 AI / 对手刚才移动的棋子。
+        if (board.lastFrom in 0 until XIANGQI_CELLS &&
+            cells[board.lastFrom] == '.' &&
+            board.lastFrom !in targets
+        ) {
+            items.add(
+                PluginMotionItem(
+                    id = "last-from",
+                    row = board.lastFrom / XIANGQI_COLS,
+                    col = board.lastFrom % XIANGQI_COLS,
+                    shape = PluginMotionShape.ROUNDED_RECT,
+                    label = "○",
+                    tone = PluginMotionTone.SECONDARY,
+                    level = 4,
+                    zIndex = 0,
+                    interactive = true,
+                ),
+            )
+        }
 
         // 空格落点提示：可点击（itemAction 同样携带 row/col），既提供落点反馈又不遮挡空格的 cellAction。
         targets.filter { cells[it] == '.' }.forEach { idx ->
@@ -186,7 +213,7 @@ class XiangqiEngine(
                     shape = PluginMotionShape.ROUNDED_RECT,
                     label = "·",
                     tone = PluginMotionTone.POSITIVE,
-                    level = 0,
+                    level = 4,
                     zIndex = 1,
                     interactive = true,
                 ),
@@ -200,6 +227,8 @@ class XiangqiEngine(
             val pieceId = board.ids.getOrElse(idx) { 0 }.takeIf { it > 0 } ?: (idx + 1000)
             val isSelected = idx == selected
             val canCapture = idx in captureTargets
+            val isLastTo = idx == board.lastTo
+            val isCheckedKing = idx == checkedKingIdx
             items.add(
                 PluginMotionItem(
                     id = "p$pieceId",
@@ -210,20 +239,30 @@ class XiangqiEngine(
                     subLabel = when {
                         isSelected -> "已选"
                         canCapture -> "可吃"
+                        isCheckedKing -> "将军"
                         else -> ""
                     },
+                    artAsset = pieceAsset(ch),
                     tone = when {
-                        isSelected -> PluginMotionTone.POSITIVE
+                        isSelected -> PluginMotionTone.PRIMARY
+                        canCapture || isCheckedKing -> PluginMotionTone.NEGATIVE
+                        isLastTo -> PluginMotionTone.SECONDARY
                         side == 0 -> PluginMotionTone.NEGATIVE
                         else -> PluginMotionTone.NEUTRAL
                     },
-                    level = if (isSelected || canCapture) 12 else 0,
+                    level = when {
+                        isSelected || canCapture || isCheckedKing -> 12
+                        isLastTo -> 10
+                        else -> 0
+                    },
                     zIndex = when {
                         isSelected -> 6
+                        isCheckedKing -> 5
                         canCapture -> 4
+                        isLastTo -> 4
                         else -> 3
                     },
-                    merged = isSelected,
+                    merged = isSelected || isCheckedKing,
                     interactive = true,
                 ),
             )
@@ -237,6 +276,7 @@ class XiangqiEngine(
             revision = board.revision,
             defaultMotion = PluginMotionStyle.SLIDE,
             defaultDurationMs = 220,
+            backgroundAsset = BOARD_ASSET,
         )
     }
 
@@ -346,7 +386,8 @@ class XiangqiEngine(
             finished = finished,
             result = result,
             steps = newSteps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(current),
             undoJson = playFunJson.encodeToString(snapshot),
         )
@@ -378,7 +419,8 @@ class XiangqiEngine(
             score = snapshot.score,
             maxTile = snapshot.maxTile,
             steps = snapshot.steps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(restored),
             undoJson = null,
         )
@@ -449,7 +491,12 @@ class XiangqiEngine(
     /** 从 [cells] 出发，[side] 方的全部合法着法；编码为 `from * 100 + to`。 */
     internal fun legalMovesFrom(cells: String, side: Int): List<Int> {
         if (cells.length != XIANGQI_CELLS) return emptyList()
-        val arr = cells.toCharArray()
+        return legalMovesFrom(cells.toCharArray(), side)
+    }
+
+    /** 原地 CharArray 合法着法生成，避免搜索循环中频繁分配 String。 */
+    private fun legalMovesFrom(arr: CharArray, side: Int): List<Int> {
+        if (arr.size != XIANGQI_CELLS) return emptyList()
         if (findKing(arr, side) < 0) return emptyList()
         val result = ArrayList<Int>(48)
         for (move in pseudoMoves(arr, side)) {
@@ -683,7 +730,7 @@ class XiangqiEngine(
             cells[to] = cells[from]
             cells[from] = '.'
             val opponent = 1 - side
-            val replies = legalMovesFrom(cells.concatToString(), opponent)
+            val replies = legalMovesFrom(cells, opponent)
             if (replies.isEmpty()) {
                 // 对手无合法着法：立即将死/困毙，直接采用。
                 cells[from] = cells[to]
@@ -700,10 +747,9 @@ class XiangqiEngine(
                 cells[rf] = '.'
                 var score = evaluate(cells, side)
                 if (captured2 != '.') {
-                    // 静态回吃修正：对手吃子后若其落点正被己方攻击，按己方下一手吃回估算，
-                    // 避免两层视野把「兑子」误判为单方面丢子而做出无谓交换。
+                    // 静态回吃修正：仅按对手落子价值的一半偏保守估回吃，避免盲目用高价值子硬换受保护低价值子。
                     if (isSquareAttacked(cells, rt, side)) {
-                        score += pieceValue(cells[rt])
+                        score += (pieceValue(cells[rt]) * 0.85).toInt()
                     }
                 }
                 cells[rf] = cells[rt]
@@ -809,11 +855,40 @@ class XiangqiEngine(
             val ch = cells[idx]
             if (ch == '.') continue
             val pieceSide = sideOfPiece(ch)
+            val row = idx / XIANGQI_COLS
+            val col = idx % XIANGQI_COLS
+            // 从己方视角归一化行号：0 为己方底线，9 为对方底线。
+            val relRow = if (pieceSide == 0) 9 - row else row
+            val centerDist = abs(col - 4)
             var value = pieceValue(ch)
-            if (ch.uppercaseChar() == 'P') {
-                val row = idx / XIANGQI_COLS
-                val progress = if (pieceSide == 0) (6 - row).coerceAtLeast(0) else (row - 3).coerceAtLeast(0)
-                value += progress * 12
+            value += when (ch.uppercaseChar()) {
+                'P' -> {
+                    val progress = (relRow - 3).coerceAtLeast(0)
+                    val crossBonus = if (relRow >= 5) 28 + (4 - centerDist) * 6 else 0
+                    progress * 10 + crossBonus
+                }
+                'N' -> {
+                    // 鼓励马跳向中路和河口，惩罚边线与底角窝心马。
+                    val centerBonus = (4 - centerDist) * 8
+                    val edgePenalty = if (col == 0 || col == 8) -18 else 0
+                    val rankBonus = if (relRow in 2..7) 14 else 0
+                    centerBonus + edgePenalty + rankBonus
+                }
+                'R' -> {
+                    // 鼓励车出动、占肋道与巡河/深入敌阵。
+                    val outBonus = if (relRow >= 1) 18 else 0
+                    val fileBonus = if (col in 2..6) 10 else 0
+                    val attackRank = if (relRow in 4..8) 14 else 0
+                    outBonus + fileBonus + attackRank
+                }
+                'C' -> {
+                    // 鼓励中炮与巡河炮。
+                    val centerFile = if (col == 4) 22 else (4 - centerDist) * 4
+                    val rankBonus = if (relRow in 2..6) 10 else 0
+                    centerFile + rankBonus
+                }
+                'A', 'B' -> if (col == 4) 10 else 0
+                else -> 0
             }
             score += if (pieceSide == side) value else -value
         }
@@ -822,6 +897,7 @@ class XiangqiEngine(
 
     companion object {
         const val STATS_KEY = XIANGQI_STATS_KEY
+        const val BOARD_ASSET = "art/board_xiangqi.png"
 
         private val ORTHO = arrayOf(intArrayOf(-1, 0), intArrayOf(1, 0), intArrayOf(0, -1), intArrayOf(0, 1))
         private val DIAGONAL = arrayOf(intArrayOf(-1, -1), intArrayOf(-1, 1), intArrayOf(1, -1), intArrayOf(1, 1))
@@ -843,6 +919,24 @@ class XiangqiEngine(
         private fun ownHalf(side: Int, row: Int): Boolean = if (side == 0) row >= 5 else row <= 4
 
         private fun crossedRiver(side: Int, row: Int): Boolean = if (side == 0) row <= 4 else row >= 5
+
+        internal fun pieceAsset(piece: Char): String? = when (piece) {
+            'K' -> "art/xq_r_k.png"
+            'A' -> "art/xq_r_a.png"
+            'B' -> "art/xq_r_b.png"
+            'N' -> "art/xq_r_n.png"
+            'R' -> "art/xq_r_r.png"
+            'C' -> "art/xq_r_c.png"
+            'P' -> "art/xq_r_p.png"
+            'k' -> "art/xq_b_k.png"
+            'a' -> "art/xq_b_a.png"
+            'b' -> "art/xq_b_b.png"
+            'n' -> "art/xq_b_n.png"
+            'r' -> "art/xq_b_r.png"
+            'c' -> "art/xq_b_c.png"
+            'p' -> "art/xq_b_p.png"
+            else -> null
+        }
 
         internal fun displayName(piece: Char): String = when (piece) {
             'K' -> "帅"

@@ -1,5 +1,6 @@
 package com.lifehub.plugins.playfun
 
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -59,6 +60,23 @@ class GomokuEngineTest {
     }
 
     @Test
+    fun stonesUseHighContrastArtAssetsAndLastMoveMarker() {
+        val state = stateWith(
+            stones = listOf(stone(3, 3, 'X'), stone(3, 4, 'O')),
+            turn = 0,
+        ).let {
+            val board = engine.decodeBoard(it)!!.copy(lastCell = 3 * 12 + 4)
+            it.copy(boardJson = playFunJson.encodeToString(board))
+        }
+        val boardData = engine.renderBoard(state, "")
+        assertEquals(GomokuEngine.BOARD_ASSET, boardData.backgroundAsset)
+        val items = boardData.items.associateBy { it.id }
+        assertEquals("art/gomoku_black.png", items["s${3 * 12 + 3}"]?.artAsset)
+        assertEquals("art/gomoku_white_last.png", items["s${3 * 12 + 4}"]?.artAsset)
+        assertEquals(10, items["s${3 * 12 + 4}"]?.level)
+    }
+
+    @Test
     fun horizontalVerticalAndDiagonalFiveWin() {
         // 横向：黑 X 在 (4,2) 等 5 子，落 (4,6) 连成五
         val horizontal = stateWith(
@@ -77,6 +95,7 @@ class GomokuEngineTest {
         val winItems = engine.renderBoard(h.state, "").items.filter { it.level == 12 }
         assertEquals(5, winItems.size)
         assertTrue(winItems.all { it.tone.name == "POSITIVE" })
+        assertTrue(winItems.all { it.artAsset == "art/gomoku_black_win.png" })
         val draft = engine.summarizeForHistory(h.state, "")
         assertEquals("五子连珠", draft.note)
         assertEquals("gomoku_12x12", draft.statsKey)

@@ -668,12 +668,12 @@ class PlayFunBoardGamesPluginTest {
         assertEquals(GameMode.LAN_2P, record.mode)
         assertEquals(HistoryResult.LOSE, record.result)
         assertEquals("主动结束", record.note)
-        // 单人存档仍在
+        // 单人存档仍在，但 0 步未动过的空开局不占用大厅“继续未完成”入口
         val kept = PlayFunStore.loadActive(storage, "gomoku")
         assertNotNull(kept)
         assertEquals(0, kept!!.steps)
         assertEquals(GameMode.SINGLE, kept.mode)
-        assertTrue(data(PlayFunPlugin.SOURCE_HUB).items.any { it.id == "resume_gomoku" })
+        assertFalse(data(PlayFunPlugin.SOURCE_HUB).items.any { it.id == "resume_gomoku" })
     }
 
     // ------------------------------------------------------------------
@@ -743,12 +743,15 @@ class PlayFunBoardGamesPluginTest {
     @Test
     fun hubResumeSupportsUnfinishedBoardGameSave() {
         action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_XIANGQI))
+        val playParams = mapOf("gameId" to GameCatalog.ID_XIANGQI, "mode" to "single")
+        action(PlayFunPlugin.ACTION_PLAY_TAP, playParams + mapOf("row" to "6", "col" to "0"), pageId = "xiangqi_play")
+        action(PlayFunPlugin.ACTION_PLAY_TAP, playParams + mapOf("row" to "5", "col" to "0"), pageId = "xiangqi_play")
         val hub = data(PlayFunPlugin.SOURCE_HUB)
         val resume = hub.items.first()
         assertEquals("resume_xiangqi", resume.id)
         assertTrue(resume.title.contains("继续未完成 · 中国象棋"))
         assertTrue(resume.subtitle.contains("9×10"))
-        assertTrue(resume.subtitle.contains("已走 0 步"))
+        assertTrue(resume.subtitle.contains("已走 2 步"))
 
         val resumed = action(PlayFunPlugin.ACTION_HUB_RESUME)
         val nav = resumed as PluginActionResult.Navigate

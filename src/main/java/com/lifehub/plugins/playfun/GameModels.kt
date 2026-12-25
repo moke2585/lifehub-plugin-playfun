@@ -105,7 +105,19 @@ data class GameStateEnvelope(
     val boardSize: Int = 4,
     /** 本机执方：0 先手（单人固定为玩家、联机房主）/ 1 后手（联机加入者）；旧存档默认 0。 */
     val localSide: Int = 0,
+    /** 上一次有效操作的时间戳（毫秒），用于累计活跃对局时长并避免挂机跨夜虚高。 */
+    val lastActiveAt: Long = 0L,
 )
+
+/** 单步间隔上限（毫秒）：超过该间隔的跨后台/熄屏等待不计入活跃游玩时长（3 分钟兼顾棋类长考）。 */
+internal const val MAX_ACTIVE_STEP_GAP_MS: Long = 180_000L
+
+/** 按上一次活跃时间戳累加本步耗时，避免挂机 13 小时算进对局时长。 */
+internal fun accumulateElapsedMs(state: GameStateEnvelope, nowMillis: Long): Long {
+    val base = if (state.lastActiveAt > 0L) state.lastActiveAt else state.startedAt
+    val delta = (nowMillis - base).coerceIn(0L, MAX_ACTIVE_STEP_GAP_MS)
+    return (state.elapsedMs + delta).coerceAtLeast(0L)
+}
 
 data class GameStepResult(
     val state: GameStateEnvelope,

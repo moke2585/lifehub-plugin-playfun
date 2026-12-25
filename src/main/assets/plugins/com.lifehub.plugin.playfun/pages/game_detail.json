@@ -4,11 +4,6 @@
   "title": "游戏详情",
   "nodes": [
     {
-      "type": "title",
-      "text": "游戏详情",
-      "level": 2
-    },
-    {
       "type": "metrics",
       "sourceId": "game_detail"
     },
@@ -93,15 +88,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "button",
-          "label": "返回大厅",
-          "emphasis": "secondary",
-          "action": {
-            "type": "navigate",
-            "pageId": "hub"
-          }
         }
       ]
     }

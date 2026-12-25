@@ -296,6 +296,39 @@ class XiangqiEngineTest {
     }
 
     @Test
+    fun renderBoardUsesPieceAssetsLastMoveAndCheckAlert() {
+        val boardCells = cells(
+            listOf(
+                idx(0, 4) to 'k',
+                idx(5, 4) to 'R',
+                idx(9, 4) to 'K',
+            ),
+        )
+        val state = stateOf(boardCells, turn = 1, mode = GameMode.LAN_2P, localSide = 1).let {
+            val board = engine.decodeBoard(it)!!.copy(lastFrom = idx(7, 4), lastTo = idx(5, 4))
+            it.copy(boardJson = encodeXiangqiBoard(board))
+        }
+        val boardData = engine.renderBoard(state, "")
+        assertEquals(XiangqiEngine.BOARD_ASSET, boardData.backgroundAsset)
+        val items = boardData.items
+        val byId = items.associateBy { it.id }
+        assertTrue(byId.containsKey("last-from"))
+        assertEquals(idx(7, 4) / XIANGQI_COLS, byId["last-from"]?.row)
+        assertEquals(idx(7, 4) % XIANGQI_COLS, byId["last-from"]?.col)
+
+        val king = items.first { it.label == "将" }
+        assertEquals("art/xq_b_k.png", king.artAsset)
+        assertEquals("将军", king.subLabel)
+        assertEquals(12, king.level)
+        assertEquals("NEGATIVE", king.tone.name)
+
+        val rook = items.first { it.label == "车" }
+        assertEquals("art/xq_r_r.png", rook.artAsset)
+        assertEquals(10, rook.level)
+        assertEquals("SECONDARY", rook.tone.name)
+    }
+
+    @Test
     fun statsForCountsWinsLossesAndPlaysAcrossModes() {
         val records = listOf(
             record(HistoryResult.WIN, GameMode.SINGLE),

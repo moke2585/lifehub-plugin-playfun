@@ -69,10 +69,10 @@ class PlayFunPluginTest {
         )
         val card = result.items.first()
         assertEquals("game_2048", card.id)
-        assertTrue(card.title.contains("2048"))
+        assertEquals("2048", card.title)
+        assertFalse(card.title.contains(card.leadingText))
         assertEquals("1–2 人 · 益智", card.badge)
-        assertTrue(card.subtitle.contains("单人"))
-        assertTrue(card.subtitle.contains("双人热点"))
+        assertTrue(card.subtitle.contains("滑动合并"))
         assertEquals("已玩 0 局", card.footer)
         val click = card.clickAction as PluginAction.Navigate
         assertEquals("game_detail", click.pageId)
@@ -81,7 +81,7 @@ class PlayFunPluginTest {
         val chess = result.items.first { it.id == "game_xiangqi" }
         assertTrue(chess.title.contains("中国象棋"))
         assertEquals("1–2 人 · 棋盘", chess.badge)
-        assertTrue(chess.subtitle.contains("人机对战"))
+        assertTrue(chess.subtitle.contains("楚河汉界"))
         val chessClick = chess.clickAction as PluginAction.Navigate
         assertEquals("board_detail", chessClick.pageId)
         assertEquals(GameCatalog.ID_XIANGQI, chessClick.params["gameId"])
@@ -221,9 +221,48 @@ class PlayFunPluginTest {
         val wide = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to GameCatalog.ID_2048))
         assertEquals(listOf("900", "-", "1"), wide.metrics.map { it.value })
         assertEquals("5x5", wide.fieldValues["board_size"])
+        val wideRecent = wide.items.drop(2)
+        assertEquals(1, wideRecent.size)
+        assertTrue(wideRecent.first().title.contains("5×5"))
+        assertTrue(wideRecent.first().subtitle.contains("900"))
 
         val missing = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to "nope"))
         assertEquals("未找到游戏", missing.emptyTitle)
+    }
+
+    @Test
+    fun hubHidesZeroStepResumeAndZeroBestDisplaysZeroAndElapsedCapsIdleGap() {
+        // 0 步未动过的新开局不应出现在大厅“继续未完成”
+        action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_GOMOKU))
+        assertTrue(data(PlayFunPlugin.SOURCE_HUB).items.none { it.id.startsWith("resume_") })
+
+        // 0 分双人记录存在时，双人最佳应显示 "0" 而非 "-"
+        PlayFunStore.addHistory(
+            storage,
+            HistoryDraft(
+                gameId = GameCatalog.ID_2048,
+                mode = GameMode.LAN_2P,
+                category = GameCategory.PUZZLE,
+                result = HistoryResult.WIN,
+                score = 0,
+                maxTile = 4,
+                steps = 0,
+                durationSec = 9,
+                boardSize = 5,
+            ),
+            playedAt = now,
+            opponentName = "对手",
+            opponentScore = 200,
+        )
+        action(PlayFunPlugin.ACTION_BOARD_SIZE_SET, mapOf("board_size" to "5x5"), pageId = "game_detail")
+        val wide = data(PlayFunPlugin.SOURCE_DETAIL, mapOf("gameId" to GameCatalog.ID_2048))
+        assertEquals(listOf("-", "0", "1"), wide.metrics.map { it.value })
+
+        // 挂机 13 小时后继续操作，单步增量受上限截断，不会虚高到十几小时
+        val state = engine.startNew(nextSeed, now, mapOf("boardSize" to "4"))
+        val afterLongIdle = state.copy(elapsedMs = 15_000L, lastActiveAt = now)
+        val elapsed = accumulateElapsedMs(afterLongIdle, now + 13 * 3_600_000L)
+        assertEquals(15_000L + MAX_ACTIVE_STEP_GAP_MS, elapsed)
     }
 
     // ------------------------------------------------------------------
@@ -325,6 +364,12 @@ class PlayFunPluginTest {
         val navigate = startSmall as PluginActionResult.Navigate
         assertEquals("3", navigate.params["side"])
         assertNotNull(PlayFunStore.loadActive(storage, "2048_3x3"))
+        // 推进 1 步，确保大厅“继续未完成”只展示真正玩过的存档
+        PlayFunStore.saveActive(
+            storage,
+            "2048_3x3",
+            PlayFunStore.loadActive(storage, "2048_3x3")!!.copy(steps = 1),
+        )
         // 4×4 的未完成存档仍然保留，不会被 3×3 覆盖
         assertNotNull(PlayFunStore.loadActive(storage, "2048_4x4"))
 
@@ -362,6 +407,11 @@ class PlayFunPluginTest {
     @Test
     fun hubShowsResumeEntryForUnfinishedSingleGame() {
         action(PlayFunPlugin.ACTION_GAME_START, mapOf("gameId" to GameCatalog.ID_2048))
+        PlayFunStore.saveActive(
+            storage,
+            "2048_4x4",
+            PlayFunStore.loadActive(storage, "2048_4x4")!!.copy(steps = 2),
+        )
 
         val hub = data(PlayFunPlugin.SOURCE_HUB)
         val resume = hub.items.first()
@@ -378,7 +428,7 @@ class PlayFunPluginTest {
 
     @Test
     fun legacySingleSaveUnderGameIdMigratesToSpecKey() {
-        val legacy = engine.startNew(seed = 5L, nowMillis = now)
+        val legacy = engine.startNew(seed = 5L, nowMillis = now).copy(steps = 3)
         PlayFunStore.saveActive(storage, GameCatalog.ID_2048, legacy)
 
         val hub = data(PlayFunPlugin.SOURCE_HUB)

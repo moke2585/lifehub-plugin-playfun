@@ -280,14 +280,14 @@ object PlayFunPlugin : PluginModule {
         val candidates = ArrayList<SingleResume>()
         TwentyFortyEightEngine.BOARD_SIZES.forEach { side ->
             PlayFunStore.loadSingleActive(storage, side)
-                ?.takeIf { !it.finished }
+                ?.takeIf { !it.finished && it.steps > 0 }
                 ?.let { candidates.add(SingleResume(GameCatalog.ID_2048, side, it)) }
         }
         for (gameId in GameCatalog.BOARD_GAME_IDS) {
             val engine = GameCatalog.engine(gameId) ?: continue
             val side = engine.sanitizeBoardSize(0)
             PlayFunStore.loadActive(storage, engine.singleActiveKey(side))
-                ?.takeIf { !it.finished }
+                ?.takeIf { !it.finished && it.steps > 0 }
                 ?.let { candidates.add(SingleResume(gameId, side, it)) }
         }
         return candidates.sortedByDescending { it.state.startedAt }.firstOrNull()
@@ -400,7 +400,7 @@ object PlayFunPlugin : PluginModule {
             items.add(
                 PluginDataItem(
                     id = "game_${definition.id}",
-                    title = "${definition.icon} ${definition.name}",
+                    title = definition.name,
                     subtitle = definition.summary,
                     leadingText = definition.icon,
                     badge = "${definition.playerBadge} · ${categoryLabel(definition.category)}",
@@ -562,6 +562,11 @@ object PlayFunPlugin : PluginModule {
         }
         val allRecords = PlayFunStore.loadHistory(storage).filter { it.gameId == definition.id }
         val statsKey = engine?.detailStatsKey(side) ?: ""
+        val scopedRecords = if (engine?.hasBoardSizeOption == true && statsKey.isNotBlank()) {
+            allRecords.filter { it.statsKey == statsKey }
+        } else {
+            allRecords
+        }
         val stats = engine?.statsFor(allRecords, statsKey).orEmpty()
         val metrics = stats.map { stat ->
             PluginMetric(label = stat.label, value = stat.value, tone = stat.tone)
@@ -578,13 +583,13 @@ object PlayFunPlugin : PluginModule {
                 badge = definition.playerBadge,
             ),
         )
-        if (allRecords.isEmpty()) {
+        if (scopedRecords.isEmpty()) {
             items.add(
                 PluginDataItem(
                     id = "no_record",
                     title = "还没有对局记录",
                     subtitle = if (engine?.hasBoardSizeOption == true) {
-                        "选择棋盘规格后点击「单人开局」，或创建热点房邀请对手来一局。"
+                        "当前 ${boardSizeLabel(side)} 暂无记录；选择规格后点击「单人开局」，或创建热点房邀请对手来一局。"
                     } else {
                         "点击「单人开局」挑战 AI，或创建热点房邀请对手来一局。"
                     },
@@ -603,7 +608,7 @@ object PlayFunPlugin : PluginModule {
                     },
                 ),
             )
-            allRecords.take(3).forEach { record ->
+            scopedRecords.take(3).forEach { record ->
                 items.add(historyItem(record, withActions = false))
             }
         }
@@ -1153,8 +1158,9 @@ object PlayFunPlugin : PluginModule {
                 durationSec = (step.state.elapsedMs / 1000L).toInt(),
                 note = "棋盘已满",
             )
+            return okRefresh(SOURCE_PLAY, message = step.message ?: "棋盘已满，本局结束")
         }
-        return okRefresh(SOURCE_PLAY)
+        return okRefresh(SOURCE_PLAY, message = step.message)
     }
 
     private fun lanSwipe(
@@ -1377,7 +1383,8 @@ object PlayFunPlugin : PluginModule {
             val finished = ctx.state.copy(
                 finished = true,
                 result = HistoryResult.FINISHED,
-                elapsedMs = (now - ctx.state.startedAt).coerceAtLeast(0L),
+                elapsedMs = accumulateElapsedMs(ctx.state, now),
+                lastActiveAt = now,
             )
             if (engine != null) {
                 val draft = engine.summarizeForHistory(finished, "")
@@ -1680,7 +1687,8 @@ object PlayFunPlugin : PluginModule {
             val finished = ctx.state.copy(
                 finished = true,
                 result = HistoryResult.FINISHED,
-                elapsedMs = (now - ctx.state.startedAt).coerceAtLeast(0L),
+                elapsedMs = accumulateElapsedMs(ctx.state, now),
+                lastActiveAt = now,
             )
             val draft = engine.summarizeForHistory(finished, "")
             PlayFunStore.addHistory(

@@ -22,15 +22,6 @@
   ],
   "nodes": [
     {
-      "type": "title",
-      "text": "玩趣",
-      "level": 1
-    },
-    {
-      "type": "text",
-      "text": "轻松小游戏合集：2048、中国象棋、五子棋都支持单人（人机对战）与双人热点对战。"
-    },
-    {
       "type": "metrics",
       "sourceId": "hub_games"
     },
@@ -76,16 +67,8 @@
               "value": "puzzle"
             },
             {
-              "label": "推理",
-              "value": "deduction"
-            },
-            {
               "label": "棋盘",
               "value": "board"
-            },
-            {
-              "label": "卡牌",
-              "value": "card"
             }
           ],
           "defaultValue": "all",

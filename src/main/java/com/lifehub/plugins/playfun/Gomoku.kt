@@ -67,6 +67,7 @@ class GomokuEngine(
         boardJson = playFunJson.encodeToString(GomokuBoardState()),
         boardSize = GOMOKU_SIZE,
         localSide = options.playFunLocalSide(),
+        lastActiveAt = nowMillis,
     )
 
     override fun handleAction(
@@ -114,7 +115,8 @@ class GomokuEngine(
             finished = applied.outcome != -1,
             result = result,
             steps = state.steps + 1,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(applied),
         )
         return GameStepResult(next, changed = true, message = finishMessage(applied.outcome, state.localSide))
@@ -139,12 +141,17 @@ class GomokuEngine(
                     col = idx % GOMOKU_SIZE,
                     shape = PluginMotionShape.CIRCLE,
                     label = if (side == 0) "黑" else "白",
+                    artAsset = stoneAsset(side, isLast = isLast, won = won),
                     tone = when {
                         won -> PluginMotionTone.POSITIVE
                         side == 0 -> PluginMotionTone.NEUTRAL
                         else -> PluginMotionTone.SECONDARY
                     },
-                    level = if (won) 12 else 0,
+                    level = when {
+                        won -> 12
+                        isLast -> 10
+                        else -> 0
+                    },
                     zIndex = when {
                         won -> 5
                         isLast -> 2
@@ -165,6 +172,7 @@ class GomokuEngine(
             revision = board.revision,
             defaultMotion = PluginMotionStyle.SPRING,
             defaultDurationMs = 160,
+            backgroundAsset = BOARD_ASSET,
         )
     }
 
@@ -255,7 +263,8 @@ class GomokuEngine(
             finished = finished,
             result = result,
             steps = newSteps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(current),
             undoJson = playFunJson.encodeToString(snapshot),
         )
@@ -285,7 +294,8 @@ class GomokuEngine(
             score = snapshot.score,
             maxTile = snapshot.maxTile,
             steps = snapshot.steps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(restored),
             undoJson = null,
         )
@@ -340,6 +350,16 @@ class GomokuEngine(
 
     companion object {
         const val STATS_KEY = GOMOKU_STATS_KEY
+        const val BOARD_ASSET = "art/board_gomoku.png"
+
+        internal fun stoneAsset(side: Int, isLast: Boolean, won: Boolean): String {
+            val prefix = if (side == 0) "art/gomoku_black" else "art/gomoku_white"
+            return when {
+                won -> "${prefix}_win.png"
+                isLast -> "${prefix}_last.png"
+                else -> "$prefix.png"
+            }
+        }
 
         private val DIRECTIONS = arrayOf(
             intArrayOf(0, 1),
@@ -409,7 +429,8 @@ class GomokuEngine(
             val row = idx / GOMOKU_SIZE
             val col = idx % GOMOKU_SIZE
             val centerBonus = 8.0 - (abs(row - center) + abs(col - center))
-            val score = attack + defense * 0.95 + centerBonus + rng.nextDouble() * 0.5
+            // 防守双活三/冲四活三等必杀组合时权重略高于普通进攻，避免漏防。
+            val score = attack + defense * 1.05 + centerBonus + rng.nextDouble() * 0.5
             if (score > bestScore) {
                 bestScore = score
                 bestCell = idx
@@ -449,6 +470,9 @@ class GomokuEngine(
         if (cells[idx] != '.') return 0.0
         cells[idx] = stone
         var total = 0.0
+        var openFourCount = 0
+        var halfFourCount = 0
+        var openThreeCount = 0
         val row = idx / GOMOKU_SIZE
         val col = idx % GOMOKU_SIZE
         for ((dr, dc) in DIRECTIONS) {
@@ -466,15 +490,23 @@ class GomokuEngine(
                     openEnds += 1
                 }
             }
+            if (count == 4 && openEnds == 2) openFourCount += 1
+            if (count == 4 && openEnds == 1) halfFourCount += 1
+            if (count == 3 && openEnds == 2) openThreeCount += 1
             total += when {
                 count >= 5 -> 1_000_000.0
-                count == 4 -> if (openEnds == 2) 100_000.0 else if (openEnds == 1) 12_000.0 else 0.0
-                count == 3 -> if (openEnds == 2) 9_000.0 else if (openEnds == 1) 900.0 else 0.0
-                count == 2 -> if (openEnds == 2) 600.0 else if (openEnds == 1) 80.0 else 0.0
+                count == 4 -> if (openEnds == 2) 120_000.0 else if (openEnds == 1) 14_000.0 else 0.0
+                count == 3 -> if (openEnds == 2) 10_000.0 else if (openEnds == 1) 900.0 else 0.0
+                count == 2 -> if (openEnds == 2) 650.0 else if (openEnds == 1) 80.0 else 0.0
                 count == 1 -> if (openEnds == 2) 40.0 else 8.0
                 else -> 0.0
             }
         }
+        // 多方向组合杀型加分：双冲四、冲四活三、双活三。
+        val totalFour = openFourCount + halfFourCount
+        if (totalFour >= 2) total += 180_000.0
+        else if (totalFour >= 1 && openThreeCount >= 1) total += 150_000.0
+        else if (openThreeCount >= 2) total += 80_000.0
         cells[idx] = '.'
         return total
     }

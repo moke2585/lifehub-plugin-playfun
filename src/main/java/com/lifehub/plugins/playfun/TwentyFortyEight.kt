@@ -87,6 +87,7 @@ class TwentyFortyEightEngine(
             maxTile = maxTile,
             boardJson = encodeBoard(second),
             boardSize = side,
+            lastActiveAt = nowMillis,
         )
     }
 
@@ -112,15 +113,16 @@ class TwentyFortyEightEngine(
         val items = board.tiles
             .sortedBy { it.id }
             .map { tile ->
-                val level = levelFor(tile.value)
+                val rawLevel = levelFor(tile.value)
+                val (tone, visualLevel) = styleFor(rawLevel)
                 PluginMotionItem(
                     id = "tile-${tile.id}",
                     row = tile.row,
                     col = tile.col,
                     shape = PluginMotionShape.ROUNDED_RECT,
                     label = tile.value.toString(),
-                    tone = toneFor(level),
-                    level = level,
+                    tone = tone,
+                    level = visualLevel,
                     zIndex = if (tile.merged || tile.spawned) 2 else 0,
                     spawned = tile.spawned,
                     merged = tile.merged,
@@ -169,16 +171,26 @@ class TwentyFortyEightEngine(
 
     override fun statsFor(records: List<HistoryRecord>, statsKey: String): List<PlayFunStat> {
         val scoped = records.filter { it.gameId == definition.id && it.statsKey == statsKey }
-        val singleBest = scoped.filter { it.mode == GameMode.SINGLE }.maxOfOrNull { it.score } ?: 0
-        val lanBest = scoped.filter { it.mode == GameMode.LAN_2P }.maxOfOrNull { it.score } ?: 0
+        val singleRecords = scoped.filter { it.mode == GameMode.SINGLE }
+        val lanRecords = scoped.filter { it.mode == GameMode.LAN_2P }
+        val singleBestText = if (singleRecords.isEmpty()) {
+            "-"
+        } else {
+            formatPlayFunScore(singleRecords.maxOf { it.score })
+        }
+        val lanBestText = if (lanRecords.isEmpty()) {
+            "-"
+        } else {
+            formatPlayFunScore(lanRecords.maxOf { it.score })
+        }
         return listOf(
             PlayFunStat(
                 STAT_BEST,
                 "本规格最高",
-                formatPlayFunScoreOrDash(singleBest),
+                singleBestText,
                 PluginDataTone.POSITIVE,
             ),
-            PlayFunStat(STAT_LAN_BEST, "双人最佳", formatPlayFunScoreOrDash(lanBest)),
+            PlayFunStat(STAT_LAN_BEST, "双人最佳", lanBestText),
             PlayFunStat(STAT_PLAYS, "游玩次数", scoped.size.toString()),
         )
     }
@@ -195,11 +207,19 @@ class TwentyFortyEightEngine(
         return (exponent - 1).coerceIn(0, 12)
     }
 
-    private fun toneFor(level: Int): PluginMotionTone = when {
-        level >= 9 -> PluginMotionTone.POSITIVE
-        level >= 5 -> PluginMotionTone.TERTIARY
-        level >= 2 -> PluginMotionTone.SECONDARY
-        else -> PluginMotionTone.PRIMARY
+    /** 拉开 2/4/8/16/32/64/128/256/512/1024/2048+ 的色阶对比度，便于扫色识别。 */
+    private fun styleFor(level: Int): Pair<PluginMotionTone, Int> = when (level) {
+        0 -> PluginMotionTone.NEUTRAL to 0      // 2
+        1 -> PluginMotionTone.PRIMARY to 2      // 4
+        2 -> PluginMotionTone.PRIMARY to 6      // 8
+        3 -> PluginMotionTone.SECONDARY to 3    // 16
+        4 -> PluginMotionTone.SECONDARY to 8    // 32
+        5 -> PluginMotionTone.TERTIARY to 4     // 64
+        6 -> PluginMotionTone.TERTIARY to 9     // 128
+        7 -> PluginMotionTone.PRIMARY to 10     // 256
+        8 -> PluginMotionTone.POSITIVE to 7     // 512
+        9 -> PluginMotionTone.POSITIVE to 11    // 1024
+        else -> PluginMotionTone.NEGATIVE to 11 // 2048+
     }
 
     private fun swipe(state: GameStateEnvelope, directionRaw: String, nowMillis: Long): GameStepResult {
@@ -240,12 +260,17 @@ class TwentyFortyEightEngine(
             score = newScore,
             maxTile = newMax,
             steps = newSteps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = encodeBoard(afterSpawn),
             undoJson = playFunJson.encodeToString(undo),
             boardSize = side,
         )
-        return GameStepResult(next, changed = true)
+        val reached2048 = state.mode == GameMode.SINGLE &&
+            state.maxTile < MILESTONE_TILE &&
+            newMax >= MILESTONE_TILE
+        val milestoneMsg = if (reached2048) "恭喜合出 $MILESTONE_TILE！可继续挑战更高分" else null
+        return GameStepResult(next, changed = true, message = milestoneMsg)
     }
 
     private fun undo(state: GameStateEnvelope, nowMillis: Long): GameStepResult {
@@ -267,7 +292,8 @@ class TwentyFortyEightEngine(
             score = snapshot.score,
             maxTile = snapshot.maxTile,
             steps = snapshot.steps,
-            elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0),
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
             boardJson = encodeBoard(restored),
             undoJson = null,
             boardSize = side,
@@ -397,6 +423,7 @@ class TwentyFortyEightEngine(
         val BOARD_SIZES: List<Int> = listOf(3, 4, 5, 6)
         const val DEFAULT_BOARD_SIZE = 4
 
+        const val MILESTONE_TILE = 2048
         const val RACE_TARGET_TILE = 512
         const val RACE_TIME_LIMIT_MS = 180_000L
 
