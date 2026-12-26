@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "pageId": "single_detail",
+  "title": "游戏详情",
+  "nodes": [
+    {
+      "type": "metrics",
+      "sourceId": "game_detail"
+    },
+    {
+      "type": "recordList",
+      "sourceId": "game_detail",
+      "emptyTitle": "未找到游戏",
+      "emptyMessage": "请返回大厅重新选择游戏。"
+    },
+    {
+      "type": "section",
+      "title": "开始游戏",
+      "children": [
+        {
+          "type": "button",
+          "label": "开始游戏",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.game_start"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
   "version": "1.2.0",
-  "description": "轻松小游戏合集：2048、中国象棋、五子棋，支持单人人机对战与双人热点对战；支持扫码或输入 IP 快速加入房间，按游戏与规格独立记录战绩。",
+  "description": "轻松小游戏合集：2048、中国象棋、五子棋、扫雷、蜘蛛纸牌、涂黑档案；支持单人挑战与双人热点对战/合作、扫码加房，按游戏独立记录战绩。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -33,68 +33,77 @@
     {
       "id": "hub",
       "title": "玩趣",
-      "file": "pages/hub.json",
-      "fileV2": "pages-v2/hub.json"
+      "file": "pages/hub.json"
     },
     {
       "id": "game_detail",
       "title": "游戏详情",
-      "file": "pages/game_detail.json",
-      "fileV2": "pages-v2/game_detail.json"
+      "file": "pages/game_detail.json"
     },
     {
       "id": "board_detail",
       "title": "游戏详情",
-      "file": "pages/board_detail.json",
-      "fileV2": "pages-v2/board_detail.json"
+      "file": "pages/board_detail.json"
+    },
+    {
+      "id": "single_detail",
+      "title": "游戏详情",
+      "file": "pages/single_detail.json"
     },
     {
       "id": "lobby",
       "title": "联机房间",
-      "file": "pages/lobby.json",
-      "fileV2": "pages-v2/lobby.json"
+      "file": "pages/lobby.json"
     },
     {
       "id": "play",
       "title": "对局中",
-      "file": "pages/play.json",
-      "fileV2": "pages-v2/play.json"
+      "file": "pages/play.json"
     },
     {
       "id": "xiangqi_play",
       "title": "中国象棋",
-      "file": "pages/xiangqi_play.json",
-      "fileV2": "pages-v2/xiangqi_play.json"
+      "file": "pages/xiangqi_play.json"
     },
     {
       "id": "gomoku_play",
       "title": "五子棋",
-      "file": "pages/gomoku_play.json",
-      "fileV2": "pages-v2/gomoku_play.json"
+      "file": "pages/gomoku_play.json"
+    },
+    {
+      "id": "minesweeper_play",
+      "title": "扫雷",
+      "file": "pages/minesweeper_play.json"
+    },
+    {
+      "id": "spider_play",
+      "title": "蜘蛛纸牌",
+      "file": "pages/spider_play.json"
+    },
+    {
+      "id": "redacted_play",
+      "title": "涂黑档案",
+      "file": "pages/redacted_play.json"
     },
     {
       "id": "play_options",
       "title": "规格与设置",
-      "file": "pages/play_options.json",
-      "fileV2": "pages-v2/play_options.json"
+      "file": "pages/play_options.json"
     },
     {
       "id": "board_options",
       "title": "对局设置",
-      "file": "pages/board_options.json",
-      "fileV2": "pages-v2/board_options.json"
+      "file": "pages/board_options.json"
     },
     {
       "id": "history",
       "title": "历史记录",
-      "file": "pages/history.json",
-      "fileV2": "pages-v2/history.json"
+      "file": "pages/history.json"
     },
     {
       "id": "settings",
       "title": "设置",
-      "file": "pages/settings.json",
-      "fileV2": "pages-v2/settings.json"
+      "file": "pages/settings.json"
     }
   ],
   "dataSchemaVersion": 1

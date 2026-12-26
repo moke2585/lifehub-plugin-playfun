@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 2,
+  "pageId": "minesweeper_play",
+  "title": "扫雷",
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options"
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "metrics",
+      "sourceId": "play_state"
+    },
+    {
+      "type": "motionBoard",
+      "sourceId": "play_state",
+      "layout": "GRID",
+      "rows": 9,
+      "cols": 9,
+      "gapDp": 3,
+      "showEmptyCells": true,
+      "itemAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_tap"
+      },
+      "cellAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_tap"
+      }
+    },
+    {
+      "type": "row",
+      "children": [
+        {
+          "type": "button",
+          "label": "切换插旗",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_toggle_flag"
+          }
+        },
+        {
+          "type": "button",
+          "label": "撤销",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_undo"
+          }
+        },
+        {
+          "type": "button",
+          "label": "重开",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_restart",
+            "confirm": {
+              "title": "重新开始",
+              "message": "当前扫雷进度会被清空并重新布雷，确定重开？",
+              "confirmLabel": "重开",
+              "cancelLabel": "取消"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -64,7 +64,7 @@ class PlayFunPluginTest {
         assertEquals(listOf("玩过", "总场次", "最近玩"), result.metrics.map { it.label })
         assertEquals(listOf("0 款", "0 局", "-"), result.metrics.map { it.value })
         assertEquals(
-            listOf("game_2048", "game_xiangqi", "game_gomoku"),
+            listOf("game_2048", "game_xiangqi", "game_gomoku", "game_minesweeper", "game_spider", "game_redacted"),
             result.items.map { it.id },
         )
         val card = result.items.first()
@@ -100,7 +100,7 @@ class PlayFunPluginTest {
         )
         assertRefresh(single, PlayFunPlugin.SOURCE_HUB)
         assertEquals(
-            listOf("game_2048", "game_xiangqi", "game_gomoku"),
+            listOf("game_2048", "game_xiangqi", "game_gomoku", "game_minesweeper", "game_spider", "game_redacted"),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
 
@@ -125,13 +125,12 @@ class PlayFunPluginTest {
             PlayFunPlugin.ACTION_HUB_FILTER,
             mapOf("filter_players" to "all", "filter_category" to "card"),
         )
-        val empty = data(PlayFunPlugin.SOURCE_HUB)
-        assertTrue(empty.items.isEmpty())
-        assertTrue(empty.emptyTitle.isNotBlank())
+        val cards = data(PlayFunPlugin.SOURCE_HUB)
+        assertEquals(listOf("game_spider"), cards.items.map { it.id })
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(3, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(6, data(PlayFunPlugin.SOURCE_HUB).items.size)
 
         // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
         PlayFunStore.addHistory(

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "settings",
   "title": "设置",
   "nodes": [
@@ -19,36 +19,16 @@
       "placeholder": "双人联机时显示，最多 12 个字"
     },
     {
-      "type": "chips",
+      "type": "switch",
       "id": "anim_merge_pulse",
       "label": "合并 / 弹出脉冲动效",
-      "options": [
-        {
-          "label": "开启",
-          "value": "true"
-        },
-        {
-          "label": "关闭",
-          "value": "false"
-        }
-      ],
-      "defaultValue": "true"
+      "defaultValue": true
     },
     {
-      "type": "chips",
+      "type": "switch",
       "id": "anim_spring",
       "label": "弹性位移动效（关闭后使用平滑滑动）",
-      "options": [
-        {
-          "label": "开启",
-          "value": "true"
-        },
-        {
-          "label": "关闭",
-          "value": "false"
-        }
-      ],
-      "defaultValue": "true"
+      "defaultValue": true
     },
     {
       "type": "button",

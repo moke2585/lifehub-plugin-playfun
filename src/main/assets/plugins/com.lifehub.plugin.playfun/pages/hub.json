@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "hub",
   "title": "玩趣",
   "topBarActions": [
@@ -67,8 +67,16 @@
               "value": "puzzle"
             },
             {
+              "label": "推理",
+              "value": "deduction"
+            },
+            {
               "label": "棋盘",
               "value": "board"
+            },
+            {
+              "label": "卡牌",
+              "value": "card"
             }
           ],
           "defaultValue": "all",
@@ -80,8 +88,9 @@
       ]
     },
     {
-      "type": "recordList",
+      "type": "cardList",
       "sourceId": "hub_games",
+      "columns": 2,
       "emptyTitle": "没有符合条件的游戏",
       "emptyMessage": "换个筛选条件试试，或重置筛选。",
       "emptyActionLabel": "重置筛选",

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "lobby",
   "title": "联机房间",
   "nodes": [
@@ -15,6 +15,11 @@
     {
       "type": "metrics",
       "sourceId": "lobby_state"
+    },
+    {
+      "type": "qrCode",
+      "sourceId": "lobby_state",
+      "sizeDp": 180
     },
     {
       "type": "section",

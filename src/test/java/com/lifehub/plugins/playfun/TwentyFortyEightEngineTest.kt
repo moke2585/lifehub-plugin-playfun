@@ -16,20 +16,41 @@ class TwentyFortyEightEngineTest {
 
     @Test
     fun catalogExposesGamesSupportingBothModes() {
-        assertEquals(3, GameCatalog.definitions.size)
+        assertEquals(6, GameCatalog.definitions.size)
         assertEquals(
-            listOf(GameCatalog.ID_2048, GameCatalog.ID_XIANGQI, GameCatalog.ID_GOMOKU),
+            listOf(
+                GameCatalog.ID_2048,
+                GameCatalog.ID_XIANGQI,
+                GameCatalog.ID_GOMOKU,
+                GameCatalog.ID_MINESWEEPER,
+                GameCatalog.ID_SPIDER,
+                GameCatalog.ID_REDACTED,
+            ),
             GameCatalog.definitions.map { it.id },
+        )
+        val dualModeIds = setOf(
+            GameCatalog.ID_2048,
+            GameCatalog.ID_XIANGQI,
+            GameCatalog.ID_GOMOKU,
+            GameCatalog.ID_REDACTED,
         )
         GameCatalog.definitions.forEach { definition ->
             assertTrue(definition.supportsSingle)
-            assertTrue(definition.supportsLan)
-            assertEquals("1–2 人", definition.playerBadge)
+            if (definition.id in dualModeIds) {
+                assertTrue(definition.supportsLan)
+                assertEquals("1–2 人", definition.playerBadge)
+            } else {
+                assertFalse(definition.supportsLan)
+                assertEquals("1 人", definition.playerBadge)
+            }
         }
         assertEquals(GameCatalog.ID_2048, GameCatalog.find(GameCatalog.LEGACY_ID_2048_RACE)?.id)
         assertEquals(GameCategory.PUZZLE, GameCatalog.find(GameCatalog.ID_2048)?.category)
         assertEquals(GameCategory.BOARD, GameCatalog.find(GameCatalog.ID_XIANGQI)?.category)
         assertEquals(GameCategory.BOARD, GameCatalog.find(GameCatalog.ID_GOMOKU)?.category)
+        assertEquals(GameCategory.DEDUCTION, GameCatalog.find(GameCatalog.ID_MINESWEEPER)?.category)
+        assertEquals(GameCategory.CARD, GameCatalog.find(GameCatalog.ID_SPIDER)?.category)
+        assertEquals(GameCategory.DEDUCTION, GameCatalog.find(GameCatalog.ID_REDACTED)?.category)
     }
 
     @Test

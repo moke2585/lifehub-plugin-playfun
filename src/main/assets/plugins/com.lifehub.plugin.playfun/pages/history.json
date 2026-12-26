@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "history",
   "title": "历史记录",
   "nodes": [
@@ -61,6 +61,18 @@
             {
               "label": "五子棋",
               "value": "gomoku"
+            },
+            {
+              "label": "扫雷",
+              "value": "minesweeper"
+            },
+            {
+              "label": "蜘蛛纸牌",
+              "value": "spider"
+            },
+            {
+              "label": "涂黑档案",
+              "value": "redacted"
             }
           ],
           "defaultValue": "all",
@@ -72,8 +84,9 @@
       ]
     },
     {
-      "type": "recordList",
+      "type": "cardList",
       "sourceId": "history",
+      "columns": 2,
       "emptyTitle": "还没有对局记录",
       "emptyMessage": "完成一局游戏后，结果会保存在这里。"
     },

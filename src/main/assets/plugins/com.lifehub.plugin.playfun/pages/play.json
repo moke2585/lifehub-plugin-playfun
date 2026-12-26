@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "play",
   "title": "对局中",
   "topBarActions": [
@@ -22,76 +22,46 @@
   ],
   "nodes": [
     {
-      "type": "title",
-      "text": "对局中",
-      "level": 2
-    },
-    {
-      "type": "text",
-      "text": "旧宿主降级视图：使用下方方向按钮操作棋盘，升级 LifeHub 可体验滑动与动效舞台。"
-    },
-    {
       "type": "metrics",
       "sourceId": "play_state"
     },
     {
-      "type": "recordList",
+      "type": "motionBoard",
       "sourceId": "play_state",
-      "emptyTitle": "暂无对局",
-      "emptyMessage": "请从游戏详情或联机房间开始一局。"
-    },
-    {
-      "type": "row",
-      "children": [
-        {
-          "type": "button",
-          "label": "上滑",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_swipe",
-            "params": {
-              "direction": "up"
-            }
-          }
-        },
-        {
-          "type": "button",
-          "label": "下滑",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_swipe",
-            "params": {
-              "direction": "down"
-            }
-          }
-        },
-        {
-          "type": "button",
-          "label": "左滑",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_swipe",
-            "params": {
-              "direction": "left"
-            }
-          }
-        },
-        {
-          "type": "button",
-          "label": "右滑",
-          "emphasis": "primary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_swipe",
-            "params": {
-              "direction": "right"
-            }
-          }
+      "layout": "GRID",
+      "rows": 4,
+      "cols": 4,
+      "aspectRatio": 1.0,
+      "gapDp": 8,
+      "showEmptyCells": true,
+      "swipeUpAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "up"
         }
-      ]
+      },
+      "swipeDownAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "down"
+        }
+      },
+      "swipeLeftAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "left"
+        }
+      },
+      "swipeRightAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_swipe",
+        "params": {
+          "direction": "right"
+        }
+      }
     },
     {
       "type": "row",

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pageId": "xiangqi_play",
   "title": "中国象棋",
   "topBarActions": [
@@ -22,30 +22,22 @@
   ],
   "nodes": [
     {
-      "type": "title",
-      "text": "中国象棋",
-      "level": 2
-    },
-    {
-      "type": "text",
-      "text": "旧宿主降级视图：当前仅展示文本棋盘；升级 LifeHub 后可在棋盘上点选棋子走子。"
-    },
-    {
       "type": "metrics",
       "sourceId": "play_state"
     },
     {
-      "type": "recordList",
+      "type": "motionBoard",
       "sourceId": "play_state",
-      "emptyTitle": "暂无对局",
-      "emptyMessage": "请从游戏详情或联机房间开始一局。"
-    },
-    {
-      "type": "button",
-      "label": "点选走子（需升级 LifeHub）",
-      "emphasis": "secondary",
-      "enabled": false,
-      "action": {
+      "layout": "GRID",
+      "rows": 10,
+      "cols": 9,
+      "gapDp": 0,
+      "showEmptyCells": true,
+      "itemAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_tap"
+      },
+      "cellAction": {
         "type": "host",
         "actionId": "com.lifehub.plugin.playfun.play_tap"
       }

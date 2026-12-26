@@ -45,8 +45,8 @@ data class GameDefinition(
 
     val defaultMode: GameMode get() = if (supportsSingle) GameMode.SINGLE else GameMode.LAN_2P
 
-    /** 大厅徽标用的人数描述，例如 `1–2 人`。 */
-    val playerBadge: String get() = "$minPlayers–$maxPlayers 人"
+    /** 大厅徽标用的人数描述，例如 `1 人`、`1–2 人`。 */
+    val playerBadge: String get() = if (minPlayers == maxPlayers) "${minPlayers} 人" else "$minPlayers–$maxPlayers 人"
 }
 
 @Serializable

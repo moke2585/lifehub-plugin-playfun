@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 2,
+  "pageId": "spider_play",
+  "title": "蜘蛛纸牌",
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options"
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "metrics",
+      "sourceId": "play_state"
+    },
+    {
+      "type": "motionBoard",
+      "sourceId": "play_state",
+      "layout": "NORMALIZED",
+      "rows": 1,
+      "cols": 8,
+      "aspectRatio": 0.78,
+      "gapDp": 0,
+      "showEmptyCells": false,
+      "itemAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_tap"
+      },
+      "dropAction": {
+        "type": "host",
+        "actionId": "com.lifehub.plugin.playfun.play_drop"
+      }
+    },
+    {
+      "type": "row",
+      "children": [
+        {
+          "type": "button",
+          "label": "发牌",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_deal"
+          }
+        },
+        {
+          "type": "button",
+          "label": "撤销",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_undo"
+          }
+        },
+        {
+          "type": "button",
+          "label": "重开",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.play_restart",
+            "confirm": {
+              "title": "重新开始",
+              "message": "当前牌局进度会被清空并重新洗牌，确定重开？",
+              "confirmLabel": "重开",
+              "cancelLabel": "取消"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
