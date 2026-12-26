@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>2048</title>
+<style>
+  /* 经典 Gabriele Cirulli 原版 2048 暖米色系 */
+  :root {
+    --bg: #faf8ef;
+    --ink: #776e65;
+    --ink-soft: #9b8f84;
+    --board-bg: #bbada0;
+    --cell-bg: rgba(238, 228, 218, 0.45);
+    --btn-bg: #8f7a66;
+    --btn-active: #7a6654;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; touch-action: none;
+    font-family: "Clear Sans", "Helvetica Neue", "PingFang SC", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 14px 18px 20px;
+    gap: 14px;
+    background: linear-gradient(180deg, rgba(119, 110, 101, 0.14) 0%, rgba(250, 248, 239, 0) 68px, var(--bg) 100%);
+  }
+
+  .topbar {
+    width: 100%; max-width: 580px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding-right: 136px;
+    padding-top: 4px;
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .title {
+    font-size: 46px; font-weight: 800; line-height: 0.96;
+    letter-spacing: -1px; color: #776e65;
+  }
+  .subtitle { font-size: 13px; color: var(--ink-soft); font-weight: 600; margin-top: 4px; }
+
+  .hud-grid {
+    width: 100%; max-width: 580px;
+    display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px;
+  }
+  .kpi {
+    padding: 10px 14px; border-radius: 10px;
+    background: var(--board-bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  }
+  .kpi-k { font-size: 11px; color: #eee4da; font-weight: 700; letter-spacing: 0.8px; }
+  .kpi-v { font-size: 24px; font-weight: 800; color: #ffffff; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* 严格同心圆角 + 四边对称 */
+  .board-frame {
+    position: relative;
+    width: min(calc(100vw - 36px), 580px);
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 12px;
+    border-radius: 18px;
+    background: var(--board-bg);
+    box-shadow: 0 12px 28px rgba(119, 110, 101, 0.22);
+  }
+  .board-inner { position: relative; width: 100%; height: 100%; }
+  .bg-grid { position: absolute; inset: 0; display: grid; gap: 12px; }
+  .bg-cell { border-radius: 8px; background: var(--cell-bg); }
+  .tiles-layer { position: absolute; inset: 0; }
+
+  .tile {
+    position: absolute;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    transition: left 0.13s cubic-bezier(0.22, 1, 0.36, 1), top 0.13s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: left, top, transform;
+  }
+  .tile.spawn { animation: tileSpawn 0.16s cubic-bezier(0.2, 1.35, 0.4, 1); }
+  .tile.merge { animation: tileMerge 0.18s cubic-bezier(0.2, 1.4, 0.4, 1); z-index: 4; }
+  @keyframes tileSpawn { 0% { transform: scale(0.42); opacity: 0.5; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes tileMerge { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+  /* 100% 经典原版 2048 色值 */
+  .v-2    { background: #eee4da; color: #776e65; }
+  .v-4    { background: #ede0c8; color: #776e65; }
+  .v-8    { background: #f2b179; color: #f9f6f2; }
+  .v-16   { background: #f59563; color: #f9f6f2; }
+  .v-32   { background: #f67c5f; color: #f9f6f2; }
+  .v-64   { background: #f65e3b; color: #f9f6f2; }
+  .v-128  { background: #edcf72; color: #f9f6f2; box-shadow: 0 0 18px rgba(243, 215, 116, 0.4); }
+  .v-256  { background: #edcc61; color: #f9f6f2; box-shadow: 0 0 22px rgba(243, 215, 116, 0.48); }
+  .v-512  { background: #edc850; color: #f9f6f2; box-shadow: 0 0 26px rgba(243, 215, 116, 0.56); }
+  .v-1024 { background: #edc53f; color: #f9f6f2; box-shadow: 0 0 28px rgba(243, 215, 116, 0.64); }
+  .v-2048 { background: #edc22e; color: #f9f6f2; box-shadow: 0 0 32px rgba(243, 215, 116, 0.78); }
+  .v-hi   { background: #3c3a32; color: #f9f6f2; }
+
+  .controls {
+    width: 100%; max-width: 580px;
+    display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px;
+  }
+  .btn {
+    height: 46px; border-radius: 10px; border: none;
+    background: var(--btn-bg); color: #f9f6f2;
+    font-size: 14.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer; transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .btn:active { transform: scale(0.96); background: var(--btn-active); }
+  .btn.icon-only { width: 46px; font-size: 17px; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(60, 52, 44, 0.55); backdrop-filter: blur(4px);
+    display: none; place-items: center; padding: 24px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal-card {
+    width: 100%; max-width: 340px; border-radius: 16px; padding: 22px 20px 18px;
+    background: #faf8ef; color: #776e65;
+    border: 2px solid #bbada0;
+    box-shadow: 0 20px 42px rgba(60, 52, 44, 0.35);
+  }
+  .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .modal-msg { font-size: 13.5px; color: #8f8479; line-height: 1.55; margin-bottom: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .mbtn { height: 38px; padding: 0 18px; border-radius: 9px; border: none; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .mbtn.cancel { background: #e4ddd3; color: #776e65; }
+  .mbtn.confirm { background: #f67c5f; color: #fff; }
+</style>
+</head>
+<body>
+<div class="app" id="appRoot">
+  <div class="topbar">
+    <div class="brand">
+      <div class="title">2048</div>
+      <div class="subtitle" id="subText">滑动合并相同数字 · 合成 2048</div>
+    </div>
+  </div>
+
+  <div class="hud-grid">
+    <div class="kpi"><span class="kpi-k">SCORE</span><span class="kpi-v" id="scoreVal">0</span></div>
+    <div class="kpi"><span class="kpi-k">BEST</span><span class="kpi-v" id="bestVal">0</span></div>
+    <div class="kpi"><span class="kpi-k">STEPS</span><span class="kpi-v" id="stepsVal">0</span></div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="board-frame">
+      <div class="board-inner" id="boardInner">
+        <div class="bg-grid" id="bgGrid"></div>
+        <div class="tiles-layer" id="tilesLayer"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnUndo">↩ 撤销</button>
+    <button class="btn" id="btnRestart">⟳ 新局</button>
+    <button class="btn" id="btnLobby">⚡ 联机</button>
+    <button class="btn icon-only" id="btnSound">🔊</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmModal">
+  <div class="modal-card">
+    <div class="modal-title">重新开始</div>
+    <div class="modal-msg">当前规格的进度会被清空并重新开局，确定重开？</div>
+    <div class="modal-actions">
+      <button class="mbtn cancel" id="modalCancel">取消</button>
+      <button class="mbtn confirm" id="modalConfirm">确定重开</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let side = 4;
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+  let boardLocked = false;
+  let latestItems = [];
+  const tileNodes = new Map();
+
+  function playSlide(mergedMax) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = mergedMax > 0 ? 'sine' : 'triangle';
+      const base = mergedMax > 0 ? Math.min(880, 260 + Math.log2(mergedMax) * 58) : 210;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(mergedMax > 0 ? base * 1.25 : 150, now + 0.08);
+      gain.gain.setValueAtTime(mergedMax > 0 ? 0.2 : 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    } catch (_) {}
+  }
+
+  function buildBgGrid(n) {
+    const grid = document.getElementById('bgGrid');
+    grid.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+    grid.style.gap = n >= 5 ? '8px' : '12px';
+    grid.innerHTML = Array.from({ length: n * n }, () => '<div class="bg-cell"></div>').join('');
+  }
+
+  function tileClass(val) {
+    const known = [2,4,8,16,32,64,128,256,512,1024,2048];
+    return known.includes(val) ? 'v-' + val : 'v-hi';
+  }
+
+  function fontSizeFor(val, n) {
+    const digits = String(val).length;
+    const base = n <= 3 ? 52 : n === 4 ? 42 : n === 5 ? 32 : 26;
+    if (digits >= 4) return Math.round(base * 0.66) + 'px';
+    if (digits === 3) return Math.round(base * 0.82) + 'px';
+    return base + 'px';
+  }
+
+  function layoutTiles(items) {
+    const inner = document.getElementById('boardInner');
+    const w = inner.clientWidth;
+    if (!w) return;
+    const gap = side >= 5 ? 8 : 12;
+    const cell = (w - gap * (side - 1)) / side;
+    const layer = document.getElementById('tilesLayer');
+    const seen = new Set();
+
+    items.forEach(item => {
+      seen.add(item.id);
+      const val = parseInt(item.label, 10) || 2;
+      let el = tileNodes.get(item.id);
+      const isNew = !el;
+      if (!el) {
+        el = document.createElement('div');
+        layer.appendChild(el);
+        tileNodes.set(item.id, el);
+      }
+      el.className = 'tile ' + tileClass(val) +
+        (item.merged ? ' merge' : (isNew || item.spawned ? ' spawn' : ''));
+      el.style.width = cell + 'px';
+      el.style.height = cell + 'px';
+      el.style.left = (item.col * (cell + gap)) + 'px';
+      el.style.top = (item.row * (cell + gap)) + 'px';
+      el.style.fontSize = fontSizeFor(val, side);
+      el.textContent = item.label || '';
+    });
+
+    for (const [id, el] of tileNodes.entries()) {
+      if (!seen.has(id)) { el.remove(); tileNodes.delete(id); }
+    }
+  }
+
+  function renderData(data) {
+    if (!data) return;
+    const metrics = data.metrics || [];
+    if (metrics[0]) document.getElementById('scoreVal').textContent = metrics[0].value || '0';
+    if (metrics[1]) document.getElementById('stepsVal').textContent = metrics[1].value || '0';
+    if (metrics[2]) document.getElementById('bestVal').textContent = metrics[2].value || '0';
+
+    const board = data.motionBoard;
+    if (!board) return;
+    boardLocked = !!board.locked;
+    if (board.subtitle) document.getElementById('subText').textContent = board.subtitle;
+    const n = board.cols || 4;
+    if (n !== side) {
+      side = n;
+      tileNodes.forEach(el => el.remove());
+      tileNodes.clear();
+      buildBgGrid(side);
+    }
+    latestItems = board.items || [];
+    if (lastRevision >= 0 && board.revision !== lastRevision) {
+      const mergedMax = latestItems.filter(i => i.merged).reduce((m, i) => Math.max(m, parseInt(i.label, 10) || 0), 0);
+      playSlide(mergedMax);
+    }
+    lastRevision = board.revision;
+    layoutTiles(latestItems);
+  }
+
+  let startX = 0, startY = 0, tracking = false;
+  const stage = document.getElementById('appRoot');
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || e.target.closest('.modal-card')) return;
+    startX = e.clientX; startY = e.clientY; tracking = true;
+  });
+  stage.addEventListener('pointerup', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    if (boardLocked || !window.LifeHub) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return;
+    const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    window.LifeHub.haptic('light');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_swipe', { direction: dir });
+  });
+
+  window.addEventListener('resize', () => layoutTiles(latestItems));
+  document.getElementById('btnUndo').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  document.getElementById('btnLobby').onclick = () => window.LifeHub && window.LifeHub.navigate('lobby', { gameId: '2048' });
+  const modal = document.getElementById('confirmModal');
+  document.getElementById('btnRestart').onclick = () => modal.classList.add('show');
+  document.getElementById('modalCancel').onclick = () => modal.classList.remove('show');
+  document.getElementById('modalConfirm').onclick = () => {
+    modal.classList.remove('show');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  };
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  };
+
+  buildBgGrid(side);
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

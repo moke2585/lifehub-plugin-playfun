@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>五子棋</title>
+<style>
+  :root {
+    --gold: #e6c278;
+    --gold-dim: rgba(230, 194, 120, 0.34);
+    --text-main: #f8efe0;
+    --text-sub: #cbbba1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Songti SC", "Noto Serif SC", system-ui, sans-serif;
+    color: var(--text-main);
+    background:
+      linear-gradient(180deg, rgba(13, 21, 19, 0.30) 0%, rgba(13, 21, 19, 0.10) 45%, rgba(11, 17, 15, 0.42) 100%),
+      url("https://plugin.lifehub.local/art/bg/guofeng_gomoku.webp") center/cover no-repeat,
+      #121b18;
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 12px 16px 18px;
+    gap: 10px;
+  }
+  .topbar {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; padding-right: 136px; min-height: 44px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .stone-badge {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #5b606b 0%, #1d1f24 58%, #0c0d10 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  .title-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .title { font-size: 19px; font-weight: 700; letter-spacing: 2px; }
+  .subtitle { font-size: 12px; color: var(--text-sub); font-family: system-ui, sans-serif; }
+
+  /* 顶部素宣棋签（实体纸签 + 迷你棋子标识，无黑玻璃金线） */
+  .hud-strip {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 14px; border-radius: 6px;
+    background: linear-gradient(180deg, #f5eee0 0%, #e9dec8 100%);
+    border: 1.5px solid #6b573c;
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.38),
+      inset 0 0 0 3px #f0e6d2,
+      inset 0 0 0 4px rgba(107, 87, 60, 0.24);
+    color: #2f2419;
+  }
+  .turn-pill { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; letter-spacing: 1px; color: #2f2419; }
+  .turn-dot {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff, #d7cec0);
+    border: 1px solid #9b8e7b;
+    box-shadow: 1px 2px 3px rgba(0,0,0,0.28);
+  }
+  .turn-dot.black {
+    background: radial-gradient(circle at 35% 30%, #5b606b, #14161a);
+    border-color: #0b0c0e;
+  }
+  .turn-dot.win {
+    background: #237447;
+    border-color: #164c2e;
+  }
+  .stats-row { display: flex; align-items: center; gap: 16px; }
+  .stat { display: flex; align-items: baseline; gap: 5px; line-height: 1.1; }
+  .stat-k { font-size: 12px; color: #756248; font-weight: 600; }
+  .stat-v { font-size: 16px; font-weight: 800; color: #2f2419; font-variant-numeric: tabular-nums; }
+
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* 3D 立体实心竹制棋盘：厚实碳化竹包边 + 8px 真实底部侧壁厚度 + 拼接楠竹盘面 */
+  .board-frame {
+    position: relative;
+    width: min(calc(100vw - 32px), 680px);
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
+    padding: 13px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #9b7341 0%, #745028 14%, #593b1c 86%, #3f2710 100%);
+    border-top: 2px solid #d1a971;
+    border-left: 1.5px solid #8a6436;
+    border-right: 1.5px solid #4c3115;
+    border-bottom: 9px solid #2b1a0b;
+    box-shadow:
+      0 26px 46px rgba(0, 0, 0, 0.72),
+      0 8px 16px rgba(0, 0, 0, 0.5),
+      inset 0 2px 2px rgba(255, 239, 200, 0.45),
+      inset 0 -2px 4px rgba(24, 14, 5, 0.55);
+  }
+  .board-inner {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 8px; overflow: hidden;
+    background:
+      url("https://plugin.lifehub.local/art/bg/bamboo_board_gm.webp") center/100% 100% no-repeat,
+      #ddc084;
+    box-shadow:
+      inset 0 3px 8px rgba(48, 28, 10, 0.42),
+      inset 0 -2px 5px rgba(255, 242, 204, 0.3),
+      0 1px 0 rgba(255, 236, 194, 0.35);
+  }
+  .board-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    filter: drop-shadow(0 1px 0 rgba(255, 244, 214, 0.42));
+  }
+  .stones-layer { position: absolute; inset: 0; }
+
+  .stone {
+    position: absolute;
+    display: grid; place-items: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .stone.pop { animation: stoneDrop 0.18s cubic-bezier(0.2, 1.3, 0.4, 1); }
+  @keyframes stoneDrop {
+    0% { transform: scale(1.2); opacity: 0.72; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .stone-img {
+    width: 92%; height: 92%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(2px 4px 4px rgba(24, 14, 6, 0.46));
+  }
+  .stone.won { z-index: 5; }
+  .stone.won .stone-img {
+    filter:
+      drop-shadow(0 0 6px rgba(244, 200, 97, 0.95))
+      drop-shadow(2px 4px 5px rgba(24, 14, 6, 0.5));
+  }
+
+  /* 底部榧木实体木筹按钮 */
+  .controls {
+    width: 100%; max-width: 680px;
+    display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px;
+  }
+  .btn {
+    height: 44px; border-radius: 6px;
+    border: 1.5px solid #6b4c28;
+    border-bottom: 4px solid #473017;
+    background: linear-gradient(180deg, #ecd3a2 0%, #dab677 100%);
+    color: #35210e;
+    font-family: "Songti SC", "Noto Serif SC", serif;
+    font-size: 16px; font-weight: 700; letter-spacing: 3px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 248, 232, 0.72);
+    transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+  }
+  .btn:active { transform: translateY(2px); border-bottom-width: 2px; background: #cea664; }
+  .btn.icon-only { width: 52px; font-size: 15px; letter-spacing: 0; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(10, 6, 4, 0.72); backdrop-filter: blur(6px);
+    display: none; place-items: center; padding: 24px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal-card {
+    width: 100%; max-width: 340px; border-radius: 20px; padding: 22px 20px 18px;
+    background: linear-gradient(165deg, #2b2016, #1b140d);
+    border: 1px solid rgba(230, 194, 120, 0.45);
+    font-family: system-ui, sans-serif;
+  }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+  .modal-msg { font-size: 13.5px; color: var(--text-sub); line-height: 1.55; margin-bottom: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .mbtn { height: 38px; padding: 0 18px; border-radius: 11px; border: none; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  .mbtn.cancel { background: rgba(255,255,255,0.08); color: var(--text-sub); }
+  .mbtn.confirm { background: linear-gradient(135deg, #dfb25f, #b88435); color: #1f1308; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="stone-badge"></div>
+      <div class="title-wrap">
+        <div class="title">五子棋</div>
+        <div class="subtitle" id="subText">黑先白后 · 横竖斜先连五子获胜</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-strip">
+    <div class="turn-pill">
+      <span class="turn-dot black" id="turnDot"></span>
+      <span id="statusText">轮到你</span>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-k">步数</span><span class="stat-v" id="stepsVal">0</span></div>
+      <div class="stat"><span class="stat-k">战绩</span><span class="stat-v" id="recordVal">-</span></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="board-frame">
+      <div class="board-inner" id="boardInner">
+        <svg class="board-svg" id="boardSvg" viewBox="0 0 1200 1200"></svg>
+        <div class="stones-layer" id="stonesLayer"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnUndo">悔棋</button>
+    <button class="btn" id="btnRestart">新局</button>
+    <button class="btn" id="btnLobby">联机</button>
+    <button class="btn icon-only" id="btnSound">声</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmModal">
+  <div class="modal-card">
+    <div class="modal-title">重新开始</div>
+    <div class="modal-msg">当前对局的进度会被清空并重新开局，确定重开？</div>
+    <div class="modal-actions">
+      <button class="mbtn cancel" id="modalCancel">取消</button>
+      <button class="mbtn confirm" id="modalConfirm">确定重开</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let gridSize = 12;
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+  let boardLocked = false;
+
+  function playStoneTap() {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(175, now + 0.055);
+      gain.gain.setValueAtTime(0.24, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.07);
+    } catch (_) {}
+  }
+
+  function drawGrid(n) {
+    const svg = document.getElementById('boardSvg');
+    const step = 1200 / n;
+    const half = step / 2;
+    const start = half;
+    const end = 1200 - half;
+    const ink = '#4e3319';
+    const parts = [];
+    parts.push(`<rect x="${start-5}" y="${start-5}" width="${end-start+10}" height="${end-start+10}" fill="none" stroke="${ink}" stroke-width="3.6" opacity="0.85"/>`);
+    for (let i = 0; i < n; i++) {
+      const p = half + i * step;
+      parts.push(`<line x1="${start}" y1="${p}" x2="${end}" y2="${p}" stroke="${ink}" stroke-width="2" opacity="0.8"/>`);
+      parts.push(`<line x1="${p}" y1="${start}" x2="${p}" y2="${end}" stroke="${ink}" stroke-width="2" opacity="0.8"/>`);
+    }
+    const stars = n === 12 ? [[3,3],[3,8],[8,3],[8,8]] : [[3,3],[3,n-4],[n-4,3],[n-4,n-4],[Math.floor(n/2),Math.floor(n/2)]];
+    stars.forEach(([r, c]) => {
+      parts.push(`<circle cx="${half + c*step}" cy="${half + r*step}" r="7.5" fill="${ink}" opacity="0.82"/>`);
+    });
+    svg.innerHTML = parts.join('');
+  }
+
+  function renderData(data) {
+    if (!data) return;
+    const metrics = data.metrics || [];
+    if (metrics[0]) {
+      document.getElementById('statusText').textContent = metrics[0].value || '对局中';
+      const dot = document.getElementById('turnDot');
+      dot.className = 'turn-dot ' + (metrics[0].tone === 'POSITIVE' ? 'win' : 'black');
+    }
+    if (metrics[1]) document.getElementById('stepsVal').textContent = metrics[1].value || '0';
+    if (metrics[2]) document.getElementById('recordVal').textContent = metrics[2].value || '-';
+
+    const board = data.motionBoard;
+    if (!board) return;
+    boardLocked = !!board.locked;
+    if (board.subtitle) document.getElementById('subText').textContent = board.subtitle;
+    const n = board.cols || 12;
+    if (n !== gridSize) {
+      gridSize = n;
+      drawGrid(gridSize);
+    }
+    if (lastRevision >= 0 && board.revision !== lastRevision) playStoneTap();
+    lastRevision = board.revision;
+
+    const layer = document.getElementById('stonesLayer');
+    const cellPct = 100 / gridSize;
+    const frag = document.createDocumentFragment();
+    (board.items || []).forEach(item => {
+      const el = document.createElement('div');
+      const isBlack = item.label === '黑' || (item.artAsset && item.artAsset.includes('black'));
+      const won = item.level >= 12 || item.tone === 'POSITIVE';
+      const isLast = !won && (item.level >= 10 || item.spawned);
+      el.className = 'stone' + (won ? ' won' : '') + (isLast ? ' pop' : '');
+      el.style.width = cellPct + '%';
+      el.style.height = cellPct + '%';
+      el.style.left = (item.col * cellPct) + '%';
+      el.style.top = (item.row * cellPct) + '%';
+      const asset = item.artAsset || (isBlack ? 'art/gomoku_black.png' : 'art/gomoku_white.png');
+      el.innerHTML = `<img class="stone-img" draggable="false" src="https://plugin.lifehub.local/${asset}" alt="">`;
+      frag.appendChild(el);
+    });
+    layer.innerHTML = '';
+    layer.appendChild(frag);
+  }
+
+  document.getElementById('boardInner').addEventListener('click', (ev) => {
+    if (boardLocked || !window.LifeHub) return;
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const col = Math.max(0, Math.min(gridSize - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * gridSize)));
+    const row = Math.max(0, Math.min(gridSize - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * gridSize)));
+    window.LifeHub.haptic('light');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      row: String(row), col: String(col)
+    });
+  });
+
+  document.getElementById('btnUndo').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  document.getElementById('btnLobby').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.open_lobby_host', {});
+  const modal = document.getElementById('confirmModal');
+  document.getElementById('btnRestart').onclick = () => modal.classList.add('show');
+  document.getElementById('modalCancel').onclick = () => modal.classList.remove('show');
+  document.getElementById('modalConfirm').onclick = () => {
+    modal.classList.remove('show');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  };
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+
+  drawGrid(gridSize);
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

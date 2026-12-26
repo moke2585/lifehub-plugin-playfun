@@ -2,13 +2,17 @@
   "schemaVersion": 2,
   "pageId": "gomoku_play",
   "title": "五子棋",
+  "immersive": true,
   "topBarActions": [
     {
       "icon": "settings",
       "contentDescription": "对局设置",
       "action": {
         "type": "navigate",
-        "pageId": "board_options"
+        "pageId": "board_options",
+        "params": {
+          "gameId": "gomoku"
+        }
       }
     },
     {
@@ -22,63 +26,10 @@
   ],
   "nodes": [
     {
-      "type": "metrics",
-      "sourceId": "play_state"
-    },
-    {
-      "type": "motionBoard",
+      "type": "webStage",
+      "entryAsset": "web/gomoku/index.html",
       "sourceId": "play_state",
-      "layout": "GRID",
-      "rows": 12,
-      "cols": 12,
-      "gapDp": 0,
-      "showEmptyCells": true,
-      "itemAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_tap"
-      },
-      "cellAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_tap"
-      }
-    },
-    {
-      "type": "row",
-      "children": [
-        {
-          "type": "button",
-          "label": "撤销",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_undo"
-          }
-        },
-        {
-          "type": "button",
-          "label": "重开",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_restart",
-            "confirm": {
-              "title": "重新开始",
-              "message": "当前对局的进度会被清空并重新开局，确定重开？",
-              "confirmLabel": "重开",
-              "cancelLabel": "取消"
-            }
-          }
-        },
-        {
-          "type": "button",
-          "label": "联机",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.open_lobby_host"
-          }
-        }
-      ]
+      "fullScreen": true
     }
   ]
 }

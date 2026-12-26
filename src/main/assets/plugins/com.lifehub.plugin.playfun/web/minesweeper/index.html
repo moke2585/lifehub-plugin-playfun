@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>扫雷</title>
+<style>
+  :root {
+    --xp-bg: #c0c0c0;
+    --xp-light: #ffffff;
+    --xp-mid: #dfdfdf;
+    --xp-dark: #808080;
+    --xp-darker: #404040;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Tahoma", "Microsoft YaHei", system-ui, sans-serif;
+    /* 经典 Windows XP 蓝绿桌面壁纸意境，顶部偏深蓝确保系统状态栏白字清晰可读 */
+    background:
+      radial-gradient(ellipse at 50% 88%, #4ea03a 0%, #2c6d26 36%, transparent 66%),
+      linear-gradient(180deg, #16449e 0%, #2468d6 48%, #4d95eb 74%, #2f752b 100%);
+  }
+  .desktop {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 56px 14px 18px;
+  }
+
+  /* 经典 Windows XP Luna 蓝外框窗口 */
+  .xp-window {
+    width: min(calc(100vw - 28px), 580px);
+    max-height: 100%;
+    display: flex; flex-direction: column;
+    border-radius: 10px 10px 4px 4px;
+    border: 3px solid #0054e3;
+    background: var(--xp-bg);
+    box-shadow: 0 22px 48px rgba(0, 15, 50, 0.55), inset 0 1px 0 rgba(255,255,255,0.4);
+    overflow: hidden;
+  }
+  .xp-titlebar {
+    height: 36px;
+    padding: 0 10px;
+    background: linear-gradient(180deg, #3c8cf7 0%, #0054e3 18%, #0055e5 82%, #003db3 100%);
+    color: #ffffff;
+    display: flex; align-items: center; justify-content: space-between;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.55);
+  }
+  .xp-title-left { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: 0.4px; }
+  .xp-title-sub { font-size: 11px; color: rgba(255,255,255,0.88); font-weight: 400; }
+
+  .xp-body {
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--xp-bg);
+    border-top: 2px solid var(--xp-light);
+    border-left: 2px solid var(--xp-light);
+    border-right: 2px solid var(--xp-dark);
+    border-bottom: 2px solid var(--xp-dark);
+  }
+
+  /* 顶部经典凹陷状态条：左红字雷数 | 中黄色笑脸 | 右红字步数 */
+  .xp-header {
+    padding: 8px 10px;
+    background: var(--xp-bg);
+    border-top: 3px solid var(--xp-dark);
+    border-left: 3px solid var(--xp-dark);
+    border-right: 3px solid var(--xp-light);
+    border-bottom: 3px solid var(--xp-light);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .led-box {
+    min-width: 78px;
+    padding: 4px 8px;
+    background: #080404;
+    border-top: 2px solid #555;
+    border-left: 2px solid #555;
+    border-right: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    text-align: right;
+    font-family: "Courier New", "Consolas", monospace;
+    font-size: 28px; font-weight: 900; line-height: 1;
+    color: #ff1e1e;
+    text-shadow: 0 0 8px rgba(255, 30, 30, 0.55);
+    letter-spacing: 2px;
+  }
+  .led-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .led-label { font-size: 10px; color: #333; font-weight: 700; }
+
+  .face-btn {
+    width: 48px; height: 48px;
+    background: var(--xp-bg);
+    border-top: 3px solid var(--xp-light);
+    border-left: 3px solid var(--xp-light);
+    border-right: 3px solid var(--xp-dark);
+    border-bottom: 3px solid var(--xp-dark);
+    display: grid; place-items: center;
+    font-size: 28px; cursor: pointer;
+  }
+  .face-btn:active {
+    border-top: 3px solid var(--xp-dark);
+    border-left: 3px solid var(--xp-dark);
+    border-right: 3px solid var(--xp-light);
+    border-bottom: 3px solid var(--xp-light);
+    padding: 2px 0 0 2px;
+  }
+
+  /* 9×9 经典凹陷雷区 */
+  .xp-board-frame {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: #808080;
+    border-top: 4px solid var(--xp-dark);
+    border-left: 4px solid var(--xp-dark);
+    border-right: 4px solid var(--xp-light);
+    border-bottom: 4px solid var(--xp-light);
+  }
+  .mine-grid {
+    width: 100%; height: 100%;
+    display: grid;
+    background: #808080;
+    gap: 1px;
+  }
+  .cell {
+    display: grid; place-items: center;
+    font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
+    font-weight: 900;
+    font-size: clamp(18px, 4.4vw, 30px);
+    line-height: 1;
+    cursor: pointer;
+  }
+  /* 未翻开经典 3D 凸起灰块 */
+  .cell.covered, .cell.flagged {
+    background: #c0c0c0;
+    border-top: 3.5px solid #ffffff;
+    border-left: 3.5px solid #ffffff;
+    border-right: 3.5px solid #7b7b7b;
+    border-bottom: 3.5px solid #7b7b7b;
+  }
+  .cell.covered:active {
+    border: 1px solid #808080;
+    background: #bdbdbd;
+  }
+  /* 已翻开凹陷平灰格 */
+  .cell.open {
+    background: #c6c6c6;
+    border: 0.5px solid #9e9e9e;
+  }
+  .cell.boom {
+    background: #ff2222;
+    border: 1px solid #800000;
+  }
+  .cell.mine-reveal {
+    background: #c6c6c6;
+    border: 0.5px solid #9e9e9e;
+  }
+
+  /* 100% 经典 Winmine 1–8 纯正数字色 */
+  .n-1 { color: #0000ff; }
+  .n-2 { color: #008000; }
+  .n-3 { color: #ff0000; }
+  .n-4 { color: #000080; }
+  .n-5 { color: #800000; }
+  .n-6 { color: #008080; }
+  .n-7 { color: #000000; }
+  .n-8 { color: #555555; }
+
+  /* 底部经典 XP 立体工具栏 */
+  .xp-controls {
+    display: grid; grid-template-columns: 1.45fr 1fr 1fr auto; gap: 8px;
+  }
+  .xp-btn {
+    height: 42px;
+    background: #c6c6c6;
+    border-top: 2.5px solid #ffffff;
+    border-left: 2.5px solid #ffffff;
+    border-right: 2.5px solid #7b7b7b;
+    border-bottom: 2.5px solid #7b7b7b;
+    color: #111111;
+    font-size: 13.5px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer;
+  }
+  .xp-btn:active {
+    border-top: 2.5px solid #7b7b7b;
+    border-left: 2.5px solid #7b7b7b;
+    border-right: 2.5px solid #ffffff;
+    border-bottom: 2.5px solid #ffffff;
+  }
+  .xp-btn.mode-flag {
+    background: #ffe08a;
+    color: #5c1900;
+  }
+  .xp-btn.icon-only { width: 42px; font-size: 16px; }
+
+  .xp-statusbar {
+    padding: 4px 8px;
+    font-size: 11.5px; color: #222;
+    background: #c0c0c0;
+    border-top: 2px solid var(--xp-dark);
+    border-left: 2px solid var(--xp-dark);
+    border-right: 2px solid var(--xp-light);
+    border-bottom: 2px solid var(--xp-light);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* 经典 XP 确认对话框 */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 12, 36, 0.55);
+    display: none; place-items: center; padding: 24px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal-card {
+    width: 100%; max-width: 320px;
+    border-radius: 8px 8px 3px 3px;
+    border: 3px solid #0054e3;
+    background: #ece9d8;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+    overflow: hidden;
+  }
+  .modal-head {
+    height: 30px; padding: 0 10px;
+    background: linear-gradient(180deg, #3c8cf7, #0054e3);
+    color: #fff; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center;
+  }
+  .modal-body { padding: 16px; color: #111; font-size: 13.5px; line-height: 1.5; }
+  .modal-actions { padding: 0 16px 14px; display: flex; justify-content: flex-end; gap: 8px; }
+  .mbtn {
+    min-width: 74px; height: 32px; padding: 0 12px;
+    background: #e1dfd3; color: #111;
+    border-top: 2px solid #fff; border-left: 2px solid #fff;
+    border-right: 2px solid #7b7b7b; border-bottom: 2px solid #7b7b7b;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="desktop">
+  <div class="xp-window">
+    <div class="xp-titlebar">
+      <div class="xp-title-left"><span>💣</span><span>扫雷</span></div>
+      <div class="xp-title-sub" id="recText">经典 9×9</div>
+    </div>
+
+    <div class="xp-body">
+      <div class="xp-header">
+        <div class="led-wrap">
+          <div class="led-box" id="minesLed">010</div>
+          <span class="led-label">剩余雷数</span>
+        </div>
+        <button class="face-btn" id="faceBtn" title="重新开始">🙂</button>
+        <div class="led-wrap">
+          <div class="led-box" id="stepsLed">000</div>
+          <span class="led-label" id="rightLedLabel">已翻/步数</span>
+        </div>
+      </div>
+
+      <div class="xp-board-frame">
+        <div class="mine-grid" id="mineGrid"></div>
+      </div>
+
+      <div class="xp-controls">
+        <button class="xp-btn" id="btnMode">⛏️ 挖开模式</button>
+        <button class="xp-btn" id="btnUndo">↩ 撤销</button>
+        <button class="xp-btn" id="btnRestart">⟳ 重开</button>
+        <button class="xp-btn icon-only" id="btnSound">🔊</button>
+      </div>
+
+      <div class="xp-statusbar">
+        <span id="subText">首击必定安全 · 点数字可快扫</span>
+        <span id="modeBadge">翻开</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmModal">
+  <div class="modal-card">
+    <div class="modal-head">重新开始</div>
+    <div class="modal-body">当前扫雷进度会被清空并重新布雷，确定开始新局吗？</div>
+    <div class="modal-actions">
+      <button class="mbtn" id="modalCancel">取消</button>
+      <button class="mbtn" id="modalConfirm">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let gridSize = 9;
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+  let boardLocked = false;
+
+  function pad3(n) {
+    const v = parseInt(n, 10);
+    if (isNaN(v)) return '000';
+    if (v < 0) return '-' + String(Math.abs(v)).padStart(2, '0').slice(-2);
+    return String(Math.min(999, v)).padStart(3, '0');
+  }
+
+  function playBeep(boom) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = boom ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(boom ? 135 : 680, now);
+      osc.frequency.exponentialRampToValueAtTime(boom ? 42 : 420, now + (boom ? 0.24 : 0.04));
+      gain.gain.setValueAtTime(boom ? 0.24 : 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (boom ? 0.26 : 0.05));
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + (boom ? 0.28 : 0.06));
+    } catch (_) {}
+  }
+
+  function renderData(data) {
+    if (!data) return;
+    const metrics = data.metrics || [];
+    const modeMetric = metrics.find(m => (m.label || '').includes('模式') || (m.value || '').includes('翻开') || (m.value || '').includes('插旗')) || metrics[0];
+    const mineMetric = metrics.find(m => (m.label || '').includes('雷')) || metrics[1];
+    const recMetric = metrics.find(m => (m.label || '').includes('战绩')) || metrics[2];
+
+    if (mineMetric) document.getElementById('minesLed').textContent = pad3(mineMetric.value);
+    if (recMetric) document.getElementById('recText').textContent = (recMetric.label ? recMetric.label + ' ' : '') + (recMetric.value || '');
+    if (modeMetric) {
+      const mVal = modeMetric.value || '翻开';
+      const isFlag = mVal.includes('旗');
+      const btnMode = document.getElementById('btnMode');
+      btnMode.className = 'xp-btn' + (isFlag ? ' mode-flag' : '');
+      btnMode.textContent = isFlag ? '🚩 插旗模式' : '⛏️ 挖开模式';
+      document.getElementById('modeBadge').textContent = mVal;
+    }
+
+    const board = data.motionBoard;
+    if (!board) return;
+    boardLocked = !!board.locked;
+    if (board.subtitle) document.getElementById('subText').textContent = board.subtitle;
+    gridSize = board.cols || 9;
+
+    const itemMap = new Map();
+    let exploded = false;
+    let openCount = 0;
+    (board.items || []).forEach(it => {
+      itemMap.set(`${it.row},${it.col}`, it);
+      if (it.label === '💣' && it.merged) exploded = true;
+    });
+
+    const totalCells = gridSize * gridSize;
+    for (let r = 0; r < gridSize; r++) {
+      for (let c = 0; c < gridSize; c++) {
+        const it = itemMap.get(`${r},${c}`);
+        if (!it || /^[1-8]$/.test(it.label || '')) openCount++;
+      }
+    }
+    document.getElementById('stepsLed').textContent = pad3(openCount);
+    document.getElementById('rightLedLabel').textContent = '已安全翻开';
+
+    const faceBtn = document.getElementById('faceBtn');
+    const sub = board.subtitle || '';
+    if (exploded || sub.includes('踩雷') || sub.includes('失败')) {
+      faceBtn.textContent = '😵';
+    } else if (sub.includes('胜利') || sub.includes('排完') || sub.includes('通关')) {
+      faceBtn.textContent = '😎';
+    } else {
+      faceBtn.textContent = '🙂';
+    }
+
+    if (lastRevision >= 0 && board.revision !== lastRevision) playBeep(exploded);
+    lastRevision = board.revision;
+
+    const grid = document.getElementById('mineGrid');
+    grid.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+    grid.style.gridTemplateRows = `repeat(${gridSize}, 1fr)`;
+    const frag = document.createDocumentFragment();
+
+    for (let r = 0; r < gridSize; r++) {
+      for (let c = 0; c < gridSize; c++) {
+        const it = itemMap.get(`${r},${c}`);
+        const el = document.createElement('div');
+        if (!it) {
+          el.className = 'cell open';
+        } else if (it.label === '💣') {
+          el.className = 'cell ' + (it.merged ? 'boom' : 'mine-reveal');
+          el.textContent = '💣';
+        } else if (it.label === '🚩' || it.label === '✕') {
+          el.className = 'cell flagged';
+          el.textContent = it.label;
+        } else if (/^[1-8]$/.test(it.label || '')) {
+          el.className = 'cell open n-' + it.label;
+          el.textContent = it.label;
+        } else {
+          el.className = 'cell covered';
+        }
+        el.onpointerdown = () => { if (!boardLocked) faceBtn.textContent = '😮'; };
+        el.onpointerup = () => { if (!boardLocked && faceBtn.textContent === '😮') faceBtn.textContent = '🙂'; };
+        el.onclick = () => {
+          if (boardLocked || !window.LifeHub) return;
+          window.LifeHub.haptic('light');
+          window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+            row: String(r), col: String(c)
+          });
+        };
+        frag.appendChild(el);
+      }
+    }
+    grid.innerHTML = '';
+    grid.appendChild(frag);
+  }
+
+  document.getElementById('btnMode').onclick = () => {
+    window.LifeHub && window.LifeHub.haptic('light');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_toggle_flag', {});
+  };
+  document.getElementById('btnUndo').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  const modal = document.getElementById('confirmModal');
+  document.getElementById('btnRestart').onclick = () => modal.classList.add('show');
+  document.getElementById('faceBtn').onclick = () => modal.classList.add('show');
+  document.getElementById('modalCancel').onclick = () => modal.classList.remove('show');
+  document.getElementById('modalConfirm').onclick = () => {
+    modal.classList.remove('show');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  };
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  };
+
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

@@ -2,112 +2,26 @@
   "schemaVersion": 2,
   "pageId": "redacted_play",
   "title": "涂黑档案",
+  "immersive": true,
   "topBarActions": [
     {
       "icon": "settings",
       "contentDescription": "对局设置与规则",
       "action": {
         "type": "navigate",
-        "pageId": "board_options"
+        "pageId": "board_options",
+        "params": {
+          "gameId": "redacted"
+        }
       }
     }
   ],
   "nodes": [
     {
-      "type": "chips",
-      "id": "redacted_case",
-      "label": "切换案卷（单人模式）",
-      "defaultValue": "case_clocktower",
-      "options": [
-        {
-          "label": "#01 雨夜钟楼",
-          "value": "case_clocktower"
-        },
-        {
-          "label": "#02 午夜列车",
-          "value": "case_express"
-        },
-        {
-          "label": "#03 旧剧院谢幕",
-          "value": "case_theater"
-        },
-        {
-          "label": "#04 雪山庄园",
-          "value": "case_manor"
-        }
-      ],
-      "action": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.redacted_case"
-      }
-    },
-    {
-      "type": "metrics",
-      "sourceId": "redacted_brief"
-    },
-    {
-      "type": "section",
-      "title": "机密卷宗与矛盾警报",
-      "help": "每起案件的关键线索最初都被黑条遮挡。两条互相冲突的线索同时解密归档后，系统会自动在这里用红色标出逻辑矛盾！",
-      "children": [
-        {
-          "type": "cardList",
-          "sourceId": "redacted_brief",
-          "columns": 1,
-          "emptyTitle": "暂无卷宗",
-          "emptyMessage": "返回大厅重新开启一宗案件。"
-        }
-      ]
-    },
-    {
-      "type": "section",
-      "title": "涂黑机密证据板",
-      "help": "点击带「可解密」徽标的黑条即可揭开并归档上墙；双人热点模式下，你与搭档分别掌握 A/B 两套互斥解密权限，归档后自动同步。",
-      "children": [
-        {
-          "type": "recordList",
-          "sourceId": "redacted_clues",
-          "emptyTitle": "暂无证据",
-          "emptyMessage": "案卷加载中。"
-        }
-      ]
-    },
-    {
-      "type": "section",
-      "title": "嫌疑人指认",
-      "help": "结合证据板上的红字矛盾锁定真凶，点击对应嫌疑人卡片发起最终指认。",
-      "children": [
-        {
-          "type": "cardList",
-          "sourceId": "redacted_suspects",
-          "columns": 2,
-          "emptyTitle": "暂无嫌疑人",
-          "emptyMessage": "案卷加载中。"
-        }
-      ]
-    },
-    {
-      "type": "row",
-      "children": [
-        {
-          "type": "button",
-          "label": "重开本案",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_restart"
-          }
-        },
-        {
-          "type": "button",
-          "label": "返回大厅",
-          "emphasis": "secondary",
-          "action": {
-            "type": "navigate",
-            "pageId": "hub"
-          }
-        }
-      ]
+      "type": "webStage",
+      "entryAsset": "web/redacted/index.html",
+      "sourceId": "redacted_snapshot",
+      "fullScreen": true
     }
   ]
 }

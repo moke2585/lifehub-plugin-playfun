@@ -1,7 +1,8 @@
 {
   "schemaVersion": 2,
   "pageId": "play",
-  "title": "对局中",
+  "title": "2048",
+  "immersive": true,
   "topBarActions": [
     {
       "icon": "settings",
@@ -22,87 +23,10 @@
   ],
   "nodes": [
     {
-      "type": "metrics",
-      "sourceId": "play_state"
-    },
-    {
-      "type": "motionBoard",
+      "type": "webStage",
+      "entryAsset": "web/2048/index.html",
       "sourceId": "play_state",
-      "layout": "GRID",
-      "rows": 4,
-      "cols": 4,
-      "aspectRatio": 1.0,
-      "gapDp": 8,
-      "showEmptyCells": true,
-      "swipeUpAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {
-          "direction": "up"
-        }
-      },
-      "swipeDownAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {
-          "direction": "down"
-        }
-      },
-      "swipeLeftAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {
-          "direction": "left"
-        }
-      },
-      "swipeRightAction": {
-        "type": "host",
-        "actionId": "com.lifehub.plugin.playfun.play_swipe",
-        "params": {
-          "direction": "right"
-        }
-      }
-    },
-    {
-      "type": "row",
-      "children": [
-        {
-          "type": "button",
-          "label": "撤销",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_undo"
-          }
-        },
-        {
-          "type": "button",
-          "label": "重开",
-          "emphasis": "secondary",
-          "action": {
-            "type": "host",
-            "actionId": "com.lifehub.plugin.playfun.play_restart",
-            "confirm": {
-              "title": "重新开始",
-              "message": "当前规格的进度会被清空并重新开局，确定重开？",
-              "confirmLabel": "重开",
-              "cancelLabel": "取消"
-            }
-          }
-        },
-        {
-          "type": "button",
-          "label": "联机",
-          "emphasis": "secondary",
-          "action": {
-            "type": "navigate",
-            "pageId": "lobby",
-            "params": {
-              "gameId": "2048"
-            }
-          }
-        }
-      ]
+      "fullScreen": true
     }
   ]
 }

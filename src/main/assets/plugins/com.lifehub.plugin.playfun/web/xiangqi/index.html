@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>中国象棋</title>
+<style>
+  :root {
+    --bg-deep: #1a0f0c;
+    --bg-mid: #2c1813;
+    --gold: #e4bd73;
+    --gold-dim: rgba(228, 189, 115, 0.32);
+    --paper: #f3dfba;
+    --paper-deep: #dfc290;
+    --ink: #3c2214;
+    --red: #b9241b;
+    --red-bright: #e03a2d;
+    --black-piece: #1d1f24;
+    --text-main: #f9eed9;
+    --text-sub: #cdb998;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", "PingFang SC", serif;
+    color: var(--text-main);
+    background:
+      linear-gradient(180deg, rgba(18, 12, 11, 0.34) 0%, rgba(18, 12, 11, 0.12) 45%, rgba(15, 10, 9, 0.42) 100%),
+      url("https://plugin.lifehub.local/art/bg/guofeng_xiangqi.webp") center/cover no-repeat,
+      var(--bg-deep);
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 12px 16px 18px;
+    gap: 10px;
+  }
+
+  /* 顶部 HUD：左侧留标题与状态胶囊，右侧给宿主悬浮胶囊留出安全净空 */
+  .topbar {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-right: 136px;
+    min-height: 44px;
+    gap: 10px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .seal {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(145deg, #c62d23, #871711);
+    border: 1px solid rgba(255, 224, 178, 0.45);
+    display: grid; place-items: center;
+    font-size: 18px; font-weight: 700; color: #fff4df;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .title-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .title { font-size: 19px; font-weight: 700; letter-spacing: 2px; color: var(--text-main); line-height: 1.1; }
+  .subtitle { font-size: 12px; color: var(--text-sub); font-family: system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+
+  /* 顶部宣纸卷轴横匾（实色实体材质，彻底摒弃黑玻璃金线风） */
+  .hud-strip {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 14px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #f5e8ce 0%, #ead5ae 100%);
+    border: 1.5px solid #6e4425;
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.42),
+      inset 0 0 0 3px #f0dfc0,
+      inset 0 0 0 4px rgba(92, 54, 28, 0.28);
+    color: #3a2011;
+  }
+  .turn-pill {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 16px; font-weight: 700; letter-spacing: 1px;
+    color: #3a2011;
+  }
+  .turn-dot {
+    width: 11px; height: 11px; border-radius: 2px;
+    background: #b5241b;
+    border: 1px solid #7a140e;
+  }
+  .turn-dot.wait {
+    background: #2b2d33;
+    border-color: #141518;
+  }
+  .turn-dot.win {
+    background: #236e42;
+    border-color: #15472a;
+  }
+  .stats-row {
+    display: flex; align-items: center; gap: 16px;
+  }
+  .stat {
+    display: flex; align-items: baseline; gap: 5px; line-height: 1.1;
+  }
+  .stat-k { font-size: 12px; color: #7a583b; font-weight: 600; }
+  .stat-v { font-size: 16px; font-weight: 800; color: #3a2011; font-variant-numeric: tabular-nums; }
+
+  /* 棋盘居中区：严格同心圆角 + 上下左右完全对称装裱 */
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  /* 3D 立体实心竹制棋盘：厚实碳化竹包边 + 8px 真实底部侧壁厚度 + 拼接楠竹盘面 */
+  .board-frame {
+    position: relative;
+    height: min(100%, calc((100vw - 32px) * 10 / 9));
+    aspect-ratio: 9 / 10;
+    max-width: 680px;
+    padding: 13px;
+    border-radius: 20px;
+    background:
+      linear-gradient(180deg, #9b7040 0%, #754e27 14%, #5a381a 86%, #42260f 100%);
+    border-top: 2px solid #cfa36b;
+    border-left: 1.5px solid #8c6234;
+    border-right: 1.5px solid #4e2f14;
+    border-bottom: 9px solid #2e190a;
+    box-shadow:
+      0 26px 46px rgba(0, 0, 0, 0.72),
+      0 8px 16px rgba(0, 0, 0, 0.52),
+      inset 0 2px 2px rgba(255, 236, 194, 0.45),
+      inset 0 -2px 4px rgba(24, 12, 4, 0.55);
+  }
+  .board-inner {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    background:
+      url("https://plugin.lifehub.local/art/bg/bamboo_board_xq.webp") center/100% 100% no-repeat,
+      #dfc086;
+    box-shadow:
+      inset 0 3px 8px rgba(48, 26, 8, 0.42),
+      inset 0 -2px 5px rgba(255, 240, 200, 0.3),
+      0 1px 0 rgba(255, 235, 190, 0.35);
+  }
+  .board-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 0 rgba(255, 244, 214, 0.45));
+  }
+  .pieces-layer {
+    position: absolute; inset: 0;
+  }
+
+  /* 还原原版高清精雕楷体木纹棋子 PNG，叠加立体光影与浮起动效 */
+  .piece {
+    position: absolute;
+    width: calc(100% / 9);
+    height: calc(100% / 10);
+    display: grid; place-items: center;
+    transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), top 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s ease;
+    cursor: pointer;
+    z-index: 3;
+  }
+  .piece-img {
+    width: 94%; height: 94%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 4px rgba(32, 16, 6, 0.48));
+    transition: transform 0.16s ease, filter 0.16s ease;
+  }
+  .piece.selected { z-index: 8; }
+  .piece.selected .piece-img {
+    transform: translateY(-5px) scale(1.09);
+    filter:
+      drop-shadow(0 0 5px rgba(242, 202, 112, 0.95))
+      drop-shadow(0 10px 12px rgba(20, 10, 4, 0.62));
+  }
+  .piece.last-to .piece-img {
+    filter:
+      drop-shadow(0 0 4px rgba(56, 152, 236, 0.9))
+      drop-shadow(0 4px 5px rgba(32, 16, 6, 0.5));
+  }
+  .piece.can-capture { z-index: 7; }
+  .piece.can-capture .piece-img {
+    filter:
+      drop-shadow(0 0 6px rgba(224, 48, 36, 0.95))
+      drop-shadow(0 4px 5px rgba(32, 16, 6, 0.5));
+  }
+  .piece.in-check { z-index: 9; animation: checkPulse 0.85s ease-in-out infinite; }
+  @keyframes checkPulse {
+    0%, 100% { filter: drop-shadow(0 0 4px rgba(235, 45, 35, 0.65)); }
+    50% { filter: drop-shadow(0 0 14px rgba(255, 68, 56, 1)); }
+  }
+
+  /* 落点与上步起点提示 */
+  .hint-dot, .last-from {
+    position: absolute;
+    width: calc(100% / 9);
+    height: calc(100% / 10);
+    display: grid; place-items: center;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .hint-dot::before {
+    content: "";
+    width: 28%; height: 28%;
+    border-radius: 50%;
+    background: radial-gradient(circle, #43d68b 0%, #198754 100%);
+    box-shadow: 0 0 0 4px rgba(40, 180, 108, 0.25), 0 2px 6px rgba(0,0,0,0.3);
+  }
+  .last-from::before {
+    content: "";
+    width: 34%; height: 34%;
+    border-radius: 50%;
+    border: 2px dashed rgba(60, 118, 196, 0.75);
+    background: rgba(60, 118, 196, 0.12);
+  }
+
+  /* 底部实体木牌操作栏（实色象牙木牌 + 物理按压厚度，无 emoji） */
+  .controls {
+    width: 100%; max-width: 680px;
+    display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px;
+  }
+  .btn {
+    height: 44px; border-radius: 6px;
+    border: 1.5px solid #6e4425;
+    border-bottom: 4px solid #4a2a14;
+    background: linear-gradient(180deg, #f3e4c7 0%, #e4cb9e 100%);
+    color: #3a2011;
+    font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+    font-size: 16px; font-weight: 700; letter-spacing: 3px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 5px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 250, 238, 0.75);
+    transition: transform 0.08s ease, border-bottom-width 0.08s ease;
+  }
+  .btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+    background: #dcc08f;
+  }
+  .btn.icon-only { width: 52px; padding: 0; font-size: 15px; letter-spacing: 0; }
+
+  /* 确认弹窗 */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(10, 6, 4, 0.72);
+    backdrop-filter: blur(6px);
+    display: none; place-items: center; padding: 24px;
+  }
+  .modal-mask.show { display: grid; }
+  .modal-card {
+    width: 100%; max-width: 340px;
+    border-radius: 20px; padding: 22px 20px 18px;
+    background: linear-gradient(165deg, #2b1a14, #1b100c);
+    border: 1px solid rgba(228, 189, 115, 0.45);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .modal-title { font-size: 17px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; }
+  .modal-msg { font-size: 13.5px; color: var(--text-sub); line-height: 1.55; margin-bottom: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .mbtn {
+    height: 38px; padding: 0 18px; border-radius: 11px; border: none;
+    font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .mbtn.cancel { background: rgba(255,255,255,0.08); color: var(--text-sub); }
+  .mbtn.confirm { background: linear-gradient(135deg, #d8aa5a, #b68132); color: #1f1208; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="seal">帥</div>
+      <div class="title-wrap">
+        <div class="title">中国象棋</div>
+        <div class="subtitle" id="subText">红方先行 · 对局准备中</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-strip">
+    <div class="turn-pill">
+      <span class="turn-dot" id="turnDot"></span>
+      <span id="statusText">轮到你</span>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-k">步数</span><span class="stat-v" id="stepsVal">0</span></div>
+      <div class="stat"><span class="stat-k">战绩</span><span class="stat-v" id="recordVal">-</span></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="board-frame">
+      <div class="board-inner" id="boardInner">
+        <svg class="board-svg" id="boardSvg" viewBox="0 0 900 1000" preserveAspectRatio="none"></svg>
+        <div class="pieces-layer" id="piecesLayer"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="btnUndo">悔棋</button>
+    <button class="btn" id="btnRestart">重开</button>
+    <button class="btn" id="btnLobby">联机</button>
+    <button class="btn icon-only" id="btnSound" title="音效开关">声</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirmModal">
+  <div class="modal-card">
+    <div class="modal-title">重新开始</div>
+    <div class="modal-msg">当前对局的进度会被清空并重新开局，确定重开？</div>
+    <div class="modal-actions">
+      <button class="mbtn cancel" id="modalCancel">取消</button>
+      <button class="mbtn confirm" id="modalConfirm">确定重开</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const RED_LABELS = new Set(['帅', '仕', '相', '马', '车', '炮', '兵', '帥', '馬', '車', '砲']);
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+  let boardLocked = false;
+
+  function playWoodClick(heavy) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(heavy ? 190 : 280, now);
+      osc.frequency.exponentialRampToValueAtTime(heavy ? 65 : 110, now + 0.085);
+      gain.gain.setValueAtTime(heavy ? 0.32 : 0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    } catch (_) {}
+  }
+
+  // 绘制高精度 9×10 象棋棋盘（900×1000，格子中心在 col*100+50, row*100+50）
+  function drawBoardGrid() {
+    const svg = document.getElementById('boardSvg');
+    const ink = '#4a2b18';
+    const parts = [];
+    // 双线外框
+    parts.push(`<rect x="42" y="42" width="816" height="916" fill="none" stroke="${ink}" stroke-width="5"/>`);
+    parts.push(`<rect x="50" y="50" width="800" height="900" fill="none" stroke="${ink}" stroke-width="2.4"/>`);
+    // 横线 (10 条)
+    for (let r = 0; r < 10; r++) {
+      const y = 50 + r * 100;
+      parts.push(`<line x1="50" y1="${y}" x2="850" y2="${y}" stroke="${ink}" stroke-width="2.2"/>`);
+    }
+    // 竖线 (9 条，中间 7 条在楚河汉界断开)
+    for (let c = 0; c < 9; c++) {
+      const x = 50 + c * 100;
+      if (c === 0 || c === 8) {
+        parts.push(`<line x1="${x}" y1="50" x2="${x}" y2="950" stroke="${ink}" stroke-width="2.2"/>`);
+      } else {
+        parts.push(`<line x1="${x}" y1="50" x2="${x}" y2="450" stroke="${ink}" stroke-width="2.2"/>`);
+        parts.push(`<line x1="${x}" y1="550" x2="${x}" y2="950" stroke="${ink}" stroke-width="2.2"/>`);
+      }
+    }
+    // 九宫斜线
+    parts.push(`<line x1="350" y1="50" x2="550" y2="250" stroke="${ink}" stroke-width="2.2"/>`);
+    parts.push(`<line x1="550" y1="50" x2="350" y2="250" stroke="${ink}" stroke-width="2.2"/>`);
+    parts.push(`<line x1="350" y1="750" x2="550" y2="950" stroke="${ink}" stroke-width="2.2"/>`);
+    parts.push(`<line x1="550" y1="750" x2="350" y2="950" stroke="${ink}" stroke-width="2.2"/>`);
+
+    // 炮位与兵位精细折角星花
+    const starPoints = [
+      [2,1],[2,7],[7,1],[7,7],
+      [3,0],[3,2],[3,4],[3,6],[3,8],
+      [6,0],[6,2],[6,4],[6,6],[6,8]
+    ];
+    const g = 9, len = 18;
+    starPoints.forEach(([r, c]) => {
+      const cx = 50 + c * 100, cy = 50 + r * 100;
+      if (c > 0) {
+        parts.push(`<path d="M${cx-g-len},${cy-g} L${cx-g},${cy-g} L${cx-g},${cy-g-len}" fill="none" stroke="${ink}" stroke-width="2.2"/>`);
+        parts.push(`<path d="M${cx-g-len},${cy+g} L${cx-g},${cy+g} L${cx-g},${cy+g+len}" fill="none" stroke="${ink}" stroke-width="2.2"/>`);
+      }
+      if (c < 8) {
+        parts.push(`<path d="M${cx+g+len},${cy-g} L${cx+g},${cy-g} L${cx+g},${cy-g-len}" fill="none" stroke="${ink}" stroke-width="2.2"/>`);
+        parts.push(`<path d="M${cx+g+len},${cy+g} L${cx+g},${cy+g} L${cx+g},${cy+g+len}" fill="none" stroke="${ink}" stroke-width="2.2"/>`);
+      }
+    });
+
+    // 楚河汉界
+    parts.push(`<text x="255" y="518" text-anchor="middle" font-size="46" fill="${ink}" opacity="0.72" letter-spacing="14" font-weight="700">楚 河</text>`);
+    parts.push(`<text x="645" y="518" text-anchor="middle" font-size="46" fill="${ink}" opacity="0.72" letter-spacing="14" font-weight="700">汉 界</text>`);
+    svg.innerHTML = parts.join('');
+  }
+
+  function isRedPiece(item) {
+    if (item.artAsset && item.artAsset.includes('_r_')) return true;
+    if (item.artAsset && item.artAsset.includes('_b_')) return false;
+    return RED_LABELS.has(item.label || '');
+  }
+
+  function sendTap(row, col) {
+    if (boardLocked || !window.LifeHub) return;
+    window.LifeHub.haptic('light');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      row: String(row), col: String(col)
+    });
+  }
+
+  const pieceNodes = new Map();
+
+  function renderData(data) {
+    if (!data) return;
+    const metrics = data.metrics || [];
+    const statusMetric = metrics[0];
+    const stepsMetric = metrics[1];
+    const recMetric = metrics[2];
+    if (statusMetric) {
+      document.getElementById('statusText').textContent = statusMetric.value || '对局中';
+      const dot = document.getElementById('turnDot');
+      dot.className = 'turn-dot' + (
+        statusMetric.tone === 'POSITIVE' ? ' win' :
+        (statusMetric.value || '').includes('等待') ? ' wait' : ''
+      );
+    }
+    if (stepsMetric) document.getElementById('stepsVal').textContent = stepsMetric.value || '0';
+    if (recMetric) document.getElementById('recordVal').textContent = recMetric.value || '-';
+
+    const board = data.motionBoard;
+    if (!board) return;
+    boardLocked = !!board.locked;
+    if (board.subtitle) document.getElementById('subText').textContent = board.subtitle;
+
+    if (lastRevision >= 0 && board.revision !== lastRevision) {
+      const hasCheck = (board.items || []).some(it => it.subLabel === '将军');
+      playWoodClick(hasCheck);
+    }
+    lastRevision = board.revision;
+
+    const layer = document.getElementById('piecesLayer');
+    // 清除非棋子辅助标记
+    layer.querySelectorAll('.hint-dot, .last-from').forEach(el => el.remove());
+
+    const activePieceIds = new Set();
+    (board.items || []).forEach(item => {
+      const leftPct = (item.col / 9) * 100;
+      const topPct = (item.row / 10) * 100;
+
+      if (item.id === 'last-from') {
+        const el = document.createElement('div');
+        el.className = 'last-from';
+        el.style.left = leftPct + '%';
+        el.style.top = topPct + '%';
+        el.onclick = () => sendTap(item.row, item.col);
+        layer.appendChild(el);
+        return;
+      }
+      if (item.id.startsWith('hint-')) {
+        const el = document.createElement('div');
+        el.className = 'hint-dot';
+        el.style.left = leftPct + '%';
+        el.style.top = topPct + '%';
+        el.onclick = () => sendTap(item.row, item.col);
+        layer.appendChild(el);
+        return;
+      }
+
+      activePieceIds.add(item.id);
+      let el = pieceNodes.get(item.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.innerHTML = `<img class="piece-img" draggable="false" alt="">`;
+        layer.appendChild(el);
+        pieceNodes.set(item.id, el);
+      }
+      const isSelected = item.subLabel === '已选';
+      const canCapture = item.subLabel === '可吃';
+      const inCheck = item.subLabel === '将军';
+      const isLastTo = !isSelected && !canCapture && !inCheck && item.level >= 10;
+
+      el.className = 'piece' +
+        (isSelected ? ' selected' : '') +
+        (canCapture ? ' can-capture' : '') +
+        (inCheck ? ' in-check' : '') +
+        (isLastTo ? ' last-to' : '');
+      el.style.left = leftPct + '%';
+      el.style.top = topPct + '%';
+      const img = el.querySelector('.piece-img');
+      const nextSrc = item.artAsset ? ('https://plugin.lifehub.local/' + item.artAsset) : '';
+      if (nextSrc && img.getAttribute('src') !== nextSrc) {
+        img.setAttribute('src', nextSrc);
+        img.setAttribute('alt', item.label || '');
+      }
+      el.onclick = (ev) => { ev.stopPropagation(); sendTap(item.row, item.col); };
+    });
+
+    // 移除已被吃掉的棋子
+    for (const [id, el] of pieceNodes.entries()) {
+      if (!activePieceIds.has(id)) {
+        el.remove();
+        pieceNodes.delete(id);
+      }
+    }
+  }
+
+  // 点击棋盘空格也能落子
+  document.getElementById('boardInner').addEventListener('click', (ev) => {
+    const rect = ev.currentTarget.getBoundingClientRect();
+    const col = Math.max(0, Math.min(8, Math.floor(((ev.clientX - rect.left) / rect.width) * 9)));
+    const row = Math.max(0, Math.min(9, Math.floor(((ev.clientY - rect.top) / rect.height) * 10)));
+    sendTap(row, col);
+  });
+
+  document.getElementById('btnUndo').onclick = () => {
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  };
+  document.getElementById('btnLobby').onclick = () => {
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.open_lobby_host', {});
+  };
+  const modal = document.getElementById('confirmModal');
+  document.getElementById('btnRestart').onclick = () => modal.classList.add('show');
+  document.getElementById('modalCancel').onclick = () => modal.classList.remove('show');
+  document.getElementById('modalConfirm').onclick = () => {
+    modal.classList.remove('show');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  };
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+
+  drawBoardGrid();
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>
