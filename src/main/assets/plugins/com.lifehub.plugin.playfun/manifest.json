@@ -8,7 +8,7 @@
   "art": {
     "iconAsset": "art/icon.png"
   },
-  "minHostVersion": 16,
+  "minHostVersion": 17,
   "pluginSdkVersion": 1,
   "capabilities": [
     {
