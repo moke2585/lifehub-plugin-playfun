@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "pageId": "redacted_dossier",
+  "title": "3D 机密卷宗",
+  "backgroundAsset": "art/redacted/desk_noir.webp",
+  "nodes": [
+    {
+      "type": "bookReader",
+      "sourceId": "redacted_dossier",
+      "aspectRatio": 0.72
+    },
+    {
+      "type": "button",
+      "label": "返回软木证据墙",
+      "emphasis": "primary",
+      "action": {
+        "type": "navigate",
+        "pageId": "redacted_play"
+      }
+    }
+  ]
+}

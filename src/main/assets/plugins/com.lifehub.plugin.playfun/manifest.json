@@ -82,8 +82,18 @@
     },
     {
       "id": "redacted_play",
-      "title": "涂黑档案",
+      "title": "涂黑档案 · 证据墙",
       "file": "pages/redacted_play.json"
+    },
+    {
+      "id": "redacted_cases",
+      "title": "涂黑档案 · 机密档案馆",
+      "file": "pages/redacted_cases.json"
+    },
+    {
+      "id": "redacted_dossier",
+      "title": "涂黑档案 · 3D 机密卷宗",
+      "file": "pages/redacted_dossier.json"
     },
     {
       "id": "play_options",

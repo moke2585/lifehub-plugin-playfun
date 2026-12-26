@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "pageId": "redacted_cases",
+  "title": "机密档案馆",
+  "backgroundAsset": "art/redacted/desk_noir.webp",
+  "nodes": [
+    {
+      "type": "section",
+      "title": "选择绝密牛皮纸卷宗",
+      "help": "每份牛皮纸档案袋封存着一桩独立悬案。点击任意档案袋拆封，立即前往侦探软木证据墙展开调查。",
+      "children": [
+        {
+          "type": "cardList",
+          "sourceId": "redacted_cases",
+          "columns": 2,
+          "emptyTitle": "暂无案卷",
+          "emptyMessage": "档案馆正在整理中。"
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "label": "返回当前证据墙",
+      "emphasis": "secondary",
+      "action": {
+        "type": "navigate",
+        "pageId": "redacted_play"
+      }
+    }
+  ]
+}

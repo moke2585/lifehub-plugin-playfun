@@ -1,27 +1,39 @@
 package com.lifehub.plugins.playfun
 
+import com.lifehub.pluginapi.PluginBookData
+import com.lifehub.pluginapi.PluginBookPage
+import com.lifehub.pluginapi.PluginBookSticker
 import com.lifehub.pluginapi.PluginDataTone
 import com.lifehub.pluginapi.PluginMetric
 import com.lifehub.pluginapi.PluginMotionBoardData
+import com.lifehub.pluginapi.PluginMotionEdge
+import com.lifehub.pluginapi.PluginMotionItem
 import com.lifehub.pluginapi.PluginMotionLayout
+import com.lifehub.pluginapi.PluginMotionShape
+import com.lifehub.pluginapi.PluginMotionStyle
+import com.lifehub.pluginapi.PluginMotionTone
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 
 /**
- * 《涂黑档案》（REDACTED 机制致敬版）：非对称信息黑色悬疑剧本杀引擎。
+ * 《涂黑档案》（REDACTED 机制致敬版）：黑色悬疑侦探软木墙 + 3D 机密卷宗剧本杀引擎。
  *
- * - 每起案件由手工打磨的案情简报、4 名嫌疑人、8 条涂黑机密线索与多组硬核逻辑矛盾对构成；
- * - 单人探案：策略性解密涂黑条，用尽量少的解密次数揪出矛盾并指认真凶；
- * - 双人热点合作（LAN_2P）：房主（探员 A）与搭档（探员 B）拥有互斥的档案解密权限，
- *   任何一方无法独自看全线索，必须各自解密归档到共享证据板，系统自动标红跨档案矛盾，共同破案。
+ * - 每起案件由牛皮纸档案袋封面、精确案发时间线、4 名复古档案照嫌疑人、8 份涂黑机密笔录与 3 组硬核逻辑矛盾构成；
+ * - 软木证据墙（NORMALIZED motionBoard）：可拆封黑条、自由拖动整理线索卡位置，点选两条已解密档案拉出红色毛线举证；
+ * - 红线举证命中即拉起实线红线、盖上「证词击破」红章并触发当庭质证对白；误判扣除调查信用；
+ * - 3D 机密卷宗（bookReader）：随时翻阅真实纸面质感的案发时间线、笔录与结案报告；
+ * - 双人热点合作（LAN_2P）：探员 A/B 互斥解密权限，拆封、红线举证与指认均通过 LAN 实时同步。
  */
 internal data class RedactedSuspect(
     val id: String,
     val name: String,
     val role: String,
     val alibiSummary: String,
-)
+) {
+    val portraitAsset: String
+        get() = "art/redacted/suspect_$id.webp"
+}
 
 internal data class RedactedClue(
     val id: String,
@@ -31,7 +43,10 @@ internal data class RedactedClue(
     val text: String,
     /** 双人非对称模式下归属探员：0 = 探员 A（房主），1 = 探员 B（搭档）。 */
     val ownerSide: Int,
-)
+) {
+    val isEvidence: Boolean
+        get() = code.startsWith("物证")
+}
 
 internal data class RedactedContradiction(
     val id: String,
@@ -39,6 +54,7 @@ internal data class RedactedContradiction(
     val clueB: String,
     val title: String,
     val explanation: String,
+    val confrontationLine: String,
     val implicatesSuspectId: String,
 )
 
@@ -47,7 +63,9 @@ internal data class RedactedCase(
     val code: String,
     val title: String,
     val subtitle: String,
+    val coverAsset: String,
     val briefing: String,
+    val timeline: List<String>,
     val suspects: List<RedactedSuspect>,
     val clues: List<RedactedClue>,
     val contradictions: List<RedactedContradiction>,
@@ -61,10 +79,24 @@ internal data class RedactedBoardState(
     val revealedIds: List<String> = emptyList(),
     /** 已归档线索的归档者映射：clueId -> "A" / "B" / "单人"。 */
     val filedBy: Map<String, String> = emptyMap(),
+    /** 玩家亲手通过红线举证击破的矛盾 ID 列表。 */
+    val provenContradictionIds: List<String> = emptyList(),
+    /** 当前在证据墙上选中的线索 ID（用于阅读全文或与第二张卡拉红线举证）。 */
+    val selectedClueId: String? = null,
+    /** 剩余调查信用（初始 3 点，误判红线举证扣 1 点）。 */
+    val credits: Int = MAX_CREDITS,
+    /** 玩家在软木证据墙上拖动后的自定义归一化坐标：clueId -> [x, y]。 */
+    val cardPositions: Map<String, List<Float>> = emptyMap(),
+    /** 最近一次红线举证或质证的戏剧反馈。 */
+    val lastConfrontation: String = "",
     val accusedSuspectId: String? = null,
     val lastMoveToken: String? = null,
     val revision: Int = 0,
-)
+) {
+    companion object {
+        const val MAX_CREDITS = 3
+    }
+}
 
 internal object RedactedCaseLibrary {
     const val CASE_CLOCKTOWER = "case_clocktower"
@@ -72,13 +104,34 @@ internal object RedactedCaseLibrary {
     const val CASE_THEATER = "case_theater"
     const val CASE_MANOR = "case_manor"
 
+    const val ART_DESK = "art/redacted/desk_noir.webp"
+    const val ART_CORKBOARD = "art/redacted/corkboard.webp"
+    const val ART_PAPER = "art/redacted/paper_dossier.webp"
+    const val ART_CARD_SEALED = "art/redacted/card_sealed.webp"
+    const val ART_CARD_TESTIMONY = "art/redacted/card_testimony.webp"
+    const val ART_CARD_EVIDENCE = "art/redacted/card_evidence.webp"
+    const val ART_CARD_BUSTED = "art/redacted/card_busted.webp"
+    const val ART_STAMP_SECRET = "art/redacted/stamp_secret.png"
+    const val ART_STAMP_BUSTED = "art/redacted/stamp_busted.png"
+    const val ART_STAMP_CLOSED = "art/redacted/stamp_closed.png"
+
     val cases: List<RedactedCase> = listOf(
         RedactedCase(
             id = CASE_CLOCKTOWER,
             code = "案卷 #01",
             title = "雨夜钟楼的停摆",
             subtitle = "密室毒杀 · 停电时间线之谜",
+            coverAsset = "art/redacted/case_clocktower.webp",
             briefing = "暴雨夜 21:40，老钟表匠沈伯被发现倒在反锁的钟楼顶层齿轮室，死于剧毒苦杏仁剂。大钟指针诡异地停在 21:25。当晚在钟楼内的四名相关者各执一词，关键档案已被涂黑。",
+            timeline = listOf(
+                "21:10  沈砚自称进入二楼暗房冲洗齿轮蓝图",
+                "21:15  林管家端着安神茶上顶层，随后下楼锁门",
+                "21:18  顾律师离开顶层齿轮室，打卡下至一楼客厅",
+                "21:20  暴雨雷击，钟楼总闸跳断，全楼陷入漆黑",
+                "21:25  大钟指针停摆，死者怀表表蒙碎裂定格",
+                "21:31  苏医生冒雨抵达大门，由林管家迎入",
+                "21:40  众人破门进入反锁的齿轮室，发现沈伯遇害",
+            ),
             suspects = listOf(
                 RedactedSuspect("s_lin", "林管家", "任职二十年的老管家", "声称 21:15 送完安神茶便下楼锁门，未再上楼。"),
                 RedactedSuspect("s_shen", "沈砚", "沈伯的侄子 · 钟表学徒", "声称 21:10 起一直在二楼暗房冲洗图纸，未闻异响。"),
@@ -93,13 +146,13 @@ internal object RedactedCaseLibrary {
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "c2", code = "物证 B-02", source = "钟楼配电箱检修单",
+                    id = "c2", code = "物证 B-02", source = "钟楼配电检修单",
                     redactedHint = "当晚全楼电路与蓄电池状态检测",
                     text = "检修单记录：21:20 暴雨雷击导致钟楼总闸跳断；二楼暗房的独立蓄电池早在一周前就已拆下送修，暗房当时完全漆黑断电。",
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "c3", code = "物证 A-03", source = "顶层齿轮室法医笔录",
+                    id = "c3", code = "物证 A-03", source = "齿轮室法医笔录",
                     redactedHint = "死者怀表与毒药杯的现场细节",
                     text = "死者衣袋里的怀表表蒙碎裂、指针停在 21:25；茶杯边缘检测出新鲜显影液残留，与苦杏仁毒剂混合在杯口。",
                     ownerSide = 0,
@@ -111,7 +164,7 @@ internal object RedactedCaseLibrary {
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "c5", code = "物证 A-05", source = "一楼门廊监控与雨伞架",
+                    id = "c5", code = "物证 A-05", source = "门廊打卡记录",
                     redactedHint = "顾律师与苏医生的进出时间核验",
                     text = "大门机械打卡钟记录：顾律师 21:18 从二楼下至一楼客厅未再上楼；苏医生 21:31 才推开铁门，雨衣滴水轨迹清晰。",
                     ownerSide = 0,
@@ -129,7 +182,7 @@ internal object RedactedCaseLibrary {
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "c8", code = "物证 B-08", source = "齿轮室暗门锁芯勘验",
+                    id = "c8", code = "物证 B-08", source = "暗门锁芯勘验",
                     redactedHint = "密室反锁手法的技术鉴定",
                     text = "齿轮室正门虽从内部插销反锁，但大钟检修通道可由外部用细长铜钥匙开启；锁孔内刮下一点新鲜显影液结晶。",
                     ownerSide = 1,
@@ -140,18 +193,21 @@ internal object RedactedCaseLibrary {
                     id = "x1", clueA = "c1", clueB = "c2",
                     title = "暗房蓄电池谎言",
                     explanation = "沈砚声称停电时靠独立蓄电池在暗房冲洗图纸，但配电检修单证明蓄电池一周前已拆走送修，不在场证明彻底崩塌！",
+                    confrontationLine = "「沈砚，配电检修单写得清清楚楚——独立蓄电池一周前就送修了！21:20 停电后的漆黑暗房里，你究竟在洗什么图纸？！」",
                     implicatesSuspectId = "s_shen",
                 ),
                 RedactedContradiction(
                     id = "x2", clueA = "c3", clueB = "c4",
-                    title = "毒杯上的显影液指纹",
+                    title = "毒杯显影液铁证",
                     explanation = "林管家送茶时杯口洁净，但毒杯边缘却沾有只有沈砚暗房才有的新鲜显影液残留。",
+                    confrontationLine = "「林管家送茶时杯口干干净净，可法医在毒杯边缘检出了新鲜显影液——全楼只有你的手指沾着那种刺鼻药水！」",
                     implicatesSuspectId = "s_shen",
                 ),
                 RedactedContradiction(
                     id = "x3", clueA = "c1", clueB = "c7",
-                    title = "楼梯间的目击矛盾",
+                    title = "楼梯间目击矛盾",
                     explanation = "沈砚自称 21:10 起就没离开暗房，却在 21:18 被顾律师亲眼看见持检修铜钥匙走向顶层。",
+                    confrontationLine = "「21:18 顾律师在楼梯间撞见你手握铜钥匙往顶层走，你根本就不在暗房！」",
                     implicatesSuspectId = "s_shen",
                 ),
             ),
@@ -163,7 +219,15 @@ internal object RedactedCaseLibrary {
             code = "案卷 #02",
             title = "午夜列车的蓝钻",
             subtitle = "隧道熄灯三分钟 · 密闭餐车失窃案",
+            coverAsset = "art/redacted/case_express.webp",
             briefing = "23:00 列车驶入黑松隧道，全车照明因故障熄灭 3 分钟。复明后，古董商展柜里的蓝钻「午夜星」不翼而飞，餐车两头通道均由乘务员把守，窃贼必定就在同车四人之中。",
+            timeline = listOf(
+                "22:30  周古董商向同车宾客展示蓝钻并锁上双道机械锁",
+                "22:55  有乘客离座前往通道尽头的配电柜附近",
+                "23:00  列车驶入黑松隧道，餐车照明突发熄灭",
+                "23:01  黑暗中何记者误触闪光灯，展柜前闪过人影",
+                "23:03  列车驶出隧道复明，展柜大开，蓝钻失窃",
+            ),
             suspects = listOf(
                 RedactedSuspect("s_chen", "陈侍者", "餐车领班", "声称熄灯时正站在吧台后擦拭酒杯，寸步未离。"),
                 RedactedSuspect("s_bai", "白夫人", "知名歌剧女高音", "声称熄灯时受惊蹲在靠窗座椅旁，一直紧握丝绒披肩。"),
@@ -178,19 +242,19 @@ internal object RedactedCaseLibrary {
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "e2", code = "物证 B-02", source = "展柜玻璃微痕报告",
+                    id = "e2", code = "物证 B-02", source = "展柜微痕报告",
                     redactedHint = "展柜内侧边缘的纤维与香气鉴定",
                     text = "展柜内侧卡着一根暗红色法国丝绒长纤维，并残留浓烈的「夜来香定制香水」气息——整节车厢只有白夫人使用该款香水。",
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "e3", code = "证词 A-03", source = "何记者胶卷底片",
+                    id = "e3", code = "证词 A-03", source = "何记者曝光底片",
                     redactedHint = "熄灯瞬间误按闪光灯拍下的模糊画面",
                     text = "23:01 的红外意外曝光照片显示：展柜正前方站着一名披着长披肩的女子身影，而陈侍者确实在吧台后举着托盘。",
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "e4", code = "物证 B-04", source = "乘务长保险柜记录",
+                    id = "e4", code = "物证 B-04", source = "配电柜检查记录",
                     redactedHint = "车厢照明总闸被动过手脚的线索",
                     text = "配电柜门缝夹着一枚珍珠发夹；22:55 曾有人借口去洗手间，在配电柜旁停留过两分钟。",
                     ownerSide = 1,
@@ -223,20 +287,23 @@ internal object RedactedCaseLibrary {
             contradictions = listOf(
                 RedactedContradiction(
                     id = "ex1", clueA = "e1", clueB = "e2",
-                    title = "丝绒纤维与夜来香破绽",
+                    title = "丝绒与夜来香破绽",
                     explanation = "白夫人坚称未靠近展柜，但展柜内侧却留有她的丝绒披肩纤维与独有夜来香香水气息！",
+                    confrontationLine = "「白夫人，你说你寸步未近展柜，可展柜内侧偏偏挂着你的暗红丝绒纤维，还弥漫着你独有的夜来香！」",
                     implicatesSuspectId = "s_bai",
                 ),
                 RedactedContradiction(
                     id = "ex2", clueA = "e1", clueB = "e3",
                     title = "闪光底片戳穿口供",
                     explanation = "白夫人声称全程蹲在靠窗座位旁，但 23:01 的意外曝光底片拍下她正站在展柜前。",
+                    confrontationLine = "「何记者 23:01 的底片可不会说谎——站在展柜正前方的长披肩身影，正是你！」",
                     implicatesSuspectId = "s_bai",
                 ),
                 RedactedContradiction(
                     id = "ex3", clueA = "e4", clueB = "e5",
-                    title = "配电柜里的珍珠发夹",
+                    title = "配电柜珍珠发夹",
                     explanation = "白夫人谎称发夹掉进风道，实际上却夹在被人为断电的配电柜门缝里。",
+                    confrontationLine = "「你说发夹掉进了风道？我们偏偏在被人动过手脚的配电柜门缝里，找到了你的珍珠发夹！」",
                     implicatesSuspectId = "s_bai",
                 ),
             ),
@@ -248,7 +315,15 @@ internal object RedactedCaseLibrary {
             code = "案卷 #03",
             title = "旧剧院的最后谢幕",
             subtitle = "舞台吊灯坠落 · 绳索割痕与时间差",
+            coverAsset = "art/redacted/case_theater.webp",
             briefing = "百年红绒剧院告别演出谢幕瞬间，主舞台水晶吊灯轰然坠落，首席男主角陆鸣当场身亡。经查吊灯钢索并非自然断裂，而是被液压剪提前剪断了九成。",
+            timeline = listOf(
+                "19:00  唐场务签字确认吊索安全巡检完毕",
+                "19:30  告别演出正式开场，许导演坐镇前排",
+                "19:45  灯光控台切入自动定时巡航模式",
+                "19:55  二楼包厢外楼梯传出天桥铁门开关声",
+                "20:15  谢幕追光灯亮起 15 秒后，水晶吊灯轰然坠落",
+            ),
             suspects = listOf(
                 RedactedSuspect("s_tang", "唐场务", "舞台机械主管", "声称开演前 19:00 已完成全部吊索巡检，随后一直在控台。"),
                 RedactedSuspect("s_qin", "秦替身", "陆鸣的 B 角替身演员", "声称整场演出都在后台三号化妆间背台词，未上过天桥。"),
@@ -263,13 +338,13 @@ internal object RedactedCaseLibrary {
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "t2", code = "物证 B-02", source = "灯光控台自动日志",
+                    id = "t2", code = "物证 B-02", source = "控台自动日志",
                     redactedHint = "19:45–20:05 控台操作与切换记录",
                     text = "控台日志显示：19:45 至 20:02 整整十七分钟内，灯光处于「自动定时巡航」模式，期间零人工按键记录。",
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "t3", code = "物证 A-03", source = "天桥钢索现场勘查",
+                    id = "t3", code = "物证 A-03", source = "天桥钢索勘查",
                     redactedHint = "剪断钢索的工具痕迹与残留物",
                     text = "天桥栏杆上沾有防滑黑松香与机油混合指印；液压剪刃口留有编号「M-04」的红色烤漆碎屑——属于唐场务私人的专用工具箱。",
                     ownerSide = 0,
@@ -281,7 +356,7 @@ internal object RedactedCaseLibrary {
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "t5", code = "证词 A-05", source = "后台化妆师笔录",
+                    id = "t5", code = "证词 A-05", source = "化妆师笔录",
                     redactedHint = "秦替身与许导演的不在场核验",
                     text = "化妆师与场记共同证明：19:30 至谢幕，秦替身一直在化妆间补妆候场，许导演则全程在观众席前排被十余名观众目击。",
                     ownerSide = 0,
@@ -293,13 +368,13 @@ internal object RedactedCaseLibrary {
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "t7", code = "物证 A-07", source = "吊灯定时释放装置",
+                    id = "t7", code = "物证 A-07", source = "定时释放装置",
                     redactedHint = "钢索为何偏偏在谢幕那一秒断裂",
                     text = "断裂处绑着一根受热熔断的细蜡线，正好配合谢幕高功率追光灯开启 15 秒后熔断——只有精通舞台灯光热量的控台主管才能算准。",
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "t8", code = "证词 B-08", source = "二楼包厢侍者证词",
+                    id = "t8", code = "证词 B-08", source = "包厢侍者证词",
                     redactedHint = "19:55 天桥铁门传出的异响",
                     text = "包厢外侍者证实：莫老板一直在包厢签合同；19:55 侍者路过楼梯时，看见穿灰色工装的唐场务正把一把红漆剪刀塞回工具袋。",
                     ownerSide = 1,
@@ -310,18 +385,21 @@ internal object RedactedCaseLibrary {
                     id = "tx1", clueA = "t1", clueB = "t2",
                     title = "控台空岗十七分钟",
                     explanation = "唐场务谎称全程守在灯光控台，但控台自动日志揭露 19:45–20:02 处于无人自动巡航状态！",
+                    confrontationLine = "「唐主管，你说你寸步未离控台？那 19:45 到 20:02 这十七分钟的自动巡航日志，怎么解释！」",
                     implicatesSuspectId = "s_tang",
                 ),
                 RedactedContradiction(
                     id = "tx2", clueA = "t3", clueB = "t4",
-                    title = "M-04 专属液压剪铁证",
+                    title = "M-04 液压剪铁证",
                     explanation = "钢索切口残留 M-04 红漆碎屑，正是唐场务锁在私人抽屉里的专用液压剪。",
+                    confrontationLine = "「钢索断口卡着 M-04 红漆碎屑，而这把剪刀连同天桥钥匙，全都锁在你一个人的抽屉里！」",
                     implicatesSuspectId = "s_tang",
                 ),
                 RedactedContradiction(
                     id = "tx3", clueA = "t1", clueB = "t8",
-                    title = "19:55 藏剪刀被目击",
+                    title = "19:55 藏剪刀目击",
                     explanation = "唐场务坚称没离开过控台，却在 19:55 被包厢外侍者亲眼看见收起红漆剪刀。",
+                    confrontationLine = "「19:55 侍者在天桥楼梯撞见你把红漆剪刀塞回工具袋——你当时分明刚从天桥下来！」",
                     implicatesSuspectId = "s_tang",
                 ),
             ),
@@ -333,7 +411,15 @@ internal object RedactedCaseLibrary {
             code = "案卷 #04",
             title = "雪山庄园的匿名信",
             subtitle = "暴风雪孤岛 · 书房失窃与壁炉灰烬",
+            coverAsset = "art/redacted/case_manor.webp",
             briefing = "暴风雪封山之夜，庄园主人的书房保险箱被撬，装有新药配方的手稿失踪，壁炉里还发现了未烧尽的匿名威胁信。山庄与外界断联，潜入书房的就在留宿的四人之中。",
+            timeline = listOf(
+                "21:30  暴风雪封山，叶向导在门房烤火清雪",
+                "22:00  吴教授声称服下安眠药回西翼卧室入睡",
+                "22:20  江秘书在温室、陆表哥在台球室隔窗互见",
+                "22:30  降雪暂歇，书房外露台留下新鲜雪地脚印",
+                "22:40  书房方向传出金属撞击声，随后壁炉起烟",
+            ),
             suspects = listOf(
                 RedactedSuspect("s_wu", "吴教授", "受邀评审的药学专家", "声称 22:00 吃过安眠药便回西翼卧室熟睡，未出房门。"),
                 RedactedSuspect("s_jiang", "江秘书", "庄园主的贴身秘书", "声称 22:00 后一直在温室整理实验记录。"),
@@ -348,13 +434,13 @@ internal object RedactedCaseLibrary {
                     ownerSide = 0,
                 ),
                 RedactedClue(
-                    id = "m2", code = "物证 B-02", source = "西翼卧室垃圾桶物证",
+                    id = "m2", code = "物证 B-02", source = "卧室垃圾桶物证",
                     redactedHint = "药瓶包装与未拆封胶囊检查",
                     text = "西翼卧室床头柜的安眠药铝箔板完好无损、一粒未动；反而在垃圾桶底层发现一块沾满黑色壁炉烟灰的手帕。",
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "m3", code = "物证 A-03", source = "雪地窗台足迹鉴定",
+                    id = "m3", code = "物证 A-03", source = "露台雪地足迹",
                     redactedHint = "书房外雪地脚印尺码与鞋底花纹",
                     text = "22:30 降雪暂歇后，书房外露台留下一串 41 码锯齿防滑皮靴脚印，一路延伸回西翼一楼走廊的偏门。",
                     ownerSide = 0,
@@ -366,7 +452,7 @@ internal object RedactedCaseLibrary {
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "m5", code = "证词 A-05", source = "江秘书与陆表哥互证",
+                    id = "m5", code = "证词 A-05", source = "温室台球室互证",
                     redactedHint = "22:20–23:00 温室与台球室的对面视野",
                     text = "温室玻璃正对台球室落地窗，江秘书与陆表哥 22:20–23:00 互相隔窗看见对方在灯下活动，且 22:40 共同听见书房方向传来金属撞击声。",
                     ownerSide = 0,
@@ -378,7 +464,7 @@ internal object RedactedCaseLibrary {
                     ownerSide = 1,
                 ),
                 RedactedClue(
-                    id = "m7", code = "物证 A-07", source = "吴教授公文包夹层",
+                    id = "m7", code = "物证 A-07", source = "公文包夹层协议",
                     redactedHint = "竞争药企的秘密协议",
                     text = "公文包夹层藏着一份高额顾问协议：只要吴教授在封山结束前拿到新药配方原稿，对家药企将支付其三百万研发费。",
                     ownerSide = 0,
@@ -393,20 +479,23 @@ internal object RedactedCaseLibrary {
             contradictions = listOf(
                 RedactedContradiction(
                     id = "mx1", clueA = "m1", clueB = "m2",
-                    title = "未拆封的安眠药与烟灰手帕",
+                    title = "未动安眠药与烟灰",
                     explanation = "吴教授谎称 22:00 吃药熟睡，但药板一粒未动，垃圾桶里还藏着沾满书房壁炉烟灰的手帕！",
+                    confrontationLine = "「吴教授，床头柜的安眠药一粒没少，反倒是垃圾桶里藏着沾满壁炉烟灰的手帕——你根本没睡！」",
                     implicatesSuspectId = "s_wu",
                 ),
                 RedactedContradiction(
                     id = "mx2", clueA = "m3", clueB = "m4",
-                    title = "41 码雪地皮靴铁证",
+                    title = "41 码雪地皮靴",
                     explanation = "书房露台的新雪脚印为 41 码锯齿皮靴，全场仅吴教授符合，且其靴底仍有未化新雪。",
+                    confrontationLine = "「全场只有你穿 41 码锯齿皮靴，靴底还带着未化的新雪，露台那一串脚印正是你踩出来的！」",
                     implicatesSuspectId = "s_wu",
                 ),
                 RedactedContradiction(
                     id = "mx3", clueA = "m1", clueB = "m6",
-                    title = "壁炉里的墨绿笔迹",
+                    title = "壁炉墨绿笔迹",
                     explanation = "吴教授声称没碰过壁炉，但壁炉残页却是他独有的墨绿钢笔字迹。",
+                    confrontationLine = "「你说没碰过壁炉，可火堆里抢救出的半页匿名信，用的是你独有的墨绿色钢笔墨水！」",
                     implicatesSuspectId = "s_wu",
                 ),
             ),
@@ -476,11 +565,32 @@ internal class RedactedGameEngine(
         runCatching { playFunJson.decodeFromString<RedactedBoardState>(state.boardJson) }
             .getOrElse { RedactedBoardState(caseId = RedactedCaseLibrary.CASE_CLOCKTOWER) }
 
+    /** 离线理论可见矛盾（用于单元测试可解性检查）。 */
     internal fun activeContradictions(
         caseData: RedactedCase,
         revealedIds: Set<String>,
     ): List<RedactedContradiction> = caseData.contradictions.filter {
         it.clueA in revealedIds && it.clueB in revealedIds
+    }
+
+    /** 玩家已亲手通过红线举证击破的矛盾列表。 */
+    internal fun provenContradictions(
+        caseData: RedactedCase,
+        provenIds: Set<String>,
+    ): List<RedactedContradiction> = caseData.contradictions.filter { it.id in provenIds }
+
+    internal fun detectiveGrade(
+        state: GameStateEnvelope,
+        board: RedactedBoardState,
+    ): String {
+        if (!state.finished) return "侦查中"
+        if (state.result != HistoryResult.WIN) return "C 级 · 悬案未决"
+        val proven = board.provenContradictionIds.size
+        return when {
+            proven >= 2 && board.credits >= RedactedBoardState.MAX_CREDITS -> "S 级 · 神探"
+            proven >= 1 && board.credits >= 2 -> "A 级 · 资深探员"
+            else -> "B 级 · 见习侦探"
+        }
     }
 
     override fun handleAction(
@@ -489,21 +599,118 @@ internal class RedactedGameEngine(
         params: Map<String, String>,
         nowMillis: Long,
     ): GameStepResult {
-        if (state.finished) return GameStepResult(state, false, "本案已结案")
+        if (action == ACTION_DROP) {
+            return handleDrop(state, params, nowMillis)
+        }
+        if (action == ACTION_CLEAR_SELECTION) {
+            val board = decodeBoard(state)
+            if (board.selectedClueId == null) return GameStepResult(state, false)
+            val newBoard = board.copy(selectedClueId = null, revision = board.revision + 1)
+            return GameStepResult(
+                state.copy(boardJson = playFunJson.encodeToString(newBoard)),
+                true,
+                "已取消选中线索",
+            )
+        }
+        if (state.finished) {
+            // 结案后仍允许点击软木墙卡片查看全文，但不修改对局结果。
+            val clueId = params["clueId"].orEmpty().ifBlank { params["itemId"].orEmpty() }
+            if (clueId.isNotBlank()) {
+                val board = decodeBoard(state)
+                val newBoard = board.copy(selectedClueId = clueId, revision = board.revision + 1)
+                return GameStepResult(
+                    state.copy(boardJson = playFunJson.encodeToString(newBoard)),
+                    true,
+                )
+            }
+            return GameStepResult(state, false, "本案已结案")
+        }
         return when (action) {
             ACTION_REVEAL -> handleReveal(state, params["clueId"].orEmpty(), nowMillis, isRemote = false)
+            ACTION_LINK -> handleLink(
+                state = state,
+                clueA = params["clueA"].orEmpty(),
+                clueB = params["clueB"].orEmpty(),
+                nowMillis = nowMillis,
+                isRemote = false,
+            )
             ACTION_ACCUSE -> handleAccuse(state, params["suspectId"].orEmpty(), nowMillis, isRemote = false)
             PLAYFUN_ACTION_TAP -> {
-                val clueId = params["clueId"].orEmpty()
+                val clueId = params["clueId"].orEmpty().ifBlank { params["itemId"].orEmpty() }
                 val suspectId = params["suspectId"].orEmpty()
                 when {
-                    clueId.isNotBlank() -> handleReveal(state, clueId, nowMillis, isRemote = false)
+                    clueId.isNotBlank() -> handleBoardCardTap(state, clueId, nowMillis)
                     suspectId.isNotBlank() -> handleAccuse(state, suspectId, nowMillis, isRemote = false)
                     else -> GameStepResult(state, false)
                 }
             }
             else -> GameStepResult(state, false)
         }
+    }
+
+    /**
+     * 软木证据墙卡片点击：
+     * - 未解密 -> 直接拆封揭开黑条并选中阅读；
+     * - 已解密且未选中其他卡 -> 锁定为红线起点；
+     * - 再次点自己 -> 取消锁定；
+     * - 已锁定另一张已解密卡 -> 自动发起红线举证！
+     */
+    private fun handleBoardCardTap(
+        state: GameStateEnvelope,
+        clueId: String,
+        nowMillis: Long,
+    ): GameStepResult {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        val clue = caseData.clues.firstOrNull { it.id == clueId }
+            ?: return GameStepResult(state, false, "未找到对应机密档案")
+        if (clue.id !in board.revealedIds) {
+            return handleReveal(state, clue.id, nowMillis, isRemote = false)
+        }
+        val currentSelected = board.selectedClueId
+        if (currentSelected == null) {
+            val newBoard = board.copy(selectedClueId = clue.id, revision = board.revision + 1)
+            return GameStepResult(
+                state.copy(boardJson = playFunJson.encodeToString(newBoard)),
+                true,
+                "已锁定「${clue.code}」：再点另一张已解密档案即可拉红线举证",
+            )
+        }
+        if (currentSelected == clue.id) {
+            val newBoard = board.copy(selectedClueId = null, revision = board.revision + 1)
+            return GameStepResult(
+                state.copy(boardJson = playFunJson.encodeToString(newBoard)),
+                true,
+                "已取消锁定",
+            )
+        }
+        return handleLink(state, currentSelected, clue.id, nowMillis, isRemote = false)
+    }
+
+    private fun handleDrop(
+        state: GameStateEnvelope,
+        params: Map<String, String>,
+        nowMillis: Long,
+    ): GameStepResult {
+        val clueId = params["itemId"].orEmpty().ifBlank { params["clueId"].orEmpty() }
+        val x = params["dropX"]?.toFloatOrNull()?.coerceIn(0.12f, 0.88f)
+        val y = params["dropY"]?.toFloatOrNull()?.coerceIn(0.18f, 0.84f)
+        if (clueId.isBlank() || x == null || y == null) return GameStepResult(state, false)
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        if (caseData.clues.none { it.id == clueId }) return GameStepResult(state, false)
+        val newPositions = board.cardPositions + (clueId to listOf(x, y))
+        val newBoard = board.copy(
+            cardPositions = newPositions,
+            revision = board.revision + 1,
+        )
+        return GameStepResult(
+            state.copy(
+                lastActiveAt = nowMillis,
+                boardJson = playFunJson.encodeToString(newBoard),
+            ),
+            true,
+        )
     }
 
     private fun handleReveal(
@@ -517,11 +724,11 @@ internal class RedactedGameEngine(
         val clue = caseData.clues.firstOrNull { it.id == clueId }
             ?: return GameStepResult(state, false, "未找到对应机密条目")
         if (clue.id in board.revealedIds) {
-            return GameStepResult(state, false, "该线索已归档上墙")
+            return GameStepResult(state, false, "该线索已拆封归档")
         }
         if (state.mode == GameMode.LAN_2P && !isRemote && clue.ownerSide != state.localSide) {
             val ownerName = if (clue.ownerSide == 0) "探员 A（房主）" else "探员 B（搭档）"
-            return GameStepResult(state, false, "权限受限：该黑条仅限 $ownerName 解密归档")
+            return GameStepResult(state, false, "权限受限：该黑条仅限 $ownerName 拆封归档")
         }
         val filerTag = when {
             state.mode == GameMode.SINGLE -> "单人"
@@ -529,11 +736,10 @@ internal class RedactedGameEngine(
             else -> "探员B"
         }
         val newRevealed = board.revealedIds + clue.id
-        val beforeConflicts = activeContradictions(caseData, board.revealedIds.toSet()).size
-        val afterConflicts = activeContradictions(caseData, newRevealed.toSet()).size
         val newBoard = board.copy(
             revealedIds = newRevealed,
             filedBy = board.filedBy + (clue.id to filerTag),
+            selectedClueId = if (!isRemote) clue.id else board.selectedClueId,
             lastMoveToken = "$TOKEN_REVEAL:${clue.id}",
             revision = board.revision + 1,
         )
@@ -543,12 +749,74 @@ internal class RedactedGameEngine(
             lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(newBoard),
         )
-        val msg = if (afterConflicts > beforeConflicts) {
-            "⚠️ 证据板触发新矛盾！快查看红色逻辑冲突"
-        } else {
-            "已解密并归档「${clue.code}」"
+        return GameStepResult(updated, true, "已拆封「${clue.code} · ${clue.source}」——可查阅下方笔录或与其他证据拉红线举证")
+    }
+
+    private fun handleLink(
+        state: GameStateEnvelope,
+        clueA: String,
+        clueB: String,
+        nowMillis: Long,
+        isRemote: Boolean,
+    ): GameStepResult {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        if (clueA.isBlank() || clueB.isBlank() || clueA == clueB) {
+            return GameStepResult(state, false, "请选择两条不同的已拆封线索")
         }
-        return GameStepResult(updated, true, msg)
+        if (clueA !in board.revealedIds || clueB !in board.revealedIds) {
+            return GameStepResult(state, false, "两条线索均需先拆封后才能拉红线举证")
+        }
+        val match = caseData.contradictions.firstOrNull { c ->
+            (c.clueA == clueA && c.clueB == clueB) || (c.clueA == clueB && c.clueB == clueA)
+        }
+        if (match == null) {
+            val nextCredits = (board.credits - 1).coerceAtLeast(0)
+            val newBoard = board.copy(
+                credits = nextCredits,
+                selectedClueId = null,
+                lastConfrontation = "举证未成立：这两份档案之间暂未发现直接逻辑矛盾（剩余调查信用 $nextCredits/${RedactedBoardState.MAX_CREDITS}）。试着将某位嫌疑人的口供与现场物证对照！",
+                revision = board.revision + 1,
+            )
+            val updated = state.copy(
+                steps = state.steps + 1,
+                elapsedMs = accumulateElapsedMs(state, nowMillis),
+                lastActiveAt = nowMillis,
+                boardJson = playFunJson.encodeToString(newBoard),
+            )
+            return GameStepResult(
+                updated,
+                true,
+                "红线举证未成立（信用 $nextCredits/${RedactedBoardState.MAX_CREDITS}），请换一组线索对照",
+            )
+        }
+        if (match.id in board.provenContradictionIds) {
+            val newBoard = board.copy(selectedClueId = clueB, revision = board.revision + 1)
+            return GameStepResult(
+                state.copy(boardJson = playFunJson.encodeToString(newBoard)),
+                true,
+                "「${match.title}」早已红线归档",
+            )
+        }
+        val newProven = board.provenContradictionIds + match.id
+        val newBoard = board.copy(
+            provenContradictionIds = newProven,
+            selectedClueId = null,
+            lastConfrontation = "⚡ 证词击破【${match.title}】：${match.confrontationLine}",
+            lastMoveToken = "$TOKEN_LINK:${match.clueA}+${match.clueB}",
+            revision = board.revision + 1,
+        )
+        val updated = state.copy(
+            steps = state.steps + 1,
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
+            boardJson = playFunJson.encodeToString(newBoard),
+        )
+        return GameStepResult(
+            updated,
+            true,
+            "⚡ 红线击破谎言！【${match.title}】已串联上墙",
+        )
     }
 
     private fun handleAccuse(
@@ -563,10 +831,15 @@ internal class RedactedGameEngine(
             ?: return GameStepResult(state, false, "未找到对应嫌疑人")
         val correct = suspect.id == caseData.culpritId
         val revealedCount = board.revealedIds.size
-        // 解密越少越精准得分越高（1000 起步，每多解密 1 条扣 60 分，保底 400）
-        val score = if (correct) (1000 - revealedCount * 60).coerceAtLeast(400) else 0
+        val provenCount = board.provenContradictionIds.size
+        val score = if (correct) {
+            (600 + provenCount * 150 + board.credits * 60 - revealedCount * 25).coerceIn(300, 1200)
+        } else {
+            0
+        }
         val newBoard = board.copy(
             accusedSuspectId = suspect.id,
+            selectedClueId = null,
             lastMoveToken = "$TOKEN_ACCUSE:${suspect.id}",
             revision = board.revision + 1,
         )
@@ -579,8 +852,9 @@ internal class RedactedGameEngine(
             lastActiveAt = nowMillis,
             boardJson = playFunJson.encodeToString(newBoard),
         )
+        val grade = detectiveGrade(updated, newBoard)
         val msg = if (correct) {
-            "🎉 破案成功！真凶正是「${suspect.name}」，推理得分 $score"
+            "🎉 破案成功！真凶正是「${suspect.name}」 · $grade（$score 分）"
         } else {
             val realName = caseData.suspects.firstOrNull { it.id == caseData.culpritId }?.name.orEmpty()
             "指认失误：「${suspect.name}」并非真凶，真正凶手是「$realName」"
@@ -600,19 +874,287 @@ internal class RedactedGameEngine(
         if (parts.size != 2) return GameStepResult(state, false)
         return when (parts[0]) {
             TOKEN_REVEAL -> handleReveal(state, parts[1], nowMillis, isRemote = true)
+            TOKEN_LINK -> {
+                val pair = parts[1].split("+", limit = 2)
+                if (pair.size != 2) GameStepResult(state, false)
+                else handleLink(state, pair[0], pair[1], nowMillis, isRemote = true)
+            }
             TOKEN_ACCUSE -> handleAccuse(state, parts[1], nowMillis, isRemote = true)
             else -> GameStepResult(state, false)
         }
     }
 
-    override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData =
-        PluginMotionBoardData(
-            layout = PluginMotionLayout.GRID,
-            rows = 1,
-            cols = 1,
-            items = emptyList(),
-            locked = true,
+    override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        val revealedSet = board.revealedIds.toSet()
+        val provenList = provenContradictions(caseData, board.provenContradictionIds.toSet())
+        val bustedClueIds = provenList.flatMap { listOf(it.clueA, it.clueB) }.toSet()
+
+        val items = caseData.clues.mapIndexed { idx, clue ->
+            val defaultPos = DEFAULT_SLOTS.getOrElse(idx) { 0.5f to 0.5f }
+            val customPos = board.cardPositions[clue.id]
+            val cx = customPos?.getOrNull(0)?.coerceIn(0.12f, 0.88f) ?: defaultPos.first
+            val cy = customPos?.getOrNull(1)?.coerceIn(0.18f, 0.84f) ?: defaultPos.second
+            val rot = DEFAULT_ROTATIONS.getOrElse(idx) { 0f }
+            val revealed = clue.id in revealedSet || state.finished
+            val isSelected = !state.finished && board.selectedClueId == clue.id
+            val isBusted = clue.id in bustedClueIds
+            val canReveal = !state.finished && !revealed &&
+                (state.mode == GameMode.SINGLE || clue.ownerSide == state.localSide)
+
+            val artAsset = when {
+                !revealed -> RedactedCaseLibrary.ART_CARD_SEALED
+                isBusted -> RedactedCaseLibrary.ART_CARD_BUSTED
+                clue.isEvidence -> RedactedCaseLibrary.ART_CARD_EVIDENCE
+                else -> RedactedCaseLibrary.ART_CARD_TESTIMONY
+            }
+            val tone = when {
+                !revealed -> PluginMotionTone.MUTED
+                isSelected -> PluginMotionTone.TERTIARY
+                isBusted -> PluginMotionTone.NEGATIVE
+                else -> PluginMotionTone.PRIMARY
+            }
+            val leadingText = when {
+                isSelected -> "📌 已锁定"
+                !revealed -> clue.code
+                isBusted -> "⚡ ${clue.code}"
+                else -> clue.code
+            }
+            val label = when {
+                !revealed -> "████ 机密"
+                else -> clue.source
+            }
+            val subLabel = when {
+                !revealed && canReveal -> "点此拆封"
+                !revealed -> if (clue.ownerSide == 0) "限探员A" else "限探员B"
+                isSelected -> "点另一卡举证"
+                isBusted -> "已红线击破"
+                else -> if (clue.isEvidence) "物证 · 可拖拽" else "口供 · 可拖拽"
+            }
+
+            PluginMotionItem(
+                id = clue.id,
+                x = cx,
+                y = cy,
+                widthFraction = 0.22f,
+                heightFraction = 0.36f,
+                shape = PluginMotionShape.CARD,
+                motion = PluginMotionStyle.SPRING,
+                label = label,
+                subLabel = subLabel,
+                leadingText = leadingText,
+                artAsset = artAsset,
+                tone = tone,
+                level = if (isSelected) 11 else 0,
+                zIndex = if (isSelected) 20 else idx + 1,
+                merged = isBusted,
+                interactive = true,
+                draggable = !state.finished,
+                rotation = rot,
+                overlayLabels = true,
+                params = mapOf("gameId" to GameCatalog.ID_REDACTED, "clueId" to clue.id),
+            )
+        }
+
+        val edges = buildList {
+            provenList.forEach { c ->
+                add(
+                    PluginMotionEdge(
+                        id = "edge-${c.id}",
+                        fromId = c.clueA,
+                        toId = c.clueB,
+                        label = c.title,
+                        tone = PluginMotionTone.NEGATIVE,
+                        dashed = false,
+                        strokeWidthDp = 2.8f,
+                    ),
+                )
+            }
+            // 结案后用虚线补全玩家漏掉的矛盾，方便复盘全局。
+            if (state.finished) {
+                val provenSet = board.provenContradictionIds.toSet()
+                caseData.contradictions.filter { it.id !in provenSet }.forEach { c ->
+                    add(
+                        PluginMotionEdge(
+                            id = "edge-missed-${c.id}",
+                            fromId = c.clueA,
+                            toId = c.clueB,
+                            label = "漏查：${c.title}",
+                            tone = PluginMotionTone.TERTIARY,
+                            dashed = true,
+                            strokeWidthDp = 2.2f,
+                        ),
+                    )
+                }
+            }
+        }
+
+        val subtitle = when {
+            state.finished -> "本案已结案 · 实线为已击破红线，虚线为未发掘矛盾"
+            board.selectedClueId != null -> "已锁定 1 张线索卡：再点另一张已拆封档案即可拉红线举证（拖动卡片可整理证据墙）"
+            else -> "点击黑封条拆封线索；依次点选两张已拆封档案可拉红线举证；按住拖动可整理软木墙"
+        }
+
+        return PluginMotionBoardData(
+            layout = PluginMotionLayout.NORMALIZED,
+            rows = 2,
+            cols = 4,
+            items = items,
+            edges = edges,
+            subtitle = subtitle,
+            locked = false,
+            revision = board.revision,
+            defaultMotion = PluginMotionStyle.SPRING,
+            defaultDurationMs = 220,
+            backgroundAsset = RedactedCaseLibrary.ART_CORKBOARD,
         )
+    }
+
+    /** 生成 3D 翻页机密卷宗（bookReader 数据源）。 */
+    internal fun buildDossierBook(state: GameStateEnvelope): PluginBookData {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        val revealedSet = board.revealedIds.toSet()
+        val provenList = provenContradictions(caseData, board.provenContradictionIds.toSet())
+        val implicatedIds = provenList.map { it.implicatesSuspectId }.toSet()
+
+        val p1 = PluginBookPage(
+            id = "p-brief",
+            paperAsset = RedactedCaseLibrary.ART_PAPER,
+            headerArtAsset = RedactedCaseLibrary.ART_STAMP_SECRET,
+            dateStamp = "${caseData.code} · 绝密勘验档案",
+            badge = caseData.subtitle,
+            title = "《${caseData.title}》案发简报",
+            subtitle = "机密等级：绝密  |  状态：${if (state.finished) detectiveGrade(state, board) else "侦查中"}",
+            body = buildString {
+                appendLine("【案情摘要】")
+                appendLine(caseData.briefing)
+                appendLine()
+                appendLine("【案发关键时间线】")
+                caseData.timeline.forEach { appendLine("• $it") }
+            }.trim(),
+            footer = "向右滑动翻阅嫌疑人供述档案 →",
+            tags = listOf(caseData.code, "时间线", "现场勘验"),
+            stickers = listOf(
+                PluginBookSticker(
+                    id = "st-secret",
+                    artAsset = RedactedCaseLibrary.ART_STAMP_SECRET,
+                    x = 0.82f,
+                    y = 0.16f,
+                    widthFraction = 0.24f,
+                    rotation = -14f,
+                ),
+            ),
+        )
+
+        val p2 = PluginBookPage(
+            id = "p-suspects",
+            paperAsset = RedactedCaseLibrary.ART_PAPER,
+            dateStamp = "卷宗二 · 相关人物",
+            badge = "共 ${caseData.suspects.size} 名嫌疑人",
+            title = "嫌疑人供述与不在场证明",
+            subtitle = "请比对下方证词与软木证据墙上的现场物证",
+            body = buildString {
+                caseData.suspects.forEachIndexed { i, s ->
+                    val statusTag = when {
+                        state.finished && s.id == caseData.culpritId -> "【真凶】"
+                        s.id in implicatedIds -> "【⚡ 证词已击破】"
+                        else -> "【在查】"
+                    }
+                    appendLine("${i + 1}. ${s.name}（${s.role}）$statusTag")
+                    appendLine("   不在场声明：${s.alibiSummary}")
+                    appendLine()
+                }
+            }.trim(),
+            footer = "继续翻页查看 A / B 系列涂黑笔录 →",
+            tags = listOf("人物档案", "不在场证明"),
+        )
+
+        fun buildCluePage(pageId: String, seriesLabel: String, side: Int): PluginBookPage {
+            val scoped = caseData.clues.filter { it.ownerSide == side }
+            val revealedCount = scoped.count { it.id in revealedSet || state.finished }
+            return PluginBookPage(
+                id = pageId,
+                paperAsset = RedactedCaseLibrary.ART_PAPER,
+                dateStamp = "机密笔录 · $seriesLabel",
+                badge = "已拆封 $revealedCount / ${scoped.size}",
+                title = "$seriesLabel 调查笔录与物证",
+                subtitle = "未拆封段落以黑条涂抹，请在软木证据墙点击揭开",
+                body = buildString {
+                    scoped.forEach { clue ->
+                        val open = clue.id in revealedSet || state.finished
+                        if (open) {
+                            appendLine("■ ${clue.code} · ${clue.source}")
+                            appendLine("  ${clue.text}")
+                        } else {
+                            appendLine("■ ${clue.code} · ████████")
+                            appendLine("  【机密涂黑】${clue.redactedHint}：████████████████████")
+                        }
+                        appendLine()
+                    }
+                }.trim(),
+                footer = "双人合作模式下，A/B 系列分属两位探员互斥拆封",
+                tags = listOf(seriesLabel, "涂黑档案"),
+            )
+        }
+
+        val p3 = buildCluePage("p-series-a", "A 系列", 0)
+        val p4 = buildCluePage("p-series-b", "B 系列", 1)
+
+        val p5 = PluginBookPage(
+            id = "p-verdict",
+            paperAsset = RedactedCaseLibrary.ART_PAPER,
+            headerArtAsset = if (state.finished) RedactedCaseLibrary.ART_STAMP_CLOSED else RedactedCaseLibrary.ART_STAMP_BUSTED,
+            dateStamp = if (state.finished) "结案归档 · CASE CLOSED" else "质证进展",
+            badge = "已击破 ${provenList.size} / ${caseData.contradictions.size}",
+            title = if (state.finished) "结案报告：${detectiveGrade(state, board)}" else "红线质证记录",
+            subtitle = if (state.finished) "推理得分：${state.score} 分" else "在软木证据墙依次点选两条冲突证据即可拉出红线",
+            body = buildString {
+                if (provenList.isEmpty()) {
+                    appendLine("尚未击破任何证词谎言。")
+                    appendLine("提示：回到软木证据墙，拆封黑条后对比口供与物证，依次点选两条互相矛盾的线索卡即可拉起红线！")
+                } else {
+                    provenList.forEachIndexed { idx, c ->
+                        appendLine("⚡ 击破 #${idx + 1}：${c.title}")
+                        appendLine("  ${c.explanation}")
+                        appendLine("  质证：${c.confrontationLine}")
+                        appendLine()
+                    }
+                }
+                if (state.finished) {
+                    appendLine("━━━━━━━━ 案件真相还原 ━━━━━━━━")
+                    appendLine(caseData.truthSummary)
+                }
+            }.trim(),
+            footer = if (state.finished) "本案已封存归档" else "返回软木证据墙继续搜证与指认",
+            tags = if (state.finished) listOf("结案", detectiveGrade(state, board)) else listOf("质证台"),
+            stickers = if (state.finished) {
+                listOf(
+                    PluginBookSticker(
+                        id = "st-closed",
+                        artAsset = RedactedCaseLibrary.ART_STAMP_CLOSED,
+                        x = 0.80f,
+                        y = 0.78f,
+                        widthFraction = 0.28f,
+                        rotation = -16f,
+                    ),
+                )
+            } else {
+                emptyList()
+            },
+        )
+
+        return PluginBookData(
+            title = "${caseData.code}《${caseData.title}》",
+            subtitle = caseData.subtitle,
+            deskAsset = RedactedCaseLibrary.ART_DESK,
+            coverAsset = caseData.coverAsset,
+            coverBadge = "${caseData.code} · 绝密",
+            initialPageIndex = if (state.finished) 5 else 0,
+            pages = listOf(p1, p2, p3, p4, p5),
+        )
+    }
 
     override fun renderMetrics(
         state: GameStateEnvelope,
@@ -620,32 +1162,27 @@ internal class RedactedGameEngine(
     ): List<PluginMetric> {
         val board = decodeBoard(state)
         val caseData = RedactedCaseLibrary.find(board.caseId)
-        val conflicts = activeContradictions(caseData, board.revealedIds.toSet())
-        val roleText = when {
-            state.mode == GameMode.SINGLE -> "单人探案"
-            state.localSide == 0 -> "双人合作 · 探员 A"
-            else -> "双人合作 · 探员 B"
-        }
-        val statusText = when {
-            !state.finished -> "侦查中"
-            state.result == HistoryResult.WIN -> "已破案"
-            else -> "指认失误"
+        val provenCount = board.provenContradictionIds.size
+        val creditTone = when {
+            board.credits <= 1 -> PluginDataTone.NEGATIVE
+            board.credits == 2 -> PluginDataTone.NEUTRAL
+            else -> PluginDataTone.POSITIVE
         }
         return listOf(
             PluginMetric("当前卷宗", caseData.code),
-            PluginMetric("已归档线索", "${board.revealedIds.size} / ${caseData.clues.size}"),
+            PluginMetric("已拆封", "${board.revealedIds.size} / ${caseData.clues.size}"),
             PluginMetric(
-                "逻辑矛盾",
-                "${conflicts.size} / ${caseData.contradictions.size}",
-                tone = if (conflicts.isNotEmpty()) PluginDataTone.NEGATIVE else PluginDataTone.NEUTRAL,
+                "红线击破",
+                "$provenCount / ${caseData.contradictions.size}",
+                tone = if (provenCount > 0) PluginDataTone.NEGATIVE else PluginDataTone.NEUTRAL,
             ),
             PluginMetric(
-                roleText,
-                statusText,
-                tone = when {
-                    !state.finished -> PluginDataTone.NEUTRAL
-                    state.result == HistoryResult.WIN -> PluginDataTone.POSITIVE
-                    else -> PluginDataTone.NEGATIVE
+                if (state.finished) "结案评级" else "调查信用",
+                if (state.finished) detectiveGrade(state, board) else "${board.credits} / ${RedactedBoardState.MAX_CREDITS}",
+                tone = if (state.finished) {
+                    if (state.result == HistoryResult.WIN) PluginDataTone.POSITIVE else PluginDataTone.NEGATIVE
+                } else {
+                    creditTone
                 },
             ),
         )
@@ -669,14 +1206,15 @@ internal class RedactedGameEngine(
     override fun summarizeForHistory(state: GameStateEnvelope, viewerId: String): HistoryDraft {
         val board = decodeBoard(state)
         val caseData = RedactedCaseLibrary.find(board.caseId)
-        val resolvedNote = "${caseData.code}《${caseData.title}》 · 解密 ${board.revealedIds.size} 条"
+        val grade = detectiveGrade(state, board)
+        val resolvedNote = "${caseData.code}《${caseData.title}》 · 击破 ${board.provenContradictionIds.size} 处矛盾 · $grade"
         return HistoryDraft(
             gameId = definition.id,
             mode = state.mode,
             category = definition.category,
             result = state.result ?: HistoryResult.FINISHED,
             score = state.score,
-            maxTile = board.revealedIds.size,
+            maxTile = board.provenContradictionIds.size,
             steps = state.steps,
             durationSec = (state.elapsedMs / 1000L).toInt(),
             note = resolvedNote,
@@ -687,8 +1225,28 @@ internal class RedactedGameEngine(
 
     companion object {
         const val ACTION_REVEAL = "redacted_reveal"
+        const val ACTION_LINK = "redacted_link"
+        const val ACTION_DROP = "redacted_drop"
+        const val ACTION_CLEAR_SELECTION = "redacted_clear_selection"
         const val ACTION_ACCUSE = "redacted_accuse"
         private const val TOKEN_REVEAL = "reveal"
+        private const val TOKEN_LINK = "link"
         private const val TOKEN_ACCUSE = "accuse"
+
+        private val DEFAULT_SLOTS: List<Pair<Float, Float>> = listOf(
+            0.15f to 0.27f,
+            0.38f to 0.25f,
+            0.62f to 0.28f,
+            0.85f to 0.26f,
+            0.16f to 0.72f,
+            0.39f to 0.75f,
+            0.61f to 0.71f,
+            0.84f to 0.74f,
+        )
+
+        private val DEFAULT_ROTATIONS: List<Float> = listOf(
+            -2.8f, 2.2f, -1.6f, 2.6f,
+            2.0f, -2.5f, 1.8f, -2.2f,
+        )
     }
 }
