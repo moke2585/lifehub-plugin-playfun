@@ -11,13 +11,13 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 - 最小改动；每个任务只触碰完成它所需的代码。
 - 新增或修改的代码写中文注释，解释「为什么」而不是复述代码。
 - 不在插件模块引入宿主 Compose、市场、备份管理器或 Android UI 组件。
-- 页面只改 `pages-v2/`，再运行宿主 `python tools/generate_v1_pages.py` 生成 `pages/`；不要手工编辑生成物。
+- 页面统一采用纯 v2 单轨，直接编辑 `pages/*.json`（`schemaVersion: 2`）。
 - 新游戏通过 `PlayFunGameEngine` + `GameCatalog` 扩展；2048 类走共享 `play` 页，回合制棋盘游戏需新增 `*_play` 页并在 `PlayFunPlugin.playPageId` 映射，保持大厅 / 历史数据源结构不变。
 - 历史记录字段新增要兼容旧记录（`ignoreUnknownKeys` + 默认值），不要破坏 `history` 集合语义。
 
 ## 协议与 schema
 
-- 页面 schema：v1/v2 双轨；v1 不得使用 v2 专属节点（`motionBoard`、`switch` 等）；双轨字段、数据源、动作引用必须一致。
+- 页面 schema：纯 v2 单轨（`pages/*.json`）；通过 `testDebugUnitTest` 的包自检确保 manifest、动作与资源合法。
 - 插件协议：manifest、`page`、`action`、`data`、`lanEvent`、`export_backup`、`import_backup`；响应 JSON 不超过 512 KiB。
 - 联机消息只通过 `PluginLanEventRequest` / `PluginLanEventResponse` 与 `network.lan` 模型交互；消息体保持小而无敏感信息。
 - 数据 schema：`dataSchemaVersion` 变更时同步 manifest 与 `PlayFunApkStorage.DATA_SCHEMA_VERSION`，并说明迁移方式。
@@ -32,7 +32,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 ## 验证
 
 ```powershell
-.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 11 个页面双轨契约）
+.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 15 个纯 v2 页面）
 .\gradlew.bat :plugins:playfun-apk:assembleDebug
 ```
 

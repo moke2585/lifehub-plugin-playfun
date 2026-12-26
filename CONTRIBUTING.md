@@ -1,7 +1,7 @@
 # 贡献指南
 
 1. 修改前先阅读 `README.md`、`CLAUDE.md` 与 `AGENTS.md`。
-2. 页面只修改 `src/main/assets/plugins/com.lifehub.plugin.playfun/pages-v2/`，生成 `pages/` 的命令见 `README.md`。
+2. 页面采用纯 v2 单轨，直接修改 `src/main/assets/plugins/com.lifehub.plugin.playfun/pages/*.json`。
 3. 提交前运行：
 
    ```powershell

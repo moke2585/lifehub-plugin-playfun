@@ -9,7 +9,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 - 插件 ID / APK 包名：`com.lifehub.plugin.playfun`
 - Provider authority：`com.lifehub.plugin.playfun.provider`
 - 版本 1.2.0（versionCode 3），数据 schema 1
-- 页面 11：`hub` / `game_detail` / `board_detail` / `lobby` / `play` / `play_options` / `xiangqi_play` / `gomoku_play` / `board_options` / `history` / `settings`
+- 页面 15（纯 v2 单轨 `pages/*.json`）：`hub` / `game_detail` / `board_detail` / `single_detail` / `lobby` / `play` / `play_options` / `xiangqi_play` / `gomoku_play` / `minesweeper_play` / `spider_play` / `redacted_play` / `board_options` / `history` / `settings`
 - 能力：`ui.action`、`storage.private`、`device.scan`、`network.lan`
 - APK 协议 v2（`lanEvent` 为可选回调方法）
 
@@ -23,12 +23,14 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 | `src/main/java/com/lifehub/plugins/playfun/TwentyFortyEight.kt` | 共享 2048 内核（稳定方块 id、合并标记、1 步撤销、确定性随机序列） |
 | `src/main/java/com/lifehub/plugins/playfun/Xiangqi.kt` | 中国象棋引擎（完整走子规则、将军 / 将死判定、浅层 AI、撤销、回合制联机 token） |
 | `src/main/java/com/lifehub/plugins/playfun/Gomoku.kt` | 五子棋引擎（12×12 落子、五连判定、攻防启发式 AI、撤销、回合制联机 token） |
+| `src/main/java/com/lifehub/plugins/playfun/Minesweeper.kt` | 扫雷引擎（9×9 排雷、首击安全 BFS、插旗切换、数字快扫与撤销） |
+| `src/main/java/com/lifehub/plugins/playfun/SpiderSolitaire.kt` | 蜘蛛纸牌引擎（8 列 104 张单花色 ♠、扑克牌贴图、整叠子栈拖拽与自动收牌） |
+| `src/main/java/com/lifehub/plugins/playfun/RedactedGame.kt` | 《涂黑档案》剧本杀引擎（4 宗手工案卷、黑条解密归档、自动矛盾标红、双人非对称权限同步） |
 | `src/main/java/com/lifehub/plugins/playfun/PlayFunStore.kt` | `settings` / `history` / `active_sessions` 集合读写 |
 | `src/main/java/com/lifehub/plugins/playfun/PlayFunLan.kt` | 双人热点房间与竞速状态机（hello / welcome / start / progress，超时与掉线结算） |
-| `src/main/java/com/lifehub/plugins/playfun/PlayFunPlugin.kt` | `PluginModule` 入口、31 个 action handler 与 8 个数据源 |
-| `src/main/assets/plugins/com.lifehub.plugin.playfun/manifest.json` | manifest 与 11 个双轨页面声明 |
-| `src/main/assets/plugins/com.lifehub.plugin.playfun/pages-v2/*.json` | 声明式页面源文件（v2） |
-| `src/main/assets/plugins/com.lifehub.plugin.playfun/pages/*.json` | 由宿主 `tools/generate_v1_pages.py` 生成，不要手工编辑 |
+| `src/main/java/com/lifehub/plugins/playfun/PlayFunPlugin.kt` | `PluginModule` 入口、action handler 与数据源 |
+| `src/main/assets/plugins/com.lifehub.plugin.playfun/manifest.json` | manifest 与 15 个纯 v2 单轨页面声明 |
+| `src/main/assets/plugins/com.lifehub.plugin.playfun/pages/*.json` | 声明式页面唯一源文件（`schemaVersion: 2`） |
 | `src/test/java/com/lifehub/plugins/playfun/` | 引擎、插件流程、LAN 与包自检测试 |
 | `apk/src/main/java/com/lifehub/plugin/playfun/apk/PlayFunApkProvider.kt` | provider 方法分发（含 `lanEvent`） |
 | `apk/src/main/java/com/lifehub/plugin/playfun/apk/ContentResolverLanBridge.kt` | 通过宿主 ContentProvider 调用 `lanHostStart` / `lanClientJoin` / `lanSend` 等 |
@@ -48,10 +50,10 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 - 2048（`RACE`）：每次有效滑动发送 `progress{score, maxTile, finished, reason}`；`reason` 取 `target`（先合出 512）/ `timeout`（3 分钟总分）/ `blocked`（棋盘锁死）/ `end`（主动结束）/ `opponent_left`（对手掉线）。收到对手 `finished=true`：`timeout` 按总分判胜平负；`blocked` / `end` 判我方胜；其余（目标达成）判我方负。
 - 象棋 / 五子棋（`TURN_BASED`）：每次有效走子 / 落子发送 `move{move}`（象棋 `r1,c1,r2,c2`，五子棋 `r,c`）；对手 `applyRemoteMove` 重放同一 token 并在本地判定胜负，双方各自按本机视角写历史（不走 `progress`、不限时、联机不可撤销）。对手掉线 / 房主结束房间时未完成一方判胜。
 
-## 页面与双轨
+## 页面结构（纯 v2 单轨）
 
-- `hub` 使用 `cardList`，`game_detail` / `board_detail` / `board_options` / `history` 用 v1 兼容节点自动投影；`lobby`（`qrCode`）、`play` / `xiangqi_play` / `gomoku_play`（`motionBoard`）与 `settings`（`switch`）在 v2 中附带 `x-v1` 覆盖块。
-- 修改 `pages-v2/` 后，在宿主同级目录运行宿主脚本重新生成 `pages/`，再跑 `.\gradlew.bat testDebugUnitTest` 校验双轨字段 / 数据源 / 动作契约一致。
+- 所有页面统一采用 `schemaVersion: 2` 单轨，直接编辑 `pages/*.json` 即可，不再维护 `pages-v2/` 与 `x-v1` 覆盖块。
+- 修改页面后运行 `.\gradlew.bat testDebugUnitTest` 校验 manifest、schema、动作引用与资源预算。
 
 ## 构建与测试
 
