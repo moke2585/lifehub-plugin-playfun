@@ -22,6 +22,12 @@ object GameCatalog {
     const val ID_ARTILLERY = "artillery"
     const val ID_LIGHTCYCLE = "lightcycle"
     const val ID_DOTSANDBOXES = "dotsandboxes"
+    const val ID_TURTLESOUP = "turtlesoup"
+    const val ID_MANCALA = "mancala"
+    const val ID_YAHTZEE = "yahtzee"
+    const val ID_LOSTCITIES = "lostcities"
+    const val ID_SPLENDOR = "splendor"
+    const val ID_CHESS = "chess"
 
     /**
      * 旧版本把双人竞速拆成独立 gameId（`2048_race`）。
@@ -43,6 +49,12 @@ object GameCatalog {
         ID_GLAZETILE,
         ID_ARTILLERY,
         ID_DOTSANDBOXES,
+        ID_TURTLESOUP,
+        ID_MANCALA,
+        ID_YAHTZEE,
+        ID_LOSTCITIES,
+        ID_SPLENDOR,
+        ID_CHESS,
     )
 
     /** 全部非 2048 的点选类游戏（用于未完成存档恢复与通用对局设置页）。 */
@@ -62,6 +74,12 @@ object GameCatalog {
         ID_GLAZETILE,
         ID_ARTILLERY,
         ID_DOTSANDBOXES,
+        ID_TURTLESOUP,
+        ID_MANCALA,
+        ID_YAHTZEE,
+        ID_LOSTCITIES,
+        ID_SPLENDOR,
+        ID_CHESS,
     )
 
     val definitions: List<GameDefinition> = listOf(
@@ -129,7 +147,7 @@ object GameCatalog {
             minPlayers = 1,
             maxPlayers = 2,
             summary = "非对称情报剧本杀：解密黑条、标红矛盾、指认真凶",
-            rules = "纯手工打磨的黑色悬疑卷宗，共收录 4 起独立案件。档案关键信息最初被黑条涂黑，点击可解密并归档到共享证据板；一旦两条互相冲突的证词或物证同时上墙，系统会自动标红逻辑矛盾直指谎言！单人模式下解密越少得分越高；双人热点合作模式下，房主（探员 A）与搭档（探员 B）拥有互斥的档案解密权限，任何一方无法独自看全线索，必须互通归档、合作揪出真凶。",
+            rules = "纯手工打磨的黑色悬疑卷宗，共收录 8 起独立案件（含 64 份专属视觉化图纸/光谱/曲线证物）。档案关键信息最初被黑条涂黑，点击可解密并归档到共享证据板；一旦两条互相冲突的证词或物证同时上墙，拉出红线即可击破谎言直指真凶！单人模式下解密越少得分越高；双人热点合作模式下，房主（探员 A）与搭档（探员 B）拥有互斥的档案解密权限，任何一方无法独自看全线索，必须互通归档、合作揪出真凶。",
         ),
         GameDefinition(
             id = ID_AIRHOCKEY,
@@ -285,6 +303,72 @@ object GameCatalog {
             summary = "手账纸笔圈地博弈：画边围格奖励连走，支持 4×4 / 5×5 / 6×6",
             rules = "经典纸笔桌游《点格棋》！在手账方格点阵上，红蓝双方轮流在相邻两点间画一条钢笔边线。每围成一个完整方格（画上第 4 条边）即用蜡笔斜线占领该格并【立即获得额外连走机会】；中后期可巧妙喂出短链诱敌深入，再一口气收割整条长链！支持 4×4 / 5×5 / 6×6 规格，单人 AI 懂得安全边与最短链牺牲策略。",
         ),
+        GameDefinition(
+            id = ID_TURTLESOUP,
+            name = "深夜海龟汤",
+            icon = "🍲",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.DEDUCTION,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "20 碗经典与原创情境猜谜：线索追问、印章盖章与双人非对称联机主持",
+            rules = "经典情境推理游戏《海龟汤》！内置 20 碗逻辑严密、反转惊艳的精选汤本（涵盖荒漠半根火柴、灯塔、酒吧一杯水、冰块密室等经典神作与悬疑/温情/密室/细思极恐高分脑洞）。单人模式可点击汤面高亮关键词追问或自由打字提问，点亮 3 块真相拼图后通过三步推演还原汤底并获评 S/A/B 级；同屏双人模式内置防偷瞄汤底抽屉与快捷橡皮印章；双人热点联机实现真正的信息不对称——汤主看汤底实时盖章回复，猜汤者端完全脱敏看不到汤底，破汤后可一键互换汤主！",
+        ),
+        GameDefinition(
+            id = ID_MANCALA,
+            name = "宝石播棋",
+            icon = "💎",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.BOARD,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "经典实木宝石播棋：逆时针播撒玛瑙，末粒入库连走、空槽截胡",
+            rules = "人类最古老的双人策略桌游《播棋（Kalah 6+1）》！胡桃木棋盘两侧各 6 个凹槽与 2 座大宝库，初始每槽 4 颗宝石（共 48 颗）。轮到己方时任选一非空凹槽，捧起其中全部宝石逆时针逐槽播撒 1 颗（跳过对手宝库）：若末粒落入己方宝库，立即获得【额外连走】；若末粒落入己方空槽且对面非空，直接【截胡】两槽全部宝石收入宝库！任一方 6 槽清空即扫尾结算，宝库宝石多者胜。",
+        ),
+        GameDefinition(
+            id = ID_YAHTZEE,
+            name = "快艇骰子",
+            icon = "🎲",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.BOARD,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "经典 13 项桌面骰子博弈：锁定重掷凑顺子葫芦，冲刺 50 分快艇",
+            rules = "风靡全球的经典桌游《快艇骰子（Yahtzee）》！双方各有 13 项手写计分栏：上区（一点~六点，合计满 63 分奖 +35）与下区（三条、四条、葫芦 25、小顺 30、大顺 40、快艇 50、全选）。每回合最多掷骰 3 次，每次可自由锁定任意象牙骰子重掷其余骰子，随后选一项未填栏位落笔；13 轮结束后总分高者获胜！支持单人 AI、同屏双人与确定性同步双人热点联机。",
+        ),
+        GameDefinition(
+            id = ID_LOSTCITIES,
+            name = "失落之城",
+            icon = "🗺️",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.CARD,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "经典双人探险卡牌神作：5 条路线递增出牌、投资翻倍与弃牌博弈",
+            rules = "改编自 Reiner Knizia 双人卡牌经典《失落之城（Lost Cities）》！5 条探险路线（雪山/雨林/沙漠/火山/深海）共 60 张牌（每色 3 张投资卡 + 2–10 数字卡）。双方各持 8 张手牌，每回合先打 1 张牌到己方路线（必须递增，投资卡仅可放最前）或弃入中央弃牌堆，再从牌堆或任意中央弃牌堆（非刚弃颜色）摸 1 张牌。开启路线即扣 20 分成本，靠投资卡翻倍与 8 牌 +20 奖励冲高分，摸空牌堆结算！",
+        ),
+        GameDefinition(
+            id = ID_SPLENDOR,
+            name = "宝石商途",
+            icon = "👑",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.BOARD,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "经典德式引擎构筑桌游：5 色宝石筹码、3 阶发展卡折扣与贵族抢分",
+            rules = "改编自现代桌游经典《璀璨宝石（Splendor）》2 人规则！每回合四选一：① 拿取 1–3 枚不同色宝石；② 拿取 2 枚同色宝石（该色银行余量 ≥4）；③ 支付「卡费 − 永久折扣」购入发展卡（黄金百搭可补缺）；④ 预订发展卡并领 1 枚黄金。永久折扣达标将自动吸引 +3 声望贵族来访，率先达成 15 声望并完成本轮后总声望高者夺魁！",
+        ),
+        GameDefinition(
+            id = ID_CHESS,
+            name = "国际象棋",
+            icon = "♞",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.BOARD,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "8×8 实木经典国际象棋：完整易位、过路兵、升变与三档 AI",
+            rules = "标准 8×8 国际象棋，白方先行！点选己方棋子即可高亮所有合法落点与可吃目标。完整实现 FIDE 规则：王车短/长易位、吃过路兵、兵抵底线自由升变（后/车/象/马），以及将军提示、将死、逼和、子力不足与 50 回合和棋判定。单人模式提供「休闲 / 标准 / 进阶」三档 Alpha-Beta AI，同屏双人支持随时翻转棋盘，双人热点实时同步每步着法。",
+        ),
     )
 
     /** 把历史数据中的旧 gameId 归一化为当前目录 id。 */
@@ -312,6 +396,12 @@ object GameCatalog {
             ID_ARTILLERY to ArtilleryEngine(definitions.first { it.id == ID_ARTILLERY }),
             ID_LIGHTCYCLE to LightcycleEngine(definitions.first { it.id == ID_LIGHTCYCLE }),
             ID_DOTSANDBOXES to DotsAndBoxesEngine(definitions.first { it.id == ID_DOTSANDBOXES }),
+            ID_TURTLESOUP to TurtleSoupEngine(definitions.first { it.id == ID_TURTLESOUP }),
+            ID_MANCALA to MancalaEngine(definitions.first { it.id == ID_MANCALA }),
+            ID_YAHTZEE to YahtzeeEngine(definitions.first { it.id == ID_YAHTZEE }),
+            ID_LOSTCITIES to LostCitiesEngine(definitions.first { it.id == ID_LOSTCITIES }),
+            ID_SPLENDOR to SplendorEngine(definitions.first { it.id == ID_SPLENDOR }),
+            ID_CHESS to ChessEngine(definitions.first { it.id == ID_CHESS }),
         )
     }
 

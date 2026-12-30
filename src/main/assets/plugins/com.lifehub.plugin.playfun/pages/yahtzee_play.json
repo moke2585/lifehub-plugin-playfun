@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "pageId": "yahtzee_play",
+  "title": "快艇骰子",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "yahtzee"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/yahtzee/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true,
+      "backgroundHex": "#162d22"
+    }
+  ]
+}

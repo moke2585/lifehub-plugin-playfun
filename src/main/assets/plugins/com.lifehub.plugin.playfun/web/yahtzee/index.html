@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>快艇骰子</title>
+<style>
+  :root {
+    --baize-dark: #11261c;
+    --baize-mid: #1a402e;
+    --mahogany: #4e2a17;
+    --brass: #d5ab5a;
+    --paper: #f7f1e3;
+    --paper-alt: #efe6d3;
+    --ink: #221a12;
+    --ink-soft: #5b4d3e;
+    --p0: #9f2d22;
+    --p1: #1e5e73;
+    --line: rgba(94, 74, 48, 0.24);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--baize-dark);
+    background-image:
+      radial-gradient(circle at 50% 25%, rgba(42, 98, 70, 0.28), transparent 72%),
+      url('../../art/textures/billiards_felt.webp');
+    background-size: 300px 300px;
+    color: var(--paper);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    height: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+    gap: 8px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--paper);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 240px 240px;
+    color: var(--ink);
+    border-radius: 15px;
+    padding: 8px 12px;
+    border: 1.5px solid rgba(133, 94, 48, 0.45);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-icon {
+    width: 32px; height: 32px; flex-shrink: 0;
+    border-radius: 9px;
+    background: linear-gradient(145deg, #25563e, #143224);
+    border: 1.5px solid var(--brass);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-title { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+  .brand-sub { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+
+  .score-box { display: flex; align-items: center; gap: 6px; }
+  .score-chip {
+    padding: 4px 10px; border-radius: 10px;
+    font-size: 12px; font-weight: 800;
+    border: 1.5px solid transparent;
+    white-space: nowrap;
+  }
+  .score-chip.p0 { background: #f4dedb; color: #7a1c14; }
+  .score-chip.p1 { background: #dae9ee; color: #124252; }
+  .score-chip.active { border-color: #a67725; }
+
+  .btn {
+    appearance: none; border: 1.5px solid rgba(114, 79, 41, 0.36);
+    background: #fffaf0; color: var(--ink);
+    font-size: 12px; font-weight: 700;
+    padding: 6px 11px; border-radius: 10px;
+    min-height: 34px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: transform 0.12s ease;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.44; cursor: default; }
+  .btn.roll-btn {
+    background: linear-gradient(180deg, #b83a2d, #8d251b);
+    color: #fff9f0; border-color: #6b1a12;
+    font-size: 14px; font-weight: 800;
+    padding: 9px 18px; min-height: 40px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+
+  /* 主布局：竖屏上下，宽屏左右分栏 */
+  .main-layout {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    gap: 8px;
+  }
+  @media (min-width: 820px) {
+    .main-layout { flex-direction: row; align-items: stretch; gap: 12px; }
+    .tray-panel { width: 356px; flex-shrink: 0; }
+    .baize-well { flex: 1; justify-content: center; gap: 16px; padding: 20px 14px; }
+    .combo-legend { display: grid; }
+    .card-panel { flex: 1; }
+  }
+
+  /* 墨绿呢绒木框骰盘 */
+  .tray-panel {
+    background: var(--mahogany);
+    background-image: url('../../art/textures/billiards_mahogany.webp');
+    background-size: 260px 260px;
+    border-radius: 20px;
+    padding: 10px;
+    border: 2px solid rgba(213, 171, 90, 0.52);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+    display: flex; flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .baize-well {
+    background: var(--baize-mid);
+    background-image: url('../../art/textures/billiards_felt.webp');
+    background-size: 220px 220px;
+    border-radius: 12px;
+    padding: 12px 10px;
+    border: 1.5px solid rgba(213, 171, 90, 0.32);
+    box-shadow: inset 0 5px 14px rgba(0, 0, 0, 0.65);
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .tray-status {
+    width: 100%;
+    text-align: center;
+    font-size: 12px; font-weight: 700;
+    color: #f4ebd8;
+    min-height: 17px;
+  }
+  .dice-row {
+    display: flex; align-items: center; justify-content: center;
+    gap: 9px; flex-wrap: nowrap;
+  }
+  .die {
+    width: 52px; height: 52px;
+    border-radius: 12px;
+    background: linear-gradient(155deg, #fffdf7 0%, #f1e6cf 72%, #dfcfb0 100%);
+    border: 2px solid #cbb68e;
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.46), inset 0 2px 3px rgba(255, 255, 255, 0.85);
+    position: relative;
+    cursor: pointer;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    place-items: center;
+    padding: 7px;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .die.empty {
+    opacity: 0.62;
+    border-style: dashed;
+    border-color: #b89f6d;
+    cursor: default;
+  }
+  .combo-legend {
+    display: none;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(213, 171, 90, 0.34);
+  }
+  @media (min-width: 820px) {
+    .combo-legend { display: grid; }
+  }
+  .combo-chip {
+    background: rgba(14, 34, 24, 0.72);
+    border: 1px solid rgba(213, 171, 90, 0.30);
+    border-radius: 9px;
+    padding: 6px 9px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 700; color: #f2e7d0;
+  }
+  .combo-chip strong { color: #f4cb6e; font-size: 12px; }
+  .die.held {
+    transform: translateY(-4px);
+    border-color: #e6b850;
+    box-shadow: 0 8px 14px rgba(0, 0, 0, 0.52), 0 0 0 2px rgba(230, 184, 80, 0.55);
+  }
+  .die.rolling {
+    animation: diceTumble 0.24s ease-out;
+  }
+  @keyframes diceTumble {
+    0% { transform: rotate(-10deg) scale(0.92); }
+    50% { transform: rotate(8deg) scale(1.06); }
+    100% { transform: rotate(0deg) scale(1); }
+  }
+  .die-lock {
+    position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    background: #c7952d; color: #1f1408;
+    font-size: 9px; font-weight: 900;
+    padding: 1px 6px; border-radius: 999px;
+    display: none; white-space: nowrap;
+  }
+  .die.held .die-lock { display: block; }
+  .pip {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #231a14;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.65);
+  }
+  .pip.red { background: #b42b22; width: 9px; height: 9px; }
+
+  .tray-controls {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
+  }
+  .rolls-dots {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; color: #e9ddc4;
+  }
+  .rdot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(255, 245, 224, 0.22);
+    border: 1px solid rgba(213, 171, 90, 0.5);
+  }
+  .rdot.on { background: #e8bc5c; border-color: #fff2cc; }
+
+  /* 复古米白手写计分卡 */
+  .card-panel {
+    flex: 1; min-height: 0;
+    background: var(--paper);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 18px;
+    border: 1.5px solid rgba(133, 94, 48, 0.48);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+    padding: 10px 12px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1.5px solid rgba(94, 74, 48, 0.28);
+    padding-bottom: 6px; margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .card-head-title { font-size: 13px; font-weight: 800; color: var(--ink); }
+  .card-head-note { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+
+  .score-columns {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .sec-col {
+    display: flex; flex-direction: column; gap: 5px;
+    height: 100%;
+  }
+  .sec-title {
+    font-size: 11px; font-weight: 800; color: var(--ink-soft);
+    letter-spacing: 0.4px; padding: 2px 4px;
+    border-bottom: 1px dashed var(--line);
+    display: flex; justify-content: space-between;
+  }
+
+  .cat-row {
+    width: 100%;
+    flex: 1;
+    max-height: 62px;
+    appearance: none;
+    background: rgba(255, 253, 247, 0.72);
+    border: 1px solid rgba(114, 86, 52, 0.20);
+    border-radius: 9px;
+    padding: 5px 8px;
+    min-height: 36px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    color: var(--ink);
+    cursor: default;
+    transition: background 0.14s ease, border-color 0.14s ease;
+    text-align: left;
+  }
+  .cat-row.selectable {
+    cursor: pointer;
+    background: #fffcf3;
+    border-color: rgba(184, 58, 45, 0.45);
+  }
+  .cat-row.selectable:hover, .cat-row.selectable:active {
+    background: #fdf0d8;
+    border-color: #b83a2d;
+  }
+  .cat-row.last-filled {
+    border-color: #b0802b;
+    background: #f9efd8;
+  }
+  .cat-name { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .cat-scores { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .val-cell {
+    min-width: 30px; text-align: center;
+    font-size: 12px; font-weight: 800;
+    padding: 2px 5px; border-radius: 6px;
+  }
+  .val-cell.p0.filled { background: #f3dedb; color: #7a1c14; }
+  .val-cell.p1.filled { background: #dae9ee; color: #124252; }
+  .val-cell.preview {
+    background: #b83a2d; color: #fff;
+    box-shadow: 0 2px 6px rgba(184, 58, 45, 0.28);
+  }
+  .val-cell.preview-zero {
+    background: #dfd5c2; color: #5c4b39;
+    border: 1px dashed #8c765a;
+  }
+  .val-cell.empty { color: #5e4f3d; font-weight: 700; }
+
+  .summary-row {
+    margin-top: auto;
+    padding: 6px 8px;
+    border-radius: 9px;
+    background: var(--paper-alt);
+    border: 1px solid rgba(114, 86, 52, 0.30);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 800; color: var(--ink);
+  }
+
+  @media (max-width: 460px) {
+    .app { padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+    .topbar { padding: 6px 9px; }
+    .brand-title { font-size: 14px; }
+    .die { width: 46px; height: 46px; border-radius: 10px; padding: 6px; }
+    .pip { width: 7px; height: 7px; }
+    .pip.red { width: 8px; height: 8px; }
+    .dice-row { gap: 7px; }
+    .card-panel { padding: 8px; }
+    .score-columns { gap: 6px; }
+    .cat-row { padding: 4px 6px; min-height: 33px; }
+    .cat-name { font-size: 11px; }
+    .val-cell { min-width: 24px; font-size: 11px; padding: 2px 4px; }
+  }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(12, 24, 18, 0.72);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 340px;
+    background: var(--paper);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 20px;
+    border: 2px solid var(--brass);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    text-align: center;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 20px; }
+  .modal p { margin: 0 0 16px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="18" height="18" rx="4" fill="#f7f1e3" stroke="#d5ab5a" stroke-width="1.6"/>
+          <circle cx="8" cy="8" r="1.8" fill="#221a12"/>
+          <circle cx="16" cy="8" r="1.8" fill="#221a12"/>
+          <circle cx="12" cy="12" r="2.0" fill="#b42b22"/>
+          <circle cx="8" cy="16" r="1.8" fill="#221a12"/>
+          <circle cx="16" cy="16" r="1.8" fill="#221a12"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">快艇骰子</div>
+        <div class="brand-sub" id="modeText">单人 AI · 13 轮</div>
+      </div>
+    </div>
+
+    <div class="score-box">
+      <span class="score-chip p0" id="chipP0">P1: 0</span>
+      <span class="score-chip p1" id="chipP1">AI: 0</span>
+    </div>
+
+    <button class="btn" id="btnRestart" type="button">新局</button>
+  </header>
+
+  <div class="main-layout">
+    <section class="tray-panel">
+      <div class="baize-well">
+        <div class="tray-status" id="trayStatus">点击「掷骰子」开始第 1 轮</div>
+        <div class="dice-row" id="diceRow"></div>
+        <div class="tray-controls">
+          <button class="btn roll-btn" id="btnRoll" type="button">掷骰子</button>
+          <div class="rolls-dots">
+            <span>余次</span>
+            <span class="rdot" id="rd0"></span>
+            <span class="rdot" id="rd1"></span>
+            <span class="rdot" id="rd2"></span>
+          </div>
+        </div>
+        <div class="combo-legend">
+          <div class="combo-chip"><span>上区满63</span><strong>+35</strong></div>
+          <div class="combo-chip"><span>葫芦 (3+2)</span><strong>25 分</strong></div>
+          <div class="combo-chip"><span>小顺 (4连)</span><strong>30 分</strong></div>
+          <div class="combo-chip"><span>大顺 (5连)</span><strong>40 分</strong></div>
+          <div class="combo-chip"><span>快艇 (5同)</span><strong>50 分</strong></div>
+          <div class="combo-chip"><span>额外快艇</span><strong>+50</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card-panel">
+      <div class="card-head">
+        <span class="card-head-title">13 项计分卡（点红字预览项即可落笔）</span>
+        <span class="card-head-note" id="roundNote">第 1 / 13 轮</span>
+      </div>
+      <div class="score-columns">
+        <div class="sec-col" id="upperCol"></div>
+        <div class="sec-col" id="lowerCol"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="modal">
+    <h2 id="endTitle">13 轮结算</h2>
+    <p id="endDesc"></p>
+    <div class="modal-btns">
+      <button class="btn" id="btnCloseModal" type="button">查看计分卡</button>
+      <button class="btn roll-btn" id="btnAgain" type="button">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ACTION_TAP = 'com.lifehub.plugin.playfun.play_tap';
+  const ACTION_RESTART = 'com.lifehub.plugin.playfun.play_restart';
+  const CAT_NAMES = ['一点', '二点', '三点', '四点', '五点', '六点', '三条', '四条', '葫芦', '小顺', '大顺', '快艇', '全选'];
+  const PIP_MAP = {
+    1: [4],
+    2: [2, 6],
+    3: [2, 4, 6],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  const modeText = document.getElementById('modeText');
+  const chipP0 = document.getElementById('chipP0');
+  const chipP1 = document.getElementById('chipP1');
+  const trayStatus = document.getElementById('trayStatus');
+  const diceRow = document.getElementById('diceRow');
+  const btnRoll = document.getElementById('btnRoll');
+  const btnRestart = document.getElementById('btnRestart');
+  const upperCol = document.getElementById('upperCol');
+  const lowerCol = document.getElementById('lowerCol');
+  const roundNote = document.getElementById('roundNote');
+  const endOverlay = document.getElementById('endOverlay');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  let state = {
+    dice: [0, 0, 0, 0, 0],
+    rollsLeft: 3,
+    s0: Array(13).fill(-1),
+    s1: Array(13).fill(-1),
+    yBonus0: 0,
+    yBonus1: 0,
+    turn: 0,
+    outcome: -1,
+    revision: 0,
+    lastCat: -1,
+    lastEvent: '点击「掷骰子」开始第 1 轮，每回合最多可锁定重掷 2 次'
+  };
+  let mode = 'single';
+  let localSide = 0;
+  let held = [false, false, false, false, false];
+  let lastRev = -1;
+  let lastEndRev = -1;
+  let rollAnim = false;
+
+  function evalCat(dice, cat) {
+    if (!dice || dice.length !== 5 || dice.some((d) => d < 1 || d > 6)) return 0;
+    const cnt = [0, 0, 0, 0, 0, 0, 0];
+    let sum = 0;
+    for (const d of dice) { cnt[d]++; sum += d; }
+    const maxC = Math.max(...cnt);
+    const set = new Set(dice);
+    if (cat >= 0 && cat <= 5) return cnt[cat + 1] * (cat + 1);
+    if (cat === 6) return maxC >= 3 ? sum : 0;
+    if (cat === 7) return maxC >= 4 ? sum : 0;
+    if (cat === 8) return ((cnt.includes(3) && cnt.includes(2)) || maxC === 5) ? 25 : 0;
+    if (cat === 9) {
+      return ([[1,2,3,4],[2,3,4,5],[3,4,5,6]].some((s) => s.every((x) => set.has(x)))) ? 30 : 0;
+    }
+    if (cat === 10) {
+      return ([[1,2,3,4,5],[2,3,4,5,6]].some((s) => s.every((x) => set.has(x)))) ? 40 : 0;
+    }
+    if (cat === 11) return maxC === 5 ? 50 : 0;
+    if (cat === 12) return sum;
+    return 0;
+  }
+
+  function upperSum(arr) {
+    let s = 0;
+    for (let i = 0; i < 6; i++) if (arr[i] >= 0) s += arr[i];
+    return s;
+  }
+  function totalScore(arr, yb) {
+    let s = yb || 0;
+    for (let i = 0; i < 13; i++) if (arr[i] >= 0) s += arr[i];
+    if (upperSum(arr) >= 63) s += 35;
+    return s;
+  }
+
+  function canAct() {
+    if (state.outcome >= 0) return false;
+    if (mode === 'single') return state.turn === 0;
+    if (mode === 'lan_2p') return state.turn === localSide;
+    return true;
+  }
+
+  function sendRoll() {
+    if (!canAct() || state.rollsLeft <= 0) return;
+    if (window.LifeHub && typeof window.LifeHub.haptic === 'function') window.LifeHub.haptic('medium');
+    const mask = state.rollsLeft === 3 ? '00000' : held.map((h) => (h ? '1' : '0')).join('');
+    rollAnim = true;
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_TAP, { kind: 'roll', hold: mask });
+    } else {
+      const nextDice = state.dice.map((d, i) => (mask[i] === '1' && d > 0 ? d : (1 + Math.floor(Math.random() * 6))));
+      state = { ...state, dice: nextDice, rollsLeft: state.rollsLeft - 1, revision: state.revision + 1, lastEvent: '离线演示掷骰：点骰子锁定或选计分栏' };
+      render();
+    }
+  }
+
+  function sendScore(cat) {
+    if (!canAct() || state.rollsLeft >= 3) return;
+    const my = state.turn === 0 ? state.s0 : state.s1;
+    if (my[cat] >= 0) return;
+    if (window.LifeHub && typeof window.LifeHub.haptic === 'function') window.LifeHub.haptic('light');
+    held = [false, false, false, false, false];
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_TAP, { kind: 'score', cat: String(cat) });
+    } else {
+      const arr = my.slice();
+      arr[cat] = evalCat(state.dice, cat);
+      state = {
+        ...state,
+        s0: state.turn === 0 ? arr : state.s0,
+        s1: state.turn === 1 ? arr : state.s1,
+        dice: [0, 0, 0, 0, 0],
+        rollsLeft: 3,
+        turn: 1 - state.turn,
+        lastCat: cat,
+        revision: state.revision + 1,
+        lastEvent: '已填入「' + CAT_NAMES[cat] + '」得 ' + arr[cat] + ' 分'
+      };
+      render();
+    }
+  }
+
+  function renderDice() {
+    diceRow.innerHTML = '';
+    const canHold = canAct() && state.rollsLeft > 0 && state.rollsLeft < 3;
+    for (let i = 0; i < 5; i++) {
+      const val = state.dice[i] || 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'die' + (val === 0 ? ' empty' : '') + (held[i] && val > 0 ? ' held' : '') + (rollAnim && !held[i] && val > 0 ? ' rolling' : '');
+      btn.setAttribute('aria-label', val > 0 ? ('骰子' + (i + 1) + '：' + val + '点' + (held[i] ? '，已锁定' : '')) : '待掷骰子');
+
+      const lockTag = document.createElement('span');
+      lockTag.className = 'die-lock';
+      lockTag.textContent = '锁定';
+      btn.appendChild(lockTag);
+
+      const showVal = val > 0 ? val : (i + 1);
+      const pips = PIP_MAP[showVal] || [];
+      for (let cell = 0; cell < 9; cell++) {
+        const slot = document.createElement('span');
+        if (pips.includes(cell)) {
+          slot.className = 'pip' + ((showVal === 1 || showVal === 4) ? ' red' : '');
+        }
+        btn.appendChild(slot);
+      }
+
+      if (canHold) {
+        btn.addEventListener('click', () => {
+          held[i] = !held[i];
+          renderDice();
+        });
+      }
+      diceRow.appendChild(btn);
+    }
+    rollAnim = false;
+  }
+
+  function buildCatRow(cat, canPick) {
+    const myArr = state.turn === 0 ? state.s0 : state.s1;
+    const isSelectable = canPick && myArr[cat] < 0;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'cat-row' + (isSelectable ? ' selectable' : '') + (state.lastCat === cat ? ' last-filled' : '');
+    row.disabled = !isSelectable;
+
+    const name = document.createElement('span');
+    name.className = 'cat-name';
+    name.textContent = CAT_NAMES[cat];
+
+    const scores = document.createElement('span');
+    scores.className = 'cat-scores';
+
+    [0, 1].forEach((side) => {
+      const arr = side === 0 ? state.s0 : state.s1;
+      const span = document.createElement('span');
+      if (arr[cat] >= 0) {
+        span.className = 'val-cell ' + (side === 0 ? 'p0' : 'p1') + ' filled';
+        span.textContent = String(arr[cat]);
+      } else if (isSelectable && side === state.turn) {
+        const prev = evalCat(state.dice, cat);
+        span.className = 'val-cell ' + (prev > 0 ? 'preview' : 'preview-zero');
+        span.textContent = '+' + prev;
+      } else {
+        span.className = 'val-cell empty';
+        span.textContent = '—';
+      }
+      scores.appendChild(span);
+    });
+
+    row.appendChild(name);
+    row.appendChild(scores);
+    if (isSelectable) {
+      row.addEventListener('click', () => sendScore(cat));
+    }
+    return row;
+  }
+
+  function render() {
+    const p0Name = mode === 'single' ? '你' : (mode === 'lan_2p' ? (localSide === 0 ? '你' : '对手') : 'P1');
+    const p1Name = mode === 'single' ? 'AI' : (mode === 'lan_2p' ? (localSide === 1 ? '你' : '对手') : 'P2');
+    const t0 = totalScore(state.s0, state.yBonus0);
+    const t1 = totalScore(state.s1, state.yBonus1);
+
+    modeText.textContent = (mode === 'single' ? '单人 AI' : (mode === 'lan_2p' ? '双人热点' : '同屏双人')) + ' · 13 轮';
+    chipP0.textContent = p0Name + ': ' + t0;
+    chipP1.textContent = p1Name + ': ' + t1;
+    chipP0.classList.toggle('active', state.outcome < 0 && state.turn === 0);
+    chipP1.classList.toggle('active', state.outcome < 0 && state.turn === 1);
+
+    const doneRounds = Math.min(13, Math.max(state.s0.filter((v) => v >= 0).length, state.s1.filter((v) => v >= 0).length) + (state.outcome >= 0 ? 0 : 1));
+    roundNote.textContent = '第 ' + doneRounds + ' / 13 轮';
+    trayStatus.textContent = state.lastEvent || '点击「掷骰子」';
+
+    const act = canAct();
+    btnRoll.disabled = !act || state.rollsLeft <= 0;
+    btnRoll.textContent = state.rollsLeft === 3 ? '掷骰子' : (state.rollsLeft > 0 ? '重掷未锁骰' : '请选栏填分');
+    for (let i = 0; i < 3; i++) {
+      document.getElementById('rd' + i).classList.toggle('on', i < state.rollsLeft);
+    }
+
+    renderDice();
+
+    const canPick = act && state.rollsLeft < 3;
+    upperCol.innerHTML = '';
+    const uHead = document.createElement('div');
+    uHead.className = 'sec-title';
+    uHead.innerHTML = '<span>上区（满63奖+35）</span><span>' + p0Name + ' / ' + p1Name + '</span>';
+    upperCol.appendChild(uHead);
+    for (let c = 0; c < 6; c++) upperCol.appendChild(buildCatRow(c, canPick));
+    const uSumRow = document.createElement('div');
+    uSumRow.className = 'summary-row';
+    const u0 = upperSum(state.s0), u1 = upperSum(state.s1);
+    uSumRow.innerHTML = '<span>上区合计</span><span>' + u0 + (u0 >= 63 ? '+35' : '/63') + ' · ' + u1 + (u1 >= 63 ? '+35' : '/63') + '</span>';
+    upperCol.appendChild(uSumRow);
+
+    lowerCol.innerHTML = '';
+    const lHead = document.createElement('div');
+    lHead.className = 'sec-title';
+    lHead.innerHTML = '<span>下区组合</span><span>' + p0Name + ' / ' + p1Name + '</span>';
+    lowerCol.appendChild(lHead);
+    for (let c = 6; c < 13; c++) lowerCol.appendChild(buildCatRow(c, canPick));
+    const totalRow = document.createElement('div');
+    totalRow.className = 'summary-row';
+    totalRow.innerHTML = '<span>总分' + ((state.yBonus0 + state.yBonus1) > 0 ? '（含快艇奖）' : '') + '</span><span>' + t0 + ' : ' + t1 + '</span>';
+    lowerCol.appendChild(totalRow);
+
+    if (state.outcome >= 0 && state.revision !== lastEndRev) {
+      lastEndRev = state.revision;
+      endTitle.textContent = state.outcome === 2 ? '势均力敌 · 平局' : (state.outcome === 0 ? p0Name + ' 获胜！' : p1Name + ' 获胜！');
+      endDesc.textContent = state.lastEvent;
+      endOverlay.classList.add('show');
+    } else if (state.outcome < 0) {
+      endOverlay.classList.remove('show');
+    }
+  }
+
+  function applyPayload(data) {
+    if (!data || !data.fieldValues) return;
+    const fv = data.fieldValues;
+    if (fv.yahtzeeMode) mode = fv.yahtzeeMode;
+    if (fv.yahtzeeLocalSide !== undefined) localSide = Number(fv.yahtzeeLocalSide) || 0;
+    if (fv.yahtzeeState) {
+      try {
+        const parsed = JSON.parse(fv.yahtzeeState);
+        if (parsed && Array.isArray(parsed.s0) && parsed.s0.length === 13) {
+          if (parsed.rollsLeft === 3 || parsed.revision !== lastRev) {
+            if (parsed.rollsLeft === 3) held = [false, false, false, false, false];
+            lastRev = parsed.revision;
+          }
+          state = parsed;
+        }
+      } catch (_) {}
+    }
+    render();
+  }
+
+  btnRoll.addEventListener('click', sendRoll);
+  btnRestart.addEventListener('click', () => {
+    held = [false, false, false, false, false];
+    endOverlay.classList.remove('show');
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_RESTART, {});
+    } else {
+      state = { ...state, dice: [0,0,0,0,0], rollsLeft: 3, s0: Array(13).fill(-1), s1: Array(13).fill(-1), yBonus0: 0, yBonus1: 0, turn: 0, outcome: -1, lastCat: -1, revision: state.revision + 1 };
+      render();
+    }
+  });
+  document.getElementById('btnCloseModal').addEventListener('click', () => endOverlay.classList.remove('show'));
+  document.getElementById('btnAgain').addEventListener('click', () => btnRestart.click());
+
+  if (window.LifeHub && typeof window.LifeHub.onData === 'function') {
+    window.LifeHub.onData(applyPayload);
+    const init = window.LifeHub.getData && window.LifeHub.getData();
+    if (init) applyPayload(init);
+  }
+  render();
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="yahtzee"></script>
+</body>
+</html>

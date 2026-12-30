@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "pageId": "chess_play",
+  "title": "国际象棋",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "chess"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/chess/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true,
+      "backgroundHex": "#241911"
+    }
+  ]
+}

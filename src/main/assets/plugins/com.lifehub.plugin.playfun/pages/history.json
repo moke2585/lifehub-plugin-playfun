@@ -103,12 +103,32 @@
               "value": "codenames"
             },
             {
-              "label": "双人微操合集",
-              "value": "duelarena"
-            },
-            {
               "label": "冰火双子迷宫",
               "value": "cooplabyrinth"
+            },
+            {
+              "label": "深夜海龟汤",
+              "value": "turtlesoup"
+            },
+            {
+              "label": "宝石播棋",
+              "value": "mancala"
+            },
+            {
+              "label": "快艇骰子",
+              "value": "yahtzee"
+            },
+            {
+              "label": "失落之城",
+              "value": "lostcities"
+            },
+            {
+              "label": "宝石商途",
+              "value": "splendor"
+            },
+            {
+              "label": "国际象棋",
+              "value": "chess"
             }
           ],
           "defaultValue": "all",

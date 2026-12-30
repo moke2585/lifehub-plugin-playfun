@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>宝石播棋</title>
+<style>
+  :root {
+    --desk: #261910;
+    --walnut-dark: #3a2314;
+    --walnut-mid: #5a3820;
+    --walnut-light: #7c5132;
+    --brass: #d4a853;
+    --brass-ink: #2b1a0c;
+    --parchment: #f6eedf;
+    --ink: #2a1c11;
+    --ink-soft: #5c4532;
+    --p0: #b83a2d;
+    --p0-soft: #f5ddd9;
+    --p1: #1e6e63;
+    --p1-soft: #d7ece8;
+    --border: rgba(212, 168, 83, 0.34);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--desk);
+    background-image:
+      radial-gradient(circle at 50% 30%, rgba(124, 81, 50, 0.24), transparent 68%),
+      url('../../art/textures/billiards_mahogany.webp');
+    background-size: cover;
+    color: var(--parchment);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    gap: 10px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  /* 顶栏 HUD */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 16px;
+    padding: 9px 14px;
+    border: 1.5px solid rgba(133, 94, 48, 0.42);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .brand-emblem {
+    width: 34px; height: 34px; flex-shrink: 0;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #5a3820, #3a2314);
+    border: 1.5px solid var(--brass);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .brand-title { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; color: var(--ink); line-height: 1.15; }
+  .brand-mode { font-size: 11px; font-weight: 600; color: var(--ink-soft); margin-top: 1px; }
+
+  .score-strip {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .score-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 10px;
+    border-radius: 11px;
+    font-size: 13px; font-weight: 800;
+    border: 1.5px solid transparent;
+    transition: transform 0.18s ease, border-color 0.18s ease;
+  }
+  .score-pill.p0 { background: var(--p0-soft); color: #7c1f16; }
+  .score-pill.p1 { background: var(--p1-soft); color: #124a42; }
+  .score-pill.active {
+    border-color: #9e6b21;
+    box-shadow: 0 2px 8px rgba(158, 107, 33, 0.25);
+    transform: translateY(-1px);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot.p0 { background: var(--p0); }
+  .dot.p1 { background: var(--p1); }
+
+  .actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .btn {
+    appearance: none; border: 1.5px solid rgba(114, 79, 41, 0.35);
+    background: #fff9ef; color: var(--ink);
+    font-size: 12px; font-weight: 700;
+    padding: 6px 11px; border-radius: 10px;
+    min-height: 34px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.42; cursor: default; }
+  .btn.primary {
+    background: linear-gradient(180deg, #b83a2d, #8d261c);
+    color: #fff8f0; border-color: #741e15;
+  }
+
+  /* 播报条 */
+  .status-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(246, 238, 223, 0.94);
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 7px 14px;
+    font-size: 13px; font-weight: 600;
+    border: 1px solid rgba(158, 107, 33, 0.38);
+    flex-shrink: 0;
+  }
+  .turn-badge {
+    font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    flex-shrink: 0; white-space: nowrap;
+  }
+  .turn-badge.p0 { background: var(--p0); color: #fff; }
+  .turn-badge.p1 { background: var(--p1); color: #fff; }
+  .turn-badge.done { background: #6b4c24; color: #fff; }
+
+  /* 主实木播棋舞台 */
+  .stage-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .board-frame {
+    position: relative;
+    background: var(--walnut-mid);
+    background-image: url('../../art/textures/quoridor_walnut.webp');
+    background-size: 320px 320px;
+    border-radius: 28px;
+    padding: 14px;
+    border: 2.5px solid rgba(212, 168, 83, 0.56);
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.55),
+      inset 0 2px 4px rgba(255, 226, 174, 0.25),
+      inset 0 -4px 10px rgba(24, 12, 5, 0.65);
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 横向经典木盘（平板 & 横屏 >= 640px） */
+  .mancala-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.15fr repeat(6, 1fr) 1.15fr;
+    grid-template-rows: auto 1fr 1fr auto;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .row-hint {
+    grid-column: 2 / 8;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 700;
+    color: #f4e2c2;
+    letter-spacing: 0.4px;
+    padding: 0 6px;
+  }
+  .row-hint.top { grid-row: 1; }
+  .row-hint.bottom { grid-row: 4; }
+  .row-hint .tag-p1 { color: #9ce6d8; }
+  .row-hint .tag-p0 { color: #ffc5bc; }
+
+  .store {
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(24, 13, 6, 0.82), rgba(42, 24, 12, 0.72));
+    box-shadow:
+      inset 0 6px 14px rgba(0, 0, 0, 0.78),
+      inset 0 -2px 5px rgba(255, 214, 150, 0.14),
+      0 1px 0 rgba(255, 224, 174, 0.16);
+    border: 1.5px solid rgba(212, 168, 83, 0.28);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    padding: 10px 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .store.p1 { grid-column: 1; grid-row: 2 / 4; border-color: rgba(114, 212, 194, 0.45); }
+  .store.p0 { grid-column: 8; grid-row: 2 / 4; border-color: rgba(240, 134, 118, 0.5); }
+  .store.highlight {
+    border-color: var(--brass);
+    box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(212, 168, 83, 0.5);
+  }
+  .store-label {
+    font-size: 11px; font-weight: 800; color: #f6e7cc;
+    text-align: center; line-height: 1.2;
+  }
+  .store-count {
+    font-size: 22px; font-weight: 900; color: #fff4df;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+    z-index: 2;
+  }
+  .store-gems {
+    width: 100%; flex: 1; min-height: 80px;
+    position: relative;
+  }
+
+  .pit {
+    position: relative;
+    border-radius: 18px;
+    min-height: 88px;
+    background: radial-gradient(circle at 50% 42%, rgba(44, 25, 13, 0.78), rgba(20, 10, 4, 0.90));
+    box-shadow:
+      inset 0 6px 12px rgba(0, 0, 0, 0.76),
+      inset 0 -2px 4px rgba(255, 220, 168, 0.14),
+      0 1px 0 rgba(255, 225, 178, 0.16);
+    border: 1.5px solid rgba(212, 168, 83, 0.22);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-end;
+    padding: 6px;
+    cursor: default;
+    transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .pit.playable {
+    cursor: pointer;
+    border-color: rgba(236, 196, 114, 0.72);
+  }
+  .pit.playable.p0:hover, .pit.playable.p0:active {
+    transform: translateY(-2px);
+    border-color: #ff9c8e;
+    box-shadow: inset 0 5px 10px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(240, 134, 118, 0.48);
+  }
+  .pit.playable.p1:hover, .pit.playable.p1:active {
+    transform: translateY(-2px);
+    border-color: #8ee8d8;
+    box-shadow: inset 0 5px 10px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(114, 212, 194, 0.48);
+  }
+  .pit.last-src {
+    border-color: rgba(244, 198, 92, 0.92);
+  }
+  .pit.last-end {
+    border-color: #f3c868;
+    box-shadow: inset 0 5px 10px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(243, 200, 104, 0.55);
+  }
+  .pit-gems {
+    width: 100%;
+    flex: 1;
+    position: relative;
+    min-height: 54px;
+  }
+  .pit-badge {
+    font-size: 12px; font-weight: 800;
+    color: #fff6e6;
+    background: rgba(28, 16, 8, 0.85);
+    border: 1px solid rgba(212, 168, 83, 0.42);
+    border-radius: 999px;
+    padding: 1px 8px;
+    line-height: 1.35;
+    z-index: 2;
+  }
+  .pit.p0 .pit-badge { background: rgba(94, 26, 20, 0.90); border-color: rgba(240, 146, 130, 0.55); }
+  .pit.p1 .pit-badge { background: rgba(16, 62, 55, 0.90); border-color: rgba(126, 214, 198, 0.50); }
+  .pit.playable.p0 .pit-badge {
+    background: #8d261c;
+    border-color: #f3c868;
+    color: #fff9ec;
+  }
+  .pit.playable.p1 .pit-badge {
+    background: #175c52;
+    border-color: #f3c868;
+    color: #fff9ec;
+  }
+
+  /* 玛瑙与玉石宝石粒子 */
+  .gem {
+    position: absolute;
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    box-shadow:
+      inset -2px -3px 4px rgba(0, 0, 0, 0.42),
+      inset 2px 2px 3px rgba(255, 255, 255, 0.55),
+      0 2px 3px rgba(0, 0, 0, 0.5);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .gem.c0 { background: radial-gradient(circle at 32% 30%, #ff9b8a, #c83e2b 58%, #6d180e); }
+  .gem.c1 { background: radial-gradient(circle at 32% 30%, #98f2dc, #1e8a78 58%, #0d453c); }
+  .gem.c2 { background: radial-gradient(circle at 32% 30%, #ffe294, #cf8f24 58%, #704809); }
+  .gem.c3 { background: radial-gradient(circle at 32% 30%, #a5d0ff, #2d6eb5 58%, #143661); }
+  .gem.c4 { background: radial-gradient(circle at 32% 30%, #f7d4b2, #b87444 58%, #5e3418); }
+
+  /* 底部规则提示栏 */
+  .footer-hint {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    font-size: 12px; font-weight: 600; color: #f2e2c6;
+    background: rgba(34, 20, 10, 0.78);
+    border: 1px solid rgba(212, 168, 83, 0.30);
+    border-radius: 12px;
+    padding: 7px 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .footer-hint span { white-space: nowrap; }
+
+  /* 手机竖屏：切换为竖向双列雕花播棋盘（上 P1 宝库，左列 12→7 向下，右列 5→0 向上，下 P0 宝库） */
+  @media (max-width: 639px) {
+    .app { padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); gap: 8px; }
+    .topbar { padding: 8px 10px; border-radius: 14px; flex-wrap: wrap; gap: 6px; }
+    .brand-title { font-size: 15px; }
+    .score-pill { padding: 4px 8px; font-size: 12px; }
+    .btn { padding: 5px 9px; font-size: 11px; min-height: 32px; }
+    .status-bar { padding: 6px 10px; font-size: 12px; }
+    .board-frame { padding: 11px; border-radius: 22px; max-width: 420px; height: 100%; max-height: 590px; }
+    .mancala-grid {
+      height: 100%;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 68px repeat(6, 1fr) 68px;
+      gap: 7px 12px;
+    }
+    .row-hint { display: none; }
+    .store {
+      flex-direction: row;
+      padding: 6px 14px;
+      border-radius: 16px;
+    }
+    .store.p1 { grid-column: 1 / 3; grid-row: 1; }
+    .store.p0 { grid-column: 1 / 3; grid-row: 8; }
+    .store-gems { min-height: 44px; height: 100%; margin: 0 10px; }
+    .store-count { font-size: 20px; }
+    .pit { min-height: 0; border-radius: 14px; flex-direction: row; justify-content: space-between; padding: 4px 10px; }
+    .pit-gems { min-height: 38px; height: 100%; }
+    .gem { width: 13px; height: 13px; }
+    .footer-hint { font-size: 11px; gap: 8px; padding: 6px 10px; }
+  }
+
+  /* 结算弹窗 */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(18, 10, 4, 0.72);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 340px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 20px;
+    padding: 20px;
+    border: 2px solid var(--brass);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    text-align: center;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 20px; color: var(--ink); }
+  .modal p { margin: 0 0 16px; font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <rect x="2" y="5" width="20" height="14" rx="5" stroke="#d4a853" stroke-width="1.8"/>
+          <circle cx="8" cy="10" r="2.2" fill="#e0614f"/>
+          <circle cx="12" cy="10" r="2.2" fill="#e3b659"/>
+          <circle cx="16" cy="10" r="2.2" fill="#52bfa8"/>
+          <circle cx="10" cy="14.5" r="2.2" fill="#639fe0"/>
+          <circle cx="14" cy="14.5" r="2.2" fill="#e0614f"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title">宝石播棋</span>
+        <span class="brand-mode" id="modeLabel">单人 AI</span>
+      </div>
+    </div>
+
+    <div class="score-strip">
+      <div class="score-pill p0" id="pillP0"><span class="dot p0"></span><span id="nameP0">红玛瑙</span> <span id="scoreP0">0</span></div>
+      <div class="score-pill p1" id="pillP1"><span class="dot p1"></span><span id="nameP1">青玉</span> <span id="scoreP1">0</span></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="btnUndo" type="button">悔棋</button>
+      <button class="btn" id="btnRestart" type="button">新局</button>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <span id="eventText">点击下方任意木槽逆时针播撒宝石</span>
+    <span class="turn-badge p0" id="turnBadge">红玛瑙回合</span>
+  </div>
+
+  <main class="stage-wrap">
+    <div class="board-frame">
+      <div class="mancala-grid" id="boardGrid"></div>
+    </div>
+  </main>
+
+  <footer class="footer-hint">
+    <span>逆时针逐槽播撒</span>
+    <span>·</span>
+    <span>末粒进己方宝库 = 额外连走</span>
+    <span>·</span>
+    <span>末粒落己方空槽 = 截胡对面宝石</span>
+  </footer>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="modal">
+    <h2 id="endTitle">对局结束</h2>
+    <p id="endDesc"></p>
+    <div class="modal-btns">
+      <button class="btn" id="btnCloseModal" type="button">查看终盘</button>
+      <button class="btn primary" id="btnAgain" type="button">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ACTION_TAP = 'com.lifehub.plugin.playfun.play_tap';
+  const ACTION_UNDO = 'com.lifehub.plugin.playfun.play_undo';
+  const ACTION_RESTART = 'com.lifehub.plugin.playfun.play_restart';
+
+  const boardGrid = document.getElementById('boardGrid');
+  const modeLabel = document.getElementById('modeLabel');
+  const pillP0 = document.getElementById('pillP0');
+  const pillP1 = document.getElementById('pillP1');
+  const nameP0 = document.getElementById('nameP0');
+  const nameP1 = document.getElementById('nameP1');
+  const scoreP0 = document.getElementById('scoreP0');
+  const scoreP1 = document.getElementById('scoreP1');
+  const eventText = document.getElementById('eventText');
+  const turnBadge = document.getElementById('turnBadge');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnRestart = document.getElementById('btnRestart');
+  const endOverlay = document.getElementById('endOverlay');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  let state = {
+    pits: [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0],
+    turn: 0,
+    outcome: -1,
+    revision: 0,
+    lastPit: -1,
+    lastEnd: -1,
+    lastCaptured: 0,
+    lastExtra: false,
+    lastEvent: '点击下方任意木槽逆时针播撒宝石，末粒进宝库可连走！'
+  };
+  let mode = 'single';
+  let localSide = 0;
+  let lastShownEndRev = -1;
+  let busy = false;
+
+  function isPortraitPhone() {
+    return window.innerWidth <= 639;
+  }
+
+  // 确定性宝石散点分布，避免每次渲染闪烁
+  function renderGems(container, count, pitIdx) {
+    const shown = Math.min(count, 16);
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < shown; i++) {
+      const el = document.createElement('span');
+      el.className = 'gem c' + ((pitIdx * 7 + i * 3) % 5);
+      const angle = (i * 2.399963) + (pitIdx * 0.7);
+      const r = shown <= 1 ? 0 : Math.min(34, 10 + Math.sqrt(i + 1) * 7.5);
+      const cx = 50 + Math.cos(angle) * r;
+      const cy = 50 + Math.sin(angle) * (r * 0.76);
+      el.style.left = cx.toFixed(1) + '%';
+      el.style.top = cy.toFixed(1) + '%';
+      frag.appendChild(el);
+    }
+    container.appendChild(frag);
+  }
+
+  function canTapPit(pitIdx) {
+    if (busy || state.outcome >= 0) return false;
+    if (state.pits[pitIdx] <= 0) return false;
+    if (mode === 'single') return state.turn === 0 && pitIdx >= 0 && pitIdx <= 5;
+    if (mode === 'lan_2p') {
+      if (state.turn !== localSide) return false;
+      return localSide === 0 ? (pitIdx >= 0 && pitIdx <= 5) : (pitIdx >= 7 && pitIdx <= 12);
+    }
+    // local_2p
+    return state.turn === 0 ? (pitIdx >= 0 && pitIdx <= 5) : (pitIdx >= 7 && pitIdx <= 12);
+  }
+
+  function sendSow(pitIdx) {
+    if (!canTapPit(pitIdx)) return;
+    if (window.LifeHub && typeof window.LifeHub.haptic === 'function') {
+      window.LifeHub.haptic('light');
+    }
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      busy = true;
+      window.LifeHub.callAction(ACTION_TAP, { kind: 'sow', pit: String(pitIdx) });
+      setTimeout(() => { busy = false; }, 320);
+    } else {
+      localPreviewSow(pitIdx);
+    }
+  }
+
+  // 离线浏览器调试兜底模拟
+  function localPreviewSow(pit) {
+    const pits = state.pits.slice();
+    const side = state.turn;
+    const ownStore = side === 0 ? 6 : 13;
+    const oppStore = side === 0 ? 13 : 6;
+    let rem = pits[pit];
+    pits[pit] = 0;
+    let idx = pit;
+    while (rem > 0) {
+      idx = (idx + 1) % 14;
+      if (idx === oppStore) continue;
+      pits[idx]++;
+      rem--;
+    }
+    const extra = idx === ownStore;
+    state = {
+      ...state,
+      pits,
+      turn: extra ? side : 1 - side,
+      lastPit: pit,
+      lastEnd: idx,
+      lastExtra: extra,
+      revision: state.revision + 1,
+      lastEvent: extra ? '末粒入库，获得额外连走！' : '播撒完成，交换回合'
+    };
+    render();
+  }
+
+  function buildPitCell(pitIdx, side, gridStyle) {
+    const playable = canTapPit(pitIdx);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pit ' + (side === 0 ? 'p0' : 'p1') +
+      (playable ? ' playable' : '') +
+      (state.lastPit === pitIdx ? ' last-src' : '') +
+      (state.lastEnd === pitIdx ? ' last-end' : '');
+    if (gridStyle) {
+      btn.style.gridColumn = String(gridStyle.col);
+      btn.style.gridRow = String(gridStyle.row);
+    }
+    btn.disabled = !playable;
+    btn.setAttribute('aria-label', (side === 0 ? '红玛瑙' : '青玉') + '槽位，' + state.pits[pitIdx] + '颗宝石');
+
+    const gems = document.createElement('div');
+    gems.className = 'pit-gems';
+    renderGems(gems, state.pits[pitIdx], pitIdx);
+
+    const badge = document.createElement('span');
+    badge.className = 'pit-badge';
+    badge.textContent = String(state.pits[pitIdx]);
+
+    btn.appendChild(gems);
+    btn.appendChild(badge);
+    if (playable) {
+      btn.addEventListener('click', () => sendSow(pitIdx));
+    }
+    return btn;
+  }
+
+  function buildStoreCell(storeIdx, side, label) {
+    const el = document.createElement('div');
+    el.className = 'store ' + (side === 0 ? 'p0' : 'p1') + (state.lastEnd === storeIdx ? ' highlight' : '');
+    const lbl = document.createElement('div');
+    lbl.className = 'store-label';
+    lbl.textContent = label;
+    const gems = document.createElement('div');
+    gems.className = 'store-gems';
+    renderGems(gems, state.pits[storeIdx], storeIdx);
+    const cnt = document.createElement('div');
+    cnt.className = 'store-count';
+    cnt.textContent = String(state.pits[storeIdx]);
+    el.appendChild(lbl);
+    el.appendChild(gems);
+    el.appendChild(cnt);
+    return el;
+  }
+
+  function render() {
+    const p0Label = mode === 'single' ? '你（红玛瑙）' : (mode === 'lan_2p' ? (localSide === 0 ? '你（先手）' : '对手（先手）') : '红玛瑙');
+    const p1Label = mode === 'single' ? 'AI（青玉）' : (mode === 'lan_2p' ? (localSide === 1 ? '你（后手）' : '对手（后手）') : '青玉');
+
+    modeLabel.textContent = mode === 'single' ? '单人 AI' : (mode === 'lan_2p' ? '双人热点' : '同屏双人');
+    nameP0.textContent = p0Label;
+    nameP1.textContent = p1Label;
+    scoreP0.textContent = String(state.pits[6] || 0);
+    scoreP1.textContent = String(state.pits[13] || 0);
+
+    pillP0.classList.toggle('active', state.outcome < 0 && state.turn === 0);
+    pillP1.classList.toggle('active', state.outcome < 0 && state.turn === 1);
+    eventText.textContent = state.lastEvent || '轮流播撒宝石';
+
+    if (state.outcome >= 0) {
+      turnBadge.className = 'turn-badge done';
+      turnBadge.textContent = state.outcome === 2 ? '平局' : (state.outcome === 0 ? '红玛瑙胜' : '青玉胜');
+    } else {
+      turnBadge.className = 'turn-badge ' + (state.turn === 0 ? 'p0' : 'p1');
+      turnBadge.textContent = state.turn === 0 ? '红玛瑙回合' : '青玉回合';
+    }
+
+    btnUndo.disabled = mode === 'lan_2p' || state.revision === 0;
+
+    boardGrid.innerHTML = '';
+    const portrait = isPortraitPhone();
+
+    if (!portrait) {
+      // 经典横向盘面
+      const topHint = document.createElement('div');
+      topHint.className = 'row-hint top';
+      topHint.innerHTML = '<span class="tag-p1">← 逆时针流向 · ' + p1Label + ' 凹槽</span><span>共 48 颗宝石</span>';
+      boardGrid.appendChild(topHint);
+
+      boardGrid.appendChild(buildStoreCell(13, 1, p1Label + '\n宝库'));
+      // 上行 P1: 12..7（从左到右对应 col 2..7）
+      for (let i = 0; i < 6; i++) {
+        boardGrid.appendChild(buildPitCell(12 - i, 1, { col: i + 2, row: 2 }));
+      }
+      // 下行 P0: 0..5（从左到右对应 col 2..7）
+      for (let i = 0; i < 6; i++) {
+        boardGrid.appendChild(buildPitCell(i, 0, { col: i + 2, row: 3 }));
+      }
+      boardGrid.appendChild(buildStoreCell(6, 0, p0Label + '\n宝库'));
+
+      const botHint = document.createElement('div');
+      botHint.className = 'row-hint bottom';
+      botHint.innerHTML = '<span class="tag-p0">' + p0Label + ' 凹槽 · 逆时针流向 →</span><span>末粒入库连走</span>';
+      boardGrid.appendChild(botHint);
+    } else {
+      // 手机竖屏：上 P1 宝库，左列 P1(7..12 自下而上? 逆时针：13(上)→0(左下)不对，标准逆时针：左列自上而下 12..7 指向下方不对；
+      // 正确逆时针闭环：下宝库(6) ← 右列自下而上 5,4,3,2,1,0? 检查：0→1→2→3→4→5→6(下宝库)→7→8→9→10→11→12→13(上宝库)→0!
+      // 所以：左列自上而下 = 0,1,2,3,4,5 → 进下宝库(6) → 右列自下而上 = 7,8,9,10,11,12 → 进上宝库(13) → 回到左顶(0)!
+      // 或者更直觉：左列归 P1(自上而下 7..12? 不，只要流向逆时针即可：左列 P0 0..5 自上而下，下宝库 6，右列 P1 7..12 自下而上，上宝库 13)
+      boardGrid.appendChild(buildStoreCell(13, 1, p1Label + ' 宝库'));
+      for (let r = 0; r < 6; r++) {
+        // 左列 P0: 0..5 自上而下（指向下宝库 6）
+        boardGrid.appendChild(buildPitCell(r, 0, { col: 1, row: r + 2 }));
+        // 右列 P1: 12..7 自上而下（即 7..12 自下而上指向上宝库 13）
+        boardGrid.appendChild(buildPitCell(12 - r, 1, { col: 2, row: r + 2 }));
+      }
+      boardGrid.appendChild(buildStoreCell(6, 0, p0Label + ' 宝库'));
+    }
+
+    if (state.outcome >= 0 && state.revision !== lastShownEndRev) {
+      lastShownEndRev = state.revision;
+      endTitle.textContent = state.outcome === 2 ? '势均力敌 · 平局' : (state.outcome === 0 ? '红玛瑙大捷！' : '青玉胜出！');
+      endDesc.textContent = state.lastEvent + '（宝库 ' + state.pits[6] + ' : ' + state.pits[13] + '）';
+      endOverlay.classList.add('show');
+    } else if (state.outcome < 0) {
+      endOverlay.classList.remove('show');
+    }
+  }
+
+  function applyPayload(data) {
+    if (!data || !data.fieldValues) return;
+    const fv = data.fieldValues;
+    if (fv.mancalaMode) mode = fv.mancalaMode;
+    if (fv.mancalaLocalSide !== undefined) localSide = Number(fv.mancalaLocalSide) || 0;
+    if (fv.mancalaState) {
+      try {
+        const parsed = JSON.parse(fv.mancalaState);
+        if (parsed && Array.isArray(parsed.pits) && parsed.pits.length === 14) {
+          state = parsed;
+          busy = false;
+        }
+      } catch (_) {}
+    }
+    render();
+  }
+
+  btnUndo.addEventListener('click', () => {
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_UNDO, {});
+    }
+  });
+  btnRestart.addEventListener('click', () => {
+    endOverlay.classList.remove('show');
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_RESTART, {});
+    } else {
+      state = { ...state, pits: [4,4,4,4,4,4,0,4,4,4,4,4,4,0], turn: 0, outcome: -1, lastPit: -1, lastEnd: -1, revision: state.revision + 1 };
+      render();
+    }
+  });
+  document.getElementById('btnCloseModal').addEventListener('click', () => endOverlay.classList.remove('show'));
+  document.getElementById('btnAgain').addEventListener('click', () => btnRestart.click());
+
+  window.addEventListener('resize', render);
+  if (window.LifeHub && typeof window.LifeHub.onData === 'function') {
+    window.LifeHub.onData(applyPayload);
+    const init = window.LifeHub.getData && window.LifeHub.getData();
+    if (init) applyPayload(init);
+  }
+  render();
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="mancala"></script>
+</body>
+</html>

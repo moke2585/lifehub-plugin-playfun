@@ -272,6 +272,12 @@ object PlayFunPlugin : PluginModule {
         GameCatalog.ID_ARTILLERY -> "artillery_play"
         GameCatalog.ID_LIGHTCYCLE -> "lightcycle_play"
         GameCatalog.ID_DOTSANDBOXES -> "dotsandboxes_play"
+        GameCatalog.ID_TURTLESOUP -> "turtlesoup_play"
+        GameCatalog.ID_MANCALA -> "mancala_play"
+        GameCatalog.ID_YAHTZEE -> "yahtzee_play"
+        GameCatalog.ID_LOSTCITIES -> "lostcities_play"
+        GameCatalog.ID_SPLENDOR -> "splendor_play"
+        GameCatalog.ID_CHESS -> "chess_play"
         else -> "play"
     }
 

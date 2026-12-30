@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>国际象棋</title>
+<style>
+  :root {
+    --desk: #241911;
+    --walnut-dark: #382214;
+    --walnut-mid: #5a3820;
+    --brass: #d4a853;
+    --brass-deep: #8b6220;
+    --parchment: #f6eedf;
+    --parchment-2: #ede1ca;
+    --ink: #24170d;
+    --ink-soft: #4e3926;
+    --sq-light: #f0dab5;
+    --sq-dark: #875632;
+    --sq-light-last: #e3c86b;
+    --sq-dark-last: #a8822e;
+    --sq-sel: #d19622;
+    --crimson: #b5241e;
+    --crimson-soft: #fae0dc;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--desk);
+    background-image:
+      radial-gradient(circle at 46% 32%, rgba(145, 96, 56, 0.28), transparent 68%),
+      url('../../art/textures/billiards_mahogany.webp');
+    background-size: cover;
+    color: var(--parchment);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+    gap: 8px;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  /* 顶栏 HUD */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 15px;
+    padding: 8px 12px;
+    border: 1.5px solid rgba(133, 94, 48, 0.45);
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.36);
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .brand-emblem {
+    width: 34px; height: 34px; flex-shrink: 0;
+    border-radius: 10px;
+    background: linear-gradient(145deg, #5a3820, #2f1b0e);
+    border: 1.5px solid var(--brass);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .brand-title { font-size: 16px; font-weight: 800; color: var(--ink); line-height: 1.25; white-space: nowrap; }
+  .brand-mode { font-size: 11px; font-weight: 700; color: var(--ink-soft); line-height: 1.35; padding: 1px 0; white-space: nowrap; }
+
+  .score-strip { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .side-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px;
+    border-radius: 10px;
+    font-size: 12px; font-weight: 800;
+    line-height: 1.35;
+    border: 1.5px solid rgba(114, 79, 41, 0.28);
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .side-pill.white { background: #fffdf7; color: #24170d; }
+  .side-pill.black { background: #2c2119; color: #f8efe0; }
+  .side-pill.active {
+    border-color: #a66c16;
+    box-shadow: 0 2px 7px rgba(166, 108, 22, 0.3);
+    transform: translateY(-1px);
+  }
+  .side-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid #24170d;
+  }
+  .side-dot.w { background: #fffdf7; }
+  .side-dot.b { background: #1c1510; border-color: #e6d4b5; }
+
+  .actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .btn {
+    appearance: none;
+    border: 1.5px solid rgba(105, 71, 35, 0.42);
+    background: #fff9ef;
+    color: var(--ink);
+    font-size: 12px; font-weight: 800;
+    line-height: 1.35;
+    padding: 6px 10px;
+    border-radius: 10px;
+    min-height: 36px;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn:disabled {
+    background: #e5d8c2;
+    color: #3d2e1f;
+    border-color: rgba(96, 68, 39, 0.28);
+    opacity: 1;
+    cursor: default;
+  }
+  .btn.primary {
+    background: linear-gradient(180deg, #9b2c22, #761d15);
+    color: #fff8ef;
+    border-color: #5e150e;
+  }
+
+  /* 主体容器：竖屏纵向，宽屏左右两栏 */
+  .main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* 竖屏状态条 */
+  .compact-status {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 6px 11px;
+    border: 1.5px solid rgba(133, 94, 48, 0.36);
+    flex-shrink: 0;
+  }
+  .event-msg {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.4;
+    padding: 2px 3px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .turn-badge {
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.35;
+    padding: 3px 9px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgba(90, 56, 32, 0.25);
+  }
+  .turn-badge.w { background: #fffdf7; color: #24170d; }
+  .turn-badge.b { background: #2c2119; color: #f8efe0; }
+  .turn-badge.chk { background: var(--crimson); color: #fff8f0; border-color: #7d1510; }
+  .turn-badge.done { background: #5a3820; color: #fff5e0; }
+
+  /* 棋盘舞台 */
+  .board-stage {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  /* 竖屏吃子条 */
+  .cap-strip {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #362214;
+    color: #f6eedf;
+    border: 1px solid rgba(212, 168, 83, 0.38);
+    border-radius: 10px;
+    padding: 4px 10px;
+    min-height: 30px;
+    flex-shrink: 0;
+  }
+  .cap-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: #f6eedf;
+    line-height: 1.4;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+  .cap-pieces {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    gap: 1px;
+    flex: 1;
+    min-height: 20px;
+  }
+  .cap-mini {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cap-adv {
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.35;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #d4a853;
+    color: #24170d;
+    flex-shrink: 0;
+  }
+  .cap-adv.empty {
+    background: #4e331f;
+    color: #efe1c6;
+  }
+
+  /* 胡桃木棋盘箱 */
+  .board-frame {
+    position: relative;
+    width: var(--board-size, 330px);
+    height: var(--board-size, 330px);
+    padding: 10px;
+    border-radius: 16px;
+    background: #4a2d19;
+    background-image: url('../../art/textures/quoridor_walnut.webp');
+    background-size: cover;
+    border: 2px solid #c99d4b;
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.56),
+      inset 0 1px 0 rgba(255, 232, 185, 0.35),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.45);
+    flex-shrink: 0;
+  }
+  .board-inner {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid #2a180c;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    box-shadow: inset 0 0 0 1px rgba(255, 235, 198, 0.16);
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    border: none;
+    outline: none;
+    transition: background-color 0.12s ease;
+  }
+  .sq.light { background-color: var(--sq-light); }
+  .sq.dark { background-color: var(--sq-dark); }
+  .sq.light.last { background-color: var(--sq-light-last); }
+  .sq.dark.last { background-color: var(--sq-dark-last); }
+  .sq.selected {
+    box-shadow: inset 0 0 0 3px #c27d0e;
+    background-color: #e6bf5e !important;
+  }
+  .sq.in-check {
+    background: radial-gradient(circle at 50% 50%, #e03c32 10%, #a11a14 78%) !important;
+  }
+
+  .coord-rank, .coord-file {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.25;
+    padding: 1px 3px;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .coord-rank { top: 1px; left: 2px; }
+  .coord-file { bottom: 1px; right: 2px; }
+  .sq.light .coord-rank, .sq.light .coord-file { color: #4b2f17; }
+  .sq.dark .coord-rank, .sq.dark .coord-file { color: #fff8eb; }
+
+  .piece-wrap {
+    width: 86%;
+    height: 86%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 2px rgba(20, 12, 6, 0.42));
+    transition: transform 0.14s ease;
+  }
+  .sq.selected .piece-wrap {
+    transform: translateY(-2px) scale(1.05);
+  }
+
+  /* 合法落点提示 */
+  .hint-dot {
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: rgba(34, 22, 12, 0.42);
+    border: 2px solid rgba(255, 246, 224, 0.72);
+    z-index: 3;
+    pointer-events: none;
+  }
+  .hint-ring {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 3.5px solid rgba(181, 36, 30, 0.88);
+    box-shadow: 0 0 0 1.5px rgba(255, 246, 224, 0.78);
+    z-index: 3;
+    pointer-events: none;
+  }
+  .hint-castle {
+    position: absolute;
+    width: 44%;
+    height: 44%;
+    border-radius: 50%;
+    background: rgba(155, 102, 22, 0.86);
+    border: 2px solid #fff5dc;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* 底部控制条（竖屏） */
+  .bottom-dock {
+    width: 100%;
+    max-width: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 13px;
+    padding: 6px 10px;
+    border: 1.5px solid rgba(133, 94, 48, 0.4);
+    flex-shrink: 0;
+  }
+  .dock-label {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.4;
+    padding: 2px 4px;
+  }
+  .level-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .lv-btn {
+    appearance: none;
+    border: 1.5px solid rgba(105, 71, 35, 0.36);
+    background: #fff9ef;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.35;
+    padding: 5px 10px;
+    min-height: 32px;
+    border-radius: 9px;
+    cursor: pointer;
+  }
+  .lv-btn.active {
+    background: #5a3820;
+    color: #fff6e5;
+    border-color: #3a2212;
+  }
+  .dock-note {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    line-height: 1.4;
+    padding: 2px 4px;
+  }
+
+  /* 窄屏手机顶栏两行优雅排布，防标题竖排挤压 */
+  @media (max-width: 540px) {
+    .topbar {
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      gap: 6px;
+    }
+    .brand { flex: 1 1 auto; }
+    .actions { order: 2; }
+    .score-strip {
+      order: 3;
+      width: 100%;
+      justify-content: center;
+      padding-top: 4px;
+      border-top: 1px solid rgba(133, 94, 48, 0.2);
+    }
+    .side-pill { flex: 1; justify-content: center; }
+    .btn { padding: 5px 9px; min-height: 34px; }
+  }
+
+  /* 宽屏侧栏（默认竖屏隐藏） */
+  .side-panel {
+    display: none;
+  }
+
+  @media (min-width: 820px) {
+    .app { padding: 12px 18px 14px; gap: 10px; }
+    .compact-status, .cap-strip, .bottom-dock { display: none; }
+    .main {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+    .board-stage {
+      flex: 0 0 auto;
+      width: auto;
+    }
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 310px;
+      max-height: 100%;
+      flex-shrink: 0;
+    }
+    .panel-card {
+      background: var(--parchment);
+      background-image: url('../../art/textures/turtlesoup_paper.webp');
+      background-size: 260px 260px;
+      color: var(--ink);
+      border-radius: 15px;
+      padding: 12px 14px;
+      border: 1.5px solid rgba(133, 94, 48, 0.44);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.35;
+      padding: 2px 2px;
+    }
+    .side-event {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.5;
+      background: #efe3cd;
+      border: 1px solid rgba(133, 94, 48, 0.3);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      padding: 2px 2px;
+    }
+    .tray-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: #efe3cd;
+      border: 1px solid rgba(133, 94, 48, 0.28);
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+    .tray-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.4;
+    }
+    .tray-icons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      min-height: 20px;
+      align-items: center;
+    }
+    .tray-empty {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.4;
+      padding: 2px 4px;
+    }
+    .rules-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+  }
+
+  /* 弹窗（升变 & 终局） */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 11, 6, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 18px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 340px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 18px 16px 16px;
+    border: 2px solid var(--brass);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: center;
+  }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .modal-desc {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+  .promo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .promo-btn {
+    appearance: none;
+    border: 1.5px solid rgba(114, 79, 41, 0.44);
+    background: #fff9ef;
+    color: var(--ink);
+    border-radius: 12px;
+    padding: 8px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .promo-btn:active { transform: scale(0.95); background: #f0dfbe; }
+  .promo-icon { width: 42px; height: 42px; }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .modal-actions .btn { flex: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 顶栏 HUD -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" id="brandEmblem" aria-hidden="true"></div>
+      <div class="brand-text">
+        <div class="brand-title">国际象棋</div>
+        <div class="brand-mode" id="modeText">单人 AI · 8×8 标准</div>
+      </div>
+    </div>
+
+    <div class="score-strip">
+      <div class="side-pill white active" id="pillWhite">
+        <span class="side-dot w"></span>
+        <span>白</span>
+        <span id="scoreWhite">39</span>
+      </div>
+      <div class="side-pill black" id="pillBlack">
+        <span class="side-dot b"></span>
+        <span>黑</span>
+        <span id="scoreBlack">39</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="btnFlip" type="button">翻转</button>
+      <button class="btn" id="btnUndo" type="button">悔棋</button>
+      <button class="btn primary" id="btnRestart" type="button">重开</button>
+    </div>
+  </header>
+
+  <main class="main" id="mainArea">
+    <!-- 竖屏状态栏 -->
+    <div class="compact-status">
+      <span class="event-msg" id="eventText">白方先行：点选棋子查看合法落点</span>
+      <span class="turn-badge w" id="turnBadge">白方回合</span>
+    </div>
+
+    <!-- 棋盘区 -->
+    <section class="board-stage" id="boardStage">
+      <div class="cap-strip" id="topCapStrip">
+        <span class="cap-label" id="topCapLabel">黑方吃子</span>
+        <div class="cap-pieces" id="topCapIcons"></div>
+        <span class="cap-adv empty" id="topCapAdv">均势</span>
+      </div>
+
+      <div class="board-frame" id="boardFrame">
+        <div class="board-inner" id="boardGrid" role="grid" aria-label="国际象棋棋盘"></div>
+      </div>
+
+      <div class="cap-strip" id="botCapStrip">
+        <span class="cap-label" id="botCapLabel">白方吃子</span>
+        <div class="cap-pieces" id="botCapIcons"></div>
+        <span class="cap-adv empty" id="botCapAdv">均势</span>
+      </div>
+    </section>
+
+    <!-- 竖屏底栏（难度切换 / 规则提示） -->
+    <div class="bottom-dock" id="bottomDock">
+      <span class="dock-label" id="dockLabel">AI 难度</span>
+      <div class="level-group" id="dockLevelGroup">
+        <button class="lv-btn" data-lv="0" type="button">休闲</button>
+        <button class="lv-btn active" data-lv="1" type="button">标准</button>
+        <button class="lv-btn" data-lv="2" type="button">进阶</button>
+      </div>
+      <span class="dock-note" id="dockMoveInfo">第 1 回合</span>
+    </div>
+
+    <!-- 宽屏右侧手账面板 -->
+    <aside class="side-panel">
+      <div class="panel-card">
+        <div class="card-head">
+          <span class="card-title">对局态势</span>
+          <span class="turn-badge w" id="sideTurnBadge">白方回合</span>
+        </div>
+        <div class="side-event" id="sideEventText">白方先行：点选棋子查看合法落点</div>
+        <div class="meta-row">
+          <span id="sideMoveNum">第 1 回合</span>
+          <span id="sideLastSan">尚无着法</span>
+        </div>
+      </div>
+
+      <div class="panel-card" id="sideLevelCard">
+        <div class="card-head">
+          <span class="card-title">AI 棋力调节</span>
+          <span class="dock-note" id="sideLevelDesc">2 层前瞻</span>
+        </div>
+        <div class="level-group" id="sideLevelGroup">
+          <button class="lv-btn" data-lv="0" type="button" style="flex:1">休闲</button>
+          <button class="lv-btn active" data-lv="1" type="button" style="flex:1">标准</button>
+          <button class="lv-btn" data-lv="2" type="button" style="flex:1">进阶</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-head">
+          <span class="card-title">战果与子力</span>
+          <span class="cap-adv empty" id="sideAdvBadge">子力均势</span>
+        </div>
+        <div class="tray-row">
+          <div class="tray-head">
+            <span>白方俘获</span>
+            <span id="sideWhiteMat">子力 39</span>
+          </div>
+          <div class="tray-icons" id="sideWhiteCap"></div>
+        </div>
+        <div class="tray-row">
+          <div class="tray-head">
+            <span>黑方俘获</span>
+            <span id="sideBlackMat">子力 39</span>
+          </div>
+          <div class="tray-icons" id="sideBlackCap"></div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="card-title">完整国际象棋规则</div>
+        <ul class="rules-list">
+          <li>支持王车短/长易位、吃过路兵与兵底线四选一升变</li>
+          <li>点选己方棋子即显示所有合法落点与红环可吃目标</li>
+          <li>自动判定将军、将死、逼和、子力不足与 50 回合和棋</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- 兵底线升变弹窗 -->
+<div class="overlay" id="promoOverlay">
+  <div class="modal">
+    <div class="modal-title">兵抵底线 · 选择升变</div>
+    <div class="modal-desc">请选择要升变为哪种棋子：</div>
+    <div class="promo-grid" id="promoGrid"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelPromo" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 终局弹窗 -->
+<div class="overlay" id="endOverlay">
+  <div class="modal">
+    <div class="modal-title" id="endTitle">对局结束</div>
+    <div class="modal-desc" id="endDesc"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnCloseEnd" type="button">查看棋盘</button>
+      <button class="btn primary" id="btnAgain" type="button">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const ACTION_TAP = 'com.lifehub.plugin.playfun.tap';
+  const ACTION_UNDO = 'com.lifehub.plugin.playfun.undo';
+  const ACTION_RESTART = 'com.lifehub.plugin.playfun.restart';
+  const INIT_BOARD = 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR';
+
+  // 经典 Staunton 矢量 SVG 棋子（12 枚，象牙白 + 乌木黑，高对比度描边）
+  function pieceSvg(ch) {
+    const isW = ch === ch.toUpperCase();
+    const t = ch.toUpperCase();
+    const fill = isW ? '#fffaf0' : '#241c17';
+    const fill2 = isW ? '#e9dcc4' : '#3a2e26';
+    const stroke = isW ? '#23170d' : '#e8d7ba';
+    const inner = isW ? '#4f3926' : '#e8d7ba';
+
+    if (t === 'K') {
+      return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+        '<path d="M22.5 11.63V6M20 8h5" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"/>' +
+        '<path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" fill="none" stroke="' + inner + '" stroke-width="1.35"/>' +
+        '</svg>';
+    }
+    if (t === 'Q') {
+      return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+        '<circle cx="6" cy="12" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="14" cy="9" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="22.5" cy="8" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="31" cy="9" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<circle cx="39" cy="12" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.4"/>' +
+        '<path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" fill="' + fill2 + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="' + inner + '" stroke-width="1.35"/>' +
+        '</svg>';
+    }
+    if (t === 'R') {
+      return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+        '<path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M34 14l-3 3H14l-3-3" fill="' + fill2 + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M31 17v12.5H14V17" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"/>' +
+        '<path d="M31 29.5l1.5 2.5h-20l1.5-2.5" fill="' + fill2 + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M14 17h17M14 29.5h17" fill="none" stroke="' + inner + '" stroke-width="1.3"/>' +
+        '</svg>';
+    }
+    if (t === 'B') {
+      return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+        '<path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z" fill="' + fill2 + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="22.5" cy="8" r="2.5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5"/>' +
+        '<path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none" stroke="' + inner + '" stroke-width="1.45" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+    if (t === 'N') {
+      return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+        '<path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.99-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.99 2.5-3c1 0 1 3 1 3" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="15" cy="15.5" r="1.2" fill="' + inner + '"/>' +
+        '<path d="M9.5 25.5a.8.8 0 1 0 1.4.8" fill="none" stroke="' + inner + '" stroke-width="1.3"/>' +
+        '<path d="M15 39h23" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+    // Pawn
+    return '<svg viewBox="0 0 45 45" width="100%" height="100%">' +
+      '<path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M15 36.5h15" fill="none" stroke="' + inner + '" stroke-width="1.35" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  // 状态
+  let state = {
+    board: INIT_BOARD,
+    turn: 0,
+    castling: 'KQkq',
+    ep: -1,
+    hm: 0,
+    fm: 1,
+    lv: 1,
+    outcome: -1,
+    endReason: '',
+    inCheck: false,
+    lastFrom: -1,
+    lastTo: -1,
+    lastSan: '',
+    cw: '',
+    cb: '',
+    rev: 0,
+    mode: 'single',
+    localSide: 0,
+    canUndo: false,
+    event: '白方先行：点击棋子查看合法落点，支持易位、过路兵与底线升变'
+  };
+
+  let flipped = false;
+  let userFlipped = false;
+  let selectedSq = -1;
+  let pendingPromo = null; // { from, to }
+  let lastShownEndRev = -1;
+  let busy = false;
+
+  // DOM
+  const brandEmblem = document.getElementById('brandEmblem');
+  brandEmblem.innerHTML = pieceSvg('N');
+  const modeText = document.getElementById('modeText');
+  const pillWhite = document.getElementById('pillWhite');
+  const pillBlack = document.getElementById('pillBlack');
+  const scoreWhite = document.getElementById('scoreWhite');
+  const scoreBlack = document.getElementById('scoreBlack');
+  const btnFlip = document.getElementById('btnFlip');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnRestart = document.getElementById('btnRestart');
+  const eventText = document.getElementById('eventText');
+  const turnBadge = document.getElementById('turnBadge');
+  const boardStage = document.getElementById('boardStage');
+  const boardFrame = document.getElementById('boardFrame');
+  const boardGrid = document.getElementById('boardGrid');
+  const topCapLabel = document.getElementById('topCapLabel');
+  const topCapIcons = document.getElementById('topCapIcons');
+  const topCapAdv = document.getElementById('topCapAdv');
+  const botCapLabel = document.getElementById('botCapLabel');
+  const botCapIcons = document.getElementById('botCapIcons');
+  const botCapAdv = document.getElementById('botCapAdv');
+  const dockLabel = document.getElementById('dockLabel');
+  const dockLevelGroup = document.getElementById('dockLevelGroup');
+  const dockMoveInfo = document.getElementById('dockMoveInfo');
+  const sideTurnBadge = document.getElementById('sideTurnBadge');
+  const sideEventText = document.getElementById('sideEventText');
+  const sideMoveNum = document.getElementById('sideMoveNum');
+  const sideLastSan = document.getElementById('sideLastSan');
+  const sideLevelCard = document.getElementById('sideLevelCard');
+  const sideLevelDesc = document.getElementById('sideLevelDesc');
+  const sideLevelGroup = document.getElementById('sideLevelGroup');
+  const sideAdvBadge = document.getElementById('sideAdvBadge');
+  const sideWhiteMat = document.getElementById('sideWhiteMat');
+  const sideBlackMat = document.getElementById('sideBlackMat');
+  const sideWhiteCap = document.getElementById('sideWhiteCap');
+  const sideBlackCap = document.getElementById('sideBlackCap');
+  const promoOverlay = document.getElementById('promoOverlay');
+  const promoGrid = document.getElementById('promoGrid');
+  const endOverlay = document.getElementById('endOverlay');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  // ==================== 轻量前端走法计算（与 Kotlin 引擎一致） ====================
+  const KNIGHT_D = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  const BISHOP_D = [[-1,-1],[-1,1],[1,-1],[1,1]];
+  const ROOK_D = [[-1,0],[1,0],[0,-1],[0,1]];
+  const QUEEN_D = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+
+  function sideOf(ch) { return ch === ch.toUpperCase() ? 0 : 1; }
+
+  function materialOf(boardStr, side) {
+    let s = 0;
+    for (let i = 0; i < 64; i++) {
+      const ch = boardStr[i];
+      if (ch === '.' || sideOf(ch) !== side) continue;
+      const t = ch.toUpperCase();
+      if (t === 'P') s += 1;
+      else if (t === 'N' || t === 'B') s += 3;
+      else if (t === 'R') s += 5;
+      else if (t === 'Q') s += 9;
+    }
+    return s;
+  }
+
+  function isAttacked(arr, sq, bySide) {
+    const r = (sq / 8) | 0, c = sq % 8;
+    const pr = bySide === 0 ? r + 1 : r - 1;
+    const pc = bySide === 0 ? 'P' : 'p';
+    if (pr >= 0 && pr < 8) {
+      if (c > 0 && arr[pr * 8 + c - 1] === pc) return true;
+      if (c < 7 && arr[pr * 8 + c + 1] === pc) return true;
+    }
+    const nc = bySide === 0 ? 'N' : 'n';
+    for (const [dr, dc] of KNIGHT_D) {
+      const nr = r + dr, ncc = c + dc;
+      if (nr >= 0 && nr < 8 && ncc >= 0 && ncc < 8 && arr[nr * 8 + ncc] === nc) return true;
+    }
+    const kc = bySide === 0 ? 'K' : 'k';
+    for (const [dr, dc] of QUEEN_D) {
+      const nr = r + dr, ncc = c + dc;
+      if (nr >= 0 && nr < 8 && ncc >= 0 && ncc < 8 && arr[nr * 8 + ncc] === kc) return true;
+    }
+    const bc = bySide === 0 ? 'B' : 'b', qc = bySide === 0 ? 'Q' : 'q';
+    for (const [dr, dc] of BISHOP_D) {
+      let nr = r + dr, ncc = c + dc;
+      while (nr >= 0 && nr < 8 && ncc >= 0 && ncc < 8) {
+        const ch = arr[nr * 8 + ncc];
+        if (ch !== '.') { if (ch === bc || ch === qc) return true; break; }
+        nr += dr; ncc += dc;
+      }
+    }
+    const rc = bySide === 0 ? 'R' : 'r';
+    for (const [dr, dc] of ROOK_D) {
+      let nr = r + dr, ncc = c + dc;
+      while (nr >= 0 && nr < 8 && ncc >= 0 && ncc < 8) {
+        const ch = arr[nr * 8 + ncc];
+        if (ch !== '.') { if (ch === rc || ch === qc) return true; break; }
+        nr += dr; ncc += dc;
+      }
+    }
+    return false;
+  }
+
+  function kingInCheck(arr, side) {
+    const k = side === 0 ? 'K' : 'k';
+    const idx = arr.indexOf(k);
+    return idx < 0 ? true : isAttacked(arr, idx, 1 - side);
+  }
+
+  function simMove(arr, m, side, ep) {
+    const n = arr.slice();
+    const p = n[m.from], t = p.toUpperCase();
+    const fr = (m.from / 8) | 0, fc = m.from % 8;
+    const tr = (m.to / 8) | 0, tc = m.to % 8;
+    if (t === 'P' && m.to === ep && n[m.to] === '.') n[fr * 8 + tc] = '.';
+    if (t === 'K' && Math.abs(tc - fc) === 2) {
+      if (tc === 6) { n[fr * 8 + 5] = n[fr * 8 + 7]; n[fr * 8 + 7] = '.'; }
+      else if (tc === 2) { n[fr * 8 + 3] = n[fr * 8 + 0]; n[fr * 8 + 0] = '.'; }
+    }
+    n[m.from] = '.';
+    n[m.to] = (t === 'P' && (tr === 0 || tr === 7)) ? (side === 0 ? (m.promo || 'Q').toUpperCase() : (m.promo || 'q').toLowerCase()) : p;
+    return n;
+  }
+
+  function legalMovesFrom(fromIdx) {
+    if (state.outcome >= 0) return [];
+    const arr = state.board.split('');
+    const ch = arr[fromIdx];
+    if (!ch || ch === '.' || sideOf(ch) !== state.turn) return [];
+    const side = state.turn;
+    const r = (fromIdx / 8) | 0, c = fromIdx % 8;
+    const t = ch.toUpperCase();
+    const pseudo = [];
+    if (t === 'P') {
+      const dir = side === 0 ? -1 : 1;
+      const startR = side === 0 ? 6 : 1;
+      const promoR = side === 0 ? 0 : 7;
+      const nr = r + dir;
+      if (nr >= 0 && nr < 8) {
+        const fwd = nr * 8 + c;
+        if (arr[fwd] === '.') {
+          pseudo.push({ from: fromIdx, to: fwd, promo: nr === promoR });
+          if (r === startR && arr[(r + dir * 2) * 8 + c] === '.') {
+            pseudo.push({ from: fromIdx, to: (r + dir * 2) * 8 + c });
+          }
+        }
+        for (const dc of [-1, 1]) {
+          const nc = c + dc;
+          if (nc < 0 || nc > 7) continue;
+          const cap = nr * 8 + nc;
+          if ((arr[cap] !== '.' && sideOf(arr[cap]) !== side) || cap === state.ep) {
+            pseudo.push({ from: fromIdx, to: cap, capture: true, promo: nr === promoR });
+          }
+        }
+      }
+    } else if (t === 'N') {
+      for (const [dr, dc] of KNIGHT_D) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const to = nr * 8 + nc;
+          if (arr[to] === '.' || sideOf(arr[to]) !== side) pseudo.push({ from: fromIdx, to, capture: arr[to] !== '.' });
+        }
+      }
+    } else if (t === 'B' || t === 'R' || t === 'Q') {
+      const dirs = t === 'B' ? BISHOP_D : (t === 'R' ? ROOK_D : QUEEN_D);
+      for (const [dr, dc] of dirs) {
+        let nr = r + dr, nc = c + dc;
+        while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const to = nr * 8 + nc;
+          if (arr[to] === '.') { pseudo.push({ from: fromIdx, to }); }
+          else { if (sideOf(arr[to]) !== side) pseudo.push({ from: fromIdx, to, capture: true }); break; }
+          nr += dr; nc += dc;
+        }
+      }
+    } else if (t === 'K') {
+      for (const [dr, dc] of QUEEN_D) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const to = nr * 8 + nc;
+          if (arr[to] === '.' || sideOf(arr[to]) !== side) pseudo.push({ from: fromIdx, to, capture: arr[to] !== '.' });
+        }
+      }
+      const enemy = 1 - side;
+      if (side === 0 && fromIdx === 60 && !isAttacked(arr, 60, enemy)) {
+        if (state.castling.includes('K') && arr[63] === 'R' && arr[61] === '.' && arr[62] === '.' && !isAttacked(arr, 61, enemy) && !isAttacked(arr, 62, enemy)) {
+          pseudo.push({ from: 60, to: 62, castle: true });
+        }
+        if (state.castling.includes('Q') && arr[56] === 'R' && arr[57] === '.' && arr[58] === '.' && arr[59] === '.' && !isAttacked(arr, 59, enemy) && !isAttacked(arr, 58, enemy)) {
+          pseudo.push({ from: 60, to: 58, castle: true });
+        }
+      } else if (side === 1 && fromIdx === 4 && !isAttacked(arr, 4, enemy)) {
+        if (state.castling.includes('k') && arr[7] === 'r' && arr[5] === '.' && arr[6] === '.' && !isAttacked(arr, 5, enemy) && !isAttacked(arr, 6, enemy)) {
+          pseudo.push({ from: 4, to: 6, castle: true });
+        }
+        if (state.castling.includes('q') && arr[0] === 'r' && arr[1] === '.' && arr[2] === '.' && arr[3] === '.' && !isAttacked(arr, 3, enemy) && !isAttacked(arr, 2, enemy)) {
+          pseudo.push({ from: 4, to: 2, castle: true });
+        }
+      }
+    }
+    return pseudo.filter(m => !kingInCheck(simMove(arr, m, side, state.ep), side));
+  }
+
+  function canInteractNow() {
+    if (busy || state.outcome >= 0) return false;
+    if (state.mode === 'single') return state.turn === 0;
+    if (state.mode === 'lan_2p') return state.turn === state.localSide;
+    return true;
+  }
+
+  function sendMove(from, to, promo) {
+    selectedSq = -1;
+    pendingPromo = null;
+    promoOverlay.classList.remove('show');
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      busy = true;
+      const params = { kind: 'move', from: String(from), to: String(to) };
+      if (promo) params.promo = promo;
+      window.LifeHub.callAction(ACTION_TAP, params);
+      setTimeout(() => { busy = false; }, 1200);
+    } else {
+      // 独立浏览器/审计预览降级模式：本地推进棋盘
+      const arr = state.board.split('');
+      const cap = arr[to];
+      const nextArr = simMove(arr, { from, to, promo }, state.turn, state.ep);
+      state.board = nextArr.join('');
+      if (cap !== '.') {
+        if (state.turn === 0) state.cw += cap; else state.cb += cap;
+      }
+      state.lastFrom = from;
+      state.lastTo = to;
+      state.turn = 1 - state.turn;
+      if (state.turn === 0) state.fm += 1;
+      state.inCheck = kingInCheck(nextArr, state.turn);
+      state.rev += 1;
+      state.event = (state.turn === 1 ? '白方' : '黑方') + '走子完成';
+      render();
+    }
+  }
+
+  function openPromoModal(from, to) {
+    pendingPromo = { from, to };
+    const isW = state.turn === 0;
+    const opts = [
+      { key: 'q', ch: isW ? 'Q' : 'q', name: '后' },
+      { key: 'r', ch: isW ? 'R' : 'r', name: '车' },
+      { key: 'b', ch: isW ? 'B' : 'b', name: '象' },
+      { key: 'n', ch: isW ? 'N' : 'n', name: '马' }
+    ];
+    promoGrid.innerHTML = '';
+    for (const o of opts) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'promo-btn';
+      btn.innerHTML = '<div class="promo-icon">' + pieceSvg(o.ch) + '</div><span>' + o.name + '</span>';
+      btn.addEventListener('click', () => sendMove(from, to, o.key));
+      promoGrid.appendChild(btn);
+    }
+    promoOverlay.classList.add('show');
+  }
+
+  function onSquareTap(sq) {
+    if (!canInteractNow()) return;
+    const ch = state.board[sq];
+    if (selectedSq >= 0) {
+      const moves = legalMovesFrom(selectedSq);
+      const hit = moves.find(m => m.to === sq);
+      if (hit) {
+        if (hit.promo) {
+          openPromoModal(hit.from, hit.to);
+        } else {
+          sendMove(hit.from, hit.to, null);
+        }
+        return;
+      }
+      if (sq === selectedSq) {
+        selectedSq = -1;
+        renderBoard();
+        return;
+      }
+    }
+    if (ch !== '.' && sideOf(ch) === state.turn) {
+      selectedSq = sq;
+      renderBoard();
+    } else if (selectedSq >= 0) {
+      selectedSq = -1;
+      renderBoard();
+    }
+  }
+
+  // ==================== 尺寸自适应 ====================
+  function resizeBoard() {
+    const wide = window.innerWidth >= 820;
+    const stageRect = boardStage.getBoundingClientRect();
+    let maxW = stageRect.width - 6;
+    let maxH = stageRect.height - (wide ? 8 : 76);
+    if (wide) {
+      maxW = Math.min(window.innerWidth - 370, 680);
+      maxH = Math.min(window.innerHeight - 96, 680);
+    } else {
+      maxW = Math.min(window.innerWidth - 24, 700);
+      maxH = Math.max(240, maxH);
+    }
+    const size = Math.max(240, Math.floor(Math.min(maxW, maxH)));
+    boardFrame.style.setProperty('--board-size', size + 'px');
+  }
+
+  // ==================== 渲染 ====================
+  function renderCaptured(container, str) {
+    container.innerHTML = '';
+    if (!str) {
+      if (container === sideWhiteCap || container === sideBlackCap) {
+        container.innerHTML = '<span class="tray-empty">尚未俘获棋子</span>';
+      }
+      return;
+    }
+    for (let i = 0; i < str.length; i++) {
+      const span = document.createElement('span');
+      span.className = 'cap-mini';
+      span.innerHTML = pieceSvg(str[i]);
+      container.appendChild(span);
+    }
+  }
+
+  function renderBoard() {
+    const legal = selectedSq >= 0 ? legalMovesFrom(selectedSq) : [];
+    const legalMap = new Map();
+    for (const m of legal) legalMap.set(m.to, m);
+    const checkKingChar = state.inCheck ? (state.turn === 0 ? 'K' : 'k') : '';
+
+    boardGrid.innerHTML = '';
+    for (let vr = 0; vr < 8; vr++) {
+      for (let vc = 0; vc < 8; vc++) {
+        const r = flipped ? 7 - vr : vr;
+        const c = flipped ? 7 - vc : vc;
+        const sq = r * 8 + c;
+        const ch = state.board[sq];
+        const isLight = ((r + c) & 1) === 0;
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'sq ' + (isLight ? 'light' : 'dark');
+        if (sq === state.lastFrom || sq === state.lastTo) cell.classList.add('last');
+        if (sq === selectedSq) cell.classList.add('selected');
+        if (checkKingChar && ch === checkKingChar) cell.classList.add('in-check');
+        cell.setAttribute('aria-label', String.fromCharCode(97 + c) + (8 - r));
+
+        if (vc === 0) {
+          const rk = document.createElement('span');
+          rk.className = 'coord-rank';
+          rk.textContent = String(8 - r);
+          cell.appendChild(rk);
+        }
+        if (vr === 7) {
+          const fl = document.createElement('span');
+          fl.className = 'coord-file';
+          fl.textContent = String.fromCharCode(97 + c);
+          cell.appendChild(fl);
+        }
+
+        if (ch !== '.') {
+          const wrap = document.createElement('div');
+          wrap.className = 'piece-wrap';
+          wrap.innerHTML = pieceSvg(ch);
+          cell.appendChild(wrap);
+        }
+
+        const lm = legalMap.get(sq);
+        if (lm) {
+          const ind = document.createElement('span');
+          if (lm.castle) ind.className = 'hint-castle';
+          else if (lm.capture) ind.className = 'hint-ring';
+          else ind.className = 'hint-dot';
+          cell.appendChild(ind);
+        }
+
+        cell.addEventListener('click', () => onSquareTap(sq));
+        boardGrid.appendChild(cell);
+      }
+    }
+  }
+
+  function render() {
+    resizeBoard();
+
+    const wMat = materialOf(state.board, 0);
+    const bMat = materialOf(state.board, 1);
+    const diff = wMat - bMat;
+
+    const modeName = state.mode === 'local_2p' ? '同屏双人 · 8×8 标准'
+      : (state.mode === 'lan_2p' ? (state.localSide === 0 ? '热点联机 · 你执白' : '热点联机 · 你执黑') : '单人 AI · 8×8 标准');
+    modeText.textContent = modeName;
+
+    scoreWhite.textContent = String(wMat);
+    scoreBlack.textContent = String(bMat);
+    pillWhite.classList.toggle('active', state.outcome < 0 && state.turn === 0);
+    pillBlack.classList.toggle('active', state.outcome < 0 && state.turn === 1);
+
+    eventText.textContent = state.event;
+    sideEventText.textContent = state.event;
+    dockMoveInfo.textContent = '第 ' + state.fm + ' 回合';
+    sideMoveNum.textContent = '第 ' + state.fm + ' 回合';
+    sideLastSan.textContent = state.lastSan ? ('上步：' + state.lastSan) : '尚无着法';
+
+    const badgeCls = state.outcome >= 0 ? 'done' : (state.inCheck ? 'chk' : (state.turn === 0 ? 'w' : 'b'));
+    const badgeTxt = state.outcome === 0 ? '白方获胜'
+      : (state.outcome === 1 ? '黑方获胜'
+        : (state.outcome === 2 ? '双方和棋'
+          : (state.turn === 0 ? (state.inCheck ? '白方被将' : '白方回合') : (state.inCheck ? '黑方被将' : '黑方回合'))));
+    turnBadge.className = 'turn-badge ' + badgeCls;
+    turnBadge.textContent = badgeTxt;
+    sideTurnBadge.className = 'turn-badge ' + badgeCls;
+    sideTurnBadge.textContent = badgeTxt;
+
+    // 悔棋按钮状态
+    btnUndo.disabled = state.mode === 'lan_2p' || !state.canUndo;
+
+    // AI 难度切换（仅单人模式显示）
+    const isSingle = state.mode === 'single';
+    dockLevelGroup.style.display = isSingle ? 'flex' : 'none';
+    dockLabel.textContent = isSingle ? 'AI 难度' : (state.mode === 'local_2p' ? '同屏对战 · 可随时翻转棋盘' : '热点联机 · 走子实时同步');
+    sideLevelCard.style.display = isSingle ? 'flex' : 'none';
+    const lvDescs = ['1 层轻松', '2 层均衡', '3 层深度'];
+    sideLevelDesc.textContent = lvDescs[state.lv] || '2 层均衡';
+    document.querySelectorAll('.lv-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.lv) === state.lv);
+    });
+
+    // 上下吃子条随翻转视角切换
+    const topIsBlack = !flipped;
+    topCapLabel.textContent = topIsBlack ? '黑方俘获' : '白方俘获';
+    botCapLabel.textContent = topIsBlack ? '白方俘获' : '黑方俘获';
+    renderCaptured(topCapIcons, topIsBlack ? state.cb : state.cw);
+    renderCaptured(botCapIcons, topIsBlack ? state.cw : state.cb);
+
+    const topAdv = topIsBlack ? -diff : diff;
+    const botAdv = -topAdv;
+    topCapAdv.textContent = topAdv > 0 ? ('+' + topAdv) : '均势';
+    topCapAdv.className = 'cap-adv' + (topAdv > 0 ? '' : ' empty');
+    botCapAdv.textContent = botAdv > 0 ? ('+' + botAdv) : '均势';
+    botCapAdv.className = 'cap-adv' + (botAdv > 0 ? '' : ' empty');
+
+    // 宽屏侧栏吃子托盘
+    sideWhiteMat.textContent = '子力 ' + wMat;
+    sideBlackMat.textContent = '子力 ' + bMat;
+    renderCaptured(sideWhiteCap, state.cw);
+    renderCaptured(sideBlackCap, state.cb);
+    if (diff > 0) {
+      sideAdvBadge.textContent = '白方 +' + diff;
+      sideAdvBadge.className = 'cap-adv';
+    } else if (diff < 0) {
+      sideAdvBadge.textContent = '黑方 +' + (-diff);
+      sideAdvBadge.className = 'cap-adv';
+    } else {
+      sideAdvBadge.textContent = '子力均势';
+      sideAdvBadge.className = 'cap-adv empty';
+    }
+
+    renderBoard();
+
+    // 终局弹窗
+    if (state.outcome >= 0 && state.rev !== lastShownEndRev) {
+      lastShownEndRev = state.rev;
+      endTitle.textContent = state.outcome === 0 ? '白方大捷！'
+        : (state.outcome === 1 ? '黑方大捷！' : '棋逢对手 · 和棋');
+      endDesc.textContent = state.event + '（共 ' + state.fm + ' 回合 · 子力 ' + wMat + ':' + bMat + '）';
+      endOverlay.classList.add('show');
+    } else if (state.outcome < 0) {
+      endOverlay.classList.remove('show');
+    }
+  }
+
+  function applyPayload(data) {
+    if (!data || !data.fieldValues) return;
+    const fv = data.fieldValues;
+    if (typeof fv.chessBoard === 'string' && fv.chessBoard.length === 64) {
+      state.board = fv.chessBoard;
+    }
+    if (typeof fv.chessEvent === 'string' && fv.chessEvent) {
+      state.event = fv.chessEvent;
+    }
+    if (typeof fv.chessMeta === 'string') {
+      try {
+        const m = JSON.parse(fv.chessMeta);
+        state.turn = Number(m.t) || 0;
+        state.castling = typeof m.c === 'string' ? m.c : '';
+        state.ep = Number.isFinite(Number(m.ep)) ? Number(m.ep) : -1;
+        state.hm = Number(m.hm) || 0;
+        state.fm = Number(m.fm) || 1;
+        state.lv = Number.isFinite(Number(m.lv)) ? Number(m.lv) : 1;
+        state.outcome = Number.isFinite(Number(m.o)) ? Number(m.o) : -1;
+        state.endReason = m.er || '';
+        state.inCheck = !!m.chk;
+        state.lastFrom = Number.isFinite(Number(m.lf)) ? Number(m.lf) : -1;
+        state.lastTo = Number.isFinite(Number(m.lt)) ? Number(m.lt) : -1;
+        state.lastSan = m.san || '';
+        state.cw = m.cw || '';
+        state.cb = m.cb || '';
+        state.rev = Number(m.rev) || 0;
+        state.mode = m.m || 'single';
+        state.localSide = Number(m.ls) || 0;
+        state.canUndo = !!m.u;
+        if (state.mode === 'lan_2p' && !userFlipped) {
+          flipped = state.localSide === 1;
+        }
+        busy = false;
+        selectedSq = -1;
+      } catch (_) {}
+    }
+    render();
+  }
+
+  // 事件绑定
+  btnFlip.addEventListener('click', () => {
+    userFlipped = true;
+    flipped = !flipped;
+    render();
+  });
+  btnUndo.addEventListener('click', () => {
+    selectedSq = -1;
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_UNDO, {});
+    }
+  });
+  btnRestart.addEventListener('click', () => {
+    selectedSq = -1;
+    pendingPromo = null;
+    promoOverlay.classList.remove('show');
+    endOverlay.classList.remove('show');
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_RESTART, {});
+    } else {
+      state.board = INIT_BOARD;
+      state.turn = 0;
+      state.castling = 'KQkq';
+      state.ep = -1;
+      state.fm = 1;
+      state.outcome = -1;
+      state.inCheck = false;
+      state.lastFrom = -1;
+      state.lastTo = -1;
+      state.cw = '';
+      state.cb = '';
+      state.rev += 1;
+      state.event = '已重新开局：白方先行';
+      render();
+    }
+  });
+  document.querySelectorAll('.lv-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const lv = Number(btn.dataset.lv);
+      if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+        window.LifeHub.callAction(ACTION_TAP, { kind: 'level', level: String(lv) });
+      } else {
+        state.lv = lv;
+        render();
+      }
+    });
+  });
+  document.getElementById('btnCancelPromo').addEventListener('click', () => {
+    pendingPromo = null;
+    promoOverlay.classList.remove('show');
+  });
+  document.getElementById('btnCloseEnd').addEventListener('click', () => endOverlay.classList.remove('show'));
+  document.getElementById('btnAgain').addEventListener('click', () => btnRestart.click());
+
+  window.addEventListener('resize', render);
+  if (window.LifeHub && typeof window.LifeHub.onData === 'function') {
+    window.LifeHub.onData(applyPayload);
+    const init = window.LifeHub.getData && window.LifeHub.getData();
+    if (init) applyPayload(init);
+  }
+  render();
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="chess"></script>
+</body>
+</html>

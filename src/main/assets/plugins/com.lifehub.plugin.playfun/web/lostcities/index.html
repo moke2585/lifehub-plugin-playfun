@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>失落之城</title>
+<style>
+  :root {
+    --desk: #2a1d13;
+    --parchment: #f5ebd8;
+    --parchment-deep: #eadbc0;
+    --ink: #271b11;
+    --ink-soft: #594533;
+    --brass: #c99a44;
+    --s0: #1b4b7a; --s0-bg: #e1edf9;
+    --s1: #15583a; --s1-bg: #dcf1e6;
+    --s2: #754607; --s2-bg: #f8ecd5;
+    --s3: #8c2119; --s3-bg: #f7dfdd;
+    --s4: #4b2b75; --s4-bg: #ebe3f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--desk);
+    background-image: url('../../art/textures/quoridor_walnut.webp');
+    background-size: 300px 300px;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", "PingFang SC", sans-serif;
+  }
+
+  .app {
+    display: flex; flex-direction: column;
+    height: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    gap: 7px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/battleline_parchment.webp');
+    background-size: 300px 300px;
+    border-radius: 14px;
+    padding: 7px 11px;
+    border: 1.5px solid rgba(133, 94, 48, 0.5);
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.36);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+    background: linear-gradient(145deg, #4f341d, #2c1b0e);
+    border: 1.5px solid var(--brass);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-title { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+  .brand-sub { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+
+  .score-strip { display: flex; align-items: center; gap: 6px; }
+  .score-pill {
+    padding: 4px 9px; border-radius: 9px;
+    font-size: 12px; font-weight: 800;
+    border: 1.5px solid transparent;
+    white-space: nowrap;
+  }
+  .score-pill.p0 { background: #f3dedb; color: #7a1c14; }
+  .score-pill.p1 { background: #dae9ee; color: #124252; }
+  .score-pill.active { border-color: #9e6b21; }
+
+  .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .btn {
+    appearance: none; border: 1.5px solid rgba(114, 79, 41, 0.38);
+    background: #fff9ef; color: var(--ink);
+    font-size: 12px; font-weight: 700;
+    padding: 5px 10px; border-radius: 9px;
+    min-height: 32px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.12s ease;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled {
+    opacity: 1;
+    background: #e5d8c2;
+    color: #3d2e1f;
+    border-color: #b5a085;
+    cursor: default;
+  }
+  .btn.primary { background: linear-gradient(180deg, #b83a2d, #8d251b); color: #fff8f0; border-color: #6b1a12; }
+  .btn.secondary { background: linear-gradient(180deg, #2e678c, #1d4a68); color: #fff; border-color: #15374e; }
+
+  /* 探险地图主桌面 */
+  .map-stage {
+    flex: 1; min-height: 0;
+    background: var(--parchment);
+    background-image: url('../../art/textures/battleline_parchment.webp');
+    background-size: 360px 360px;
+    border-radius: 18px;
+    border: 2px solid rgba(154, 112, 54, 0.56);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 2px 6px rgba(255, 248, 232, 0.7);
+    padding: 8px;
+    display: flex; flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .status-line {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(58, 38, 20, 0.08);
+    border: 1px solid rgba(114, 79, 41, 0.22);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 12px; font-weight: 700; color: var(--ink);
+    flex-shrink: 0;
+  }
+  .deck-pill {
+    background: #3d2614; color: #f7ebd2;
+    font-size: 11px; font-weight: 800;
+    padding: 3px 9px; border-radius: 999px;
+    white-space: nowrap; flex-shrink: 0;
+    border: 1px solid var(--brass);
+  }
+  .deck-pill.clickable {
+    background: linear-gradient(180deg, #b83a2d, #8d251b);
+    color: #fff; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(184, 58, 45, 0.35);
+  }
+
+  /* 5 条远征路线列 */
+  .lanes {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .lane {
+    display: flex; flex-direction: column;
+    background: rgba(255, 252, 244, 0.65);
+    border: 1.5px solid rgba(114, 86, 52, 0.22);
+    border-radius: 12px;
+    padding: 5px 4px;
+    gap: 4px;
+    min-height: 0;
+  }
+  .lane-head {
+    text-align: center;
+    font-size: 11px; font-weight: 800;
+    padding: 3px 4px;
+    border-radius: 7px;
+    color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .lane-head.s0 { background: var(--s0); }
+  .lane-head.s1 { background: var(--s1); }
+  .lane-head.s2 { background: var(--s2); }
+  .lane-head.s3 { background: var(--s3); }
+  .lane-head.s4 { background: var(--s4); }
+  .lane-pts {
+    font-size: 10px; font-weight: 900;
+    background: rgba(0, 0, 0, 0.25);
+    padding: 1px 5px; border-radius: 999px;
+  }
+
+  .exp-stack {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+    padding: 2px;
+    border-radius: 8px;
+    background: rgba(42, 28, 16, 0.04);
+  }
+  .exp-stack.opp { justify-content: flex-start; }
+  .exp-stack.me { justify-content: flex-end; }
+  .exp-empty {
+    margin: auto;
+    font-size: 10px; font-weight: 700; color: #524130;
+    text-align: center;
+  }
+
+  .mini-card {
+    font-size: 11px; font-weight: 800;
+    border-radius: 6px;
+    padding: 2px 5px;
+    text-align: center;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    line-height: 1.25;
+  }
+  .mini-card.s0 { background: var(--s0-bg); color: #163d66; }
+  .mini-card.s1 { background: var(--s1-bg); color: #124a30; }
+  .mini-card.s2 { background: var(--s2-bg); color: #6b4106; }
+  .mini-card.s3 { background: var(--s3-bg); color: #751912; }
+  .mini-card.s4 { background: var(--s4-bg); color: #3c2161; }
+  .mini-card.wager { font-style: italic; border-style: dashed; }
+
+  /* 中央弃牌格 */
+  .disc-slot {
+    appearance: none;
+    width: 100%;
+    min-height: 36px;
+    border-radius: 8px;
+    border: 1.5px dashed rgba(114, 86, 52, 0.38);
+    background: rgba(232, 218, 192, 0.65);
+    color: #54412e;
+    font-size: 11px; font-weight: 800;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 2px;
+    cursor: default;
+    flex-shrink: 0;
+  }
+  .disc-slot.drawable {
+    cursor: pointer;
+    border-style: solid;
+    border-color: #b83a2d;
+    background: #fff4df;
+    color: #7c1d15;
+    box-shadow: 0 2px 7px rgba(184, 58, 45, 0.25);
+  }
+  .disc-slot-cnt { font-size: 9px; font-weight: 700; opacity: 0.85; }
+
+  /* 底部手牌抽屉 */
+  .hand-dock {
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 240px 240px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(133, 94, 48, 0.52);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+    padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+    flex-shrink: 0;
+  }
+  .hand-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hand-tip { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+  .hand-actions { display: flex; align-items: center; gap: 6px; }
+
+  .hand-cards {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .hcard {
+    appearance: none;
+    border-radius: 10px;
+    padding: 7px 3px 6px;
+    min-height: 60px;
+    border: 1.5px solid transparent;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    position: relative;
+  }
+  .hcard.s0 { background: var(--s0-bg); color: #0e2c4a; border-color: #9abce0; }
+  .hcard.s1 { background: var(--s1-bg); color: #0b3320; border-color: #8cc9aa; }
+  .hcard.s2 { background: var(--s2-bg); color: #3d2202; border-color: #d9b87a; }
+  .hcard.s3 { background: var(--s3-bg); color: #4d0e09; border-color: #dfa09a; }
+  .hcard.s4 { background: var(--s4-bg); color: #24103d; border-color: #b69fd9; }
+  .hcard.selected {
+    transform: translateY(-6px);
+    border-color: #271b11;
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.28);
+  }
+  .hcard:disabled { opacity: 0.68; cursor: default; }
+  .hcard-suit { font-size: 11px; font-weight: 800; line-height: 1.35; padding: 2px 3px; }
+  .hcard-val { font-size: 18px; font-weight: 900; line-height: 1.1; }
+  .hcard-tag { font-size: 9px; font-weight: 800; opacity: 0.85; }
+
+  @media (max-width: 520px) {
+    .app { padding: max(6px, env(safe-area-inset-top)) 7px max(8px, env(safe-area-inset-bottom)); gap: 5px; }
+    .topbar { padding: 6px 8px; flex-wrap: wrap; }
+    .lane-head { flex-direction: column; gap: 1px; font-size: 10px; padding: 3px 2px; }
+    .hcard { min-height: 56px; padding: 7px 2px 6px; }
+    .hcard-val { font-size: 15px; }
+    .hcard-suit { font-size: 10px; color: #16100a; }
+  }
+
+  /* 遮屏与终局弹窗 */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(24, 15, 8, 0.82);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 340px;
+    background: var(--parchment);
+    background-image: url('../../art/textures/turtlesoup_paper.webp');
+    background-size: 260px 260px;
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 20px;
+    border: 2px solid var(--brass);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    text-align: center;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 19px; }
+  .modal p { margin: 0 0 16px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .modal-btns { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3L20 19H4L12 3Z" stroke="#d4a853" stroke-width="1.8" fill="rgba(212,168,83,0.2)"/>
+          <circle cx="12" cy="14" r="2.2" fill="#e4be6d"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">失落之城</div>
+        <div class="brand-sub" id="modeText">单人 AI · 5 条远征路线</div>
+      </div>
+    </div>
+
+    <div class="score-strip">
+      <span class="score-pill p0" id="pillP0">你: 0</span>
+      <span class="score-pill p1" id="pillP1">AI: 0</span>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn" id="btnUndo" type="button">悔牌</button>
+      <button class="btn" id="btnRestart" type="button">新局</button>
+    </div>
+  </header>
+
+  <main class="map-stage">
+    <div class="status-line">
+      <span id="eventText">选中一张手牌出发探险或投入弃牌堆</span>
+      <button class="deck-pill" id="btnDeck" type="button">余牌 44 张</button>
+    </div>
+    <div class="lanes" id="lanesGrid"></div>
+  </main>
+
+  <section class="hand-dock">
+    <div class="hand-bar">
+      <span class="hand-tip" id="handTip">点选一张手牌，再选择「出发探险」或「弃牌」</span>
+      <div class="hand-actions">
+        <button class="btn primary" id="btnPlayCard" type="button" disabled>出发探险</button>
+        <button class="btn secondary" id="btnDiscCard" type="button" disabled>投入弃牌</button>
+      </div>
+    </div>
+    <div class="hand-cards" id="handCards"></div>
+  </section>
+</div>
+
+<div class="overlay" id="passOverlay">
+  <div class="modal">
+    <h2 id="passTitle">请交接设备</h2>
+    <p id="passDesc">轮到下一位探险家查看手牌，点击下方按钮继续。</p>
+    <div class="modal-btns">
+      <button class="btn primary" id="btnRevealHand" type="button">我已接过，显示手牌</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="modal">
+    <h2 id="endTitle">远征结束</h2>
+    <p id="endDesc"></p>
+    <div class="modal-btns">
+      <button class="btn" id="btnCloseEnd" type="button">查看终盘</button>
+      <button class="btn primary" id="btnAgain" type="button">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const ACTION_TAP = 'com.lifehub.plugin.playfun.play_tap';
+  const ACTION_UNDO = 'com.lifehub.plugin.playfun.play_undo';
+  const ACTION_RESTART = 'com.lifehub.plugin.playfun.play_restart';
+  const SUITS = ['雪山', '雨林', '沙漠', '火山', '深海'];
+
+  const modeText = document.getElementById('modeText');
+  const pillP0 = document.getElementById('pillP0');
+  const pillP1 = document.getElementById('pillP1');
+  const eventText = document.getElementById('eventText');
+  const btnDeck = document.getElementById('btnDeck');
+  const lanesGrid = document.getElementById('lanesGrid');
+  const handTip = document.getElementById('handTip');
+  const handCards = document.getElementById('handCards');
+  const btnPlayCard = document.getElementById('btnPlayCard');
+  const btnDiscCard = document.getElementById('btnDiscCard');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnRestart = document.getElementById('btnRestart');
+  const passOverlay = document.getElementById('passOverlay');
+  const passTitle = document.getElementById('passTitle');
+  const endOverlay = document.getElementById('endOverlay');
+  const endTitle = document.getElementById('endTitle');
+  const endDesc = document.getElementById('endDesc');
+
+  let state = {
+    turn: 0,
+    phase: 'play',
+    deckSize: 44,
+    justDisc: -1,
+    outcome: -1,
+    revision: 0,
+    mode: 'single',
+    localSide: 0,
+    score0: 0,
+    score1: 0,
+    e0: [[], [], [], [], []],
+    e1: [[], [], [], [], []],
+    disc: [null, null, null, null, null],
+    hand: ['0:0', '0:4', '1:2', '1:7', '2:5', '3:3', '3:9', '4:6'],
+    event: '选中一张手牌出发探险或投入弃牌堆，开启路线先扣 20 分成本！'
+  };
+  let selectedIdx = -1;
+  let lastTurnForLocal = 0;
+  let hideHandForPass = false;
+  let lastEndRev = -1;
+
+  function expScore(arr) {
+    if (!arr || arr.length === 0) return 0;
+    let w = 0, s = 0;
+    for (const v of arr) { if (v === 0) w++; else s += v; }
+    return (s - 20) * (1 + w) + (arr.length >= 8 ? 20 : 0);
+  }
+
+  function canPlayVal(arr, val) {
+    if (!arr || arr.length === 0) return true;
+    const top = arr[arr.length - 1];
+    return val === 0 ? top === 0 : val > top;
+  }
+
+  function mySide() {
+    if (state.mode === 'single') return 0;
+    if (state.mode === 'lan_2p') return state.localSide;
+    return state.turn;
+  }
+
+  function canAct() {
+    if (state.outcome >= 0 || hideHandForPass) return false;
+    if (state.mode === 'single') return state.turn === 0;
+    if (state.mode === 'lan_2p') return state.turn === state.localSide;
+    return true;
+  }
+
+  function sendTap(params) {
+    if (window.LifeHub && typeof window.LifeHub.haptic === 'function') window.LifeHub.haptic('light');
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') {
+      window.LifeHub.callAction(ACTION_TAP, params);
+    }
+  }
+
+  function render() {
+    const me = mySide();
+    const opp = 1 - me;
+    const p0Name = state.mode === 'single' ? '你' : (state.mode === 'lan_2p' ? (state.localSide === 0 ? '你' : '对手') : 'P1');
+    const p1Name = state.mode === 'single' ? 'AI' : (state.mode === 'lan_2p' ? (state.localSide === 1 ? '你' : '对手') : 'P2');
+
+    modeText.textContent = (state.mode === 'single' ? '单人 AI' : (state.mode === 'lan_2p' ? '双人热点' : '同屏双人')) + ' · 5 条路线';
+    pillP0.textContent = p0Name + ': ' + state.score0;
+    pillP1.textContent = p1Name + ': ' + state.score1;
+    pillP0.classList.toggle('active', state.outcome < 0 && state.turn === 0);
+    pillP1.classList.toggle('active', state.outcome < 0 && state.turn === 1);
+    eventText.textContent = state.event;
+
+    const act = canAct();
+    const isDraw = act && state.phase === 'draw';
+    btnDeck.textContent = isDraw ? ('点此摸牌 (' + state.deckSize + ')') : ('余牌 ' + state.deckSize + ' 张');
+    btnDeck.className = 'deck-pill' + (isDraw ? ' clickable' : '');
+    btnDeck.disabled = !isDraw;
+    btnUndo.disabled = state.mode === 'lan_2p' || state.revision === 0;
+
+    // 渲染 5 条远征列
+    lanesGrid.innerHTML = '';
+    const myExps = me === 0 ? state.e0 : state.e1;
+    const oppExps = opp === 0 ? state.e0 : state.e1;
+
+    for (let s = 0; s < 5; s++) {
+      const lane = document.createElement('div');
+      lane.className = 'lane';
+
+      const head = document.createElement('div');
+      head.className = 'lane-head s' + s;
+      const myPt = expScore(myExps[s]);
+      head.innerHTML = '<span>' + SUITS[s] + '</span><span class="lane-pts">' + (myExps[s].length ? (myPt >= 0 ? '+' + myPt : myPt) : '未开') + '</span>';
+      lane.appendChild(head);
+
+      // 对手远征列
+      const oppBox = document.createElement('div');
+      oppBox.className = 'exp-stack opp';
+      if (oppExps[s].length === 0) {
+        const em = document.createElement('div');
+        em.className = 'exp-empty';
+        em.textContent = (opp === 0 ? p0Name : p1Name) + ' 未启程';
+        oppBox.appendChild(em);
+      } else {
+        oppExps[s].forEach((v) => {
+          const mc = document.createElement('div');
+          mc.className = 'mini-card s' + s + (v === 0 ? ' wager' : '');
+          mc.textContent = v === 0 ? '×2 投资' : String(v);
+          oppBox.appendChild(mc);
+        });
+      }
+      lane.appendChild(oppBox);
+
+      // 中央弃牌格
+      const dInfo = state.disc[s];
+      const canDrawDisc = isDraw && dInfo && s !== state.justDisc;
+      const dBtn = document.createElement('button');
+      dBtn.type = 'button';
+      dBtn.className = 'disc-slot' + (canDrawDisc ? ' drawable' : '');
+      dBtn.disabled = !canDrawDisc;
+      if (dInfo) {
+        dBtn.innerHTML = '<span>弃 ' + (dInfo.top === 0 ? '×2' : dInfo.top) + '</span><span class="disc-slot-cnt">' + (canDrawDisc ? '点此捡回' : (dInfo.count + '张')) + '</span>';
+      } else {
+        dBtn.textContent = '空弃牌';
+      }
+      if (canDrawDisc) {
+        dBtn.addEventListener('click', () => sendTap({ kind: 'draw', src: String(s) }));
+      }
+      lane.appendChild(dBtn);
+
+      // 己方远征列
+      const meBox = document.createElement('div');
+      meBox.className = 'exp-stack me';
+      if (myExps[s].length === 0) {
+        const em = document.createElement('div');
+        em.className = 'exp-empty';
+        em.textContent = (me === 0 ? p0Name : p1Name) + ' 待出发';
+        meBox.appendChild(em);
+      } else {
+        myExps[s].forEach((v) => {
+          const mc = document.createElement('div');
+          mc.className = 'mini-card s' + s + (v === 0 ? ' wager' : '');
+          mc.textContent = v === 0 ? '×2 投资' : String(v);
+          meBox.appendChild(mc);
+        });
+      }
+      lane.appendChild(meBox);
+      lanesGrid.appendChild(lane);
+    }
+
+    // 渲染手牌
+    if (selectedIdx >= state.hand.length) selectedIdx = -1;
+    handCards.innerHTML = '';
+    const isPlay = act && state.phase === 'play';
+
+    state.hand.forEach((card, idx) => {
+      const parts = card.split(':');
+      const s = Number(parts[0]);
+      const v = Number(parts[1]);
+      const playable = canPlayVal(myExps[s], v);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hcard s' + s + (selectedIdx === idx ? ' selected' : '');
+      btn.disabled = !isPlay;
+      btn.innerHTML =
+        '<span class="hcard-suit">' + SUITS[s] + '</span>' +
+        '<span class="hcard-val">' + (v === 0 ? '×2' : v) + '</span>' +
+        '<span class="hcard-tag">' + (playable ? '可出' : '仅弃') + '</span>';
+      if (isPlay) {
+        btn.addEventListener('click', () => {
+          selectedIdx = selectedIdx === idx ? -1 : idx;
+          render();
+        });
+      }
+      handCards.appendChild(btn);
+    });
+
+    if (isDraw) {
+      handTip.textContent = '摸牌阶段：点右上角「余牌」摸牌，或点亮起的中央弃牌捡回';
+      btnPlayCard.disabled = true;
+      btnDiscCard.disabled = true;
+    } else if (!act) {
+      handTip.textContent = state.outcome >= 0 ? '本局已结束' : '等待对手行动...';
+      btnPlayCard.disabled = true;
+      btnDiscCard.disabled = true;
+    } else if (selectedIdx >= 0 && state.hand[selectedIdx]) {
+      const [s, v] = state.hand[selectedIdx].split(':').map(Number);
+      const okPlay = canPlayVal(myExps[s], v);
+      handTip.textContent = '已选：' + SUITS[s] + (v === 0 ? '投资卡 ×2' : (' ' + v + ' 点')) + (okPlay ? '' : '（低于已出牌，仅可弃置）');
+      btnPlayCard.disabled = !okPlay;
+      btnDiscCard.disabled = false;
+    } else {
+      handTip.textContent = '点选下方 1 张手牌，再选择「出发探险」或「投入弃牌」';
+      btnPlayCard.disabled = true;
+      btnDiscCard.disabled = true;
+    }
+
+    passOverlay.classList.toggle('show', hideHandForPass);
+    if (state.outcome >= 0 && state.revision !== lastEndRev) {
+      lastEndRev = state.revision;
+      endTitle.textContent = state.outcome === 2 ? '远征平局' : (state.outcome === 0 ? p0Name + ' 胜出！' : p1Name + ' 胜出！');
+      endDesc.textContent = state.event;
+      endOverlay.classList.add('show');
+    } else if (state.outcome < 0) {
+      endOverlay.classList.remove('show');
+    }
+  }
+
+  function parseExps(str) {
+    const parts = (str || ';;;;').split(';');
+    return [0, 1, 2, 3, 4].map((i) => (parts[i] ? parts[i].split(',').filter(Boolean).map(Number) : []));
+  }
+  function parseDisc(str) {
+    const parts = (str || ';;;;').split(';');
+    return [0, 1, 2, 3, 4].map((i) => {
+      if (!parts[i]) return null;
+      const [c, t] = parts[i].split(':').map(Number);
+      return { count: c, top: t };
+    });
+  }
+
+  function applyPayload(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.lc_meta) return;
+    const fv = data.fieldValues;
+    const m = fv.lc_meta.split(',');
+    const nextTurn = Number(m[0]) || 0;
+    const nextMode = m[6] || 'single';
+    if (nextMode === 'local_2p' && nextTurn !== lastTurnForLocal && Number(m[4]) < 0) {
+      hideHandForPass = true;
+      passTitle.textContent = '请交接给 ' + (nextTurn === 0 ? '探险家 1' : '探险家 2');
+    }
+    lastTurnForLocal = nextTurn;
+    state = {
+      turn: nextTurn,
+      phase: m[1] || 'play',
+      deckSize: Number(m[2]) || 0,
+      justDisc: Number(m[3]),
+      outcome: Number(m[4]),
+      revision: Number(m[5]) || 0,
+      mode: nextMode,
+      localSide: Number(m[7]) || 0,
+      score0: Number(m[8]) || 0,
+      score1: Number(m[9]) || 0,
+      e0: parseExps(fv.lc_e0),
+      e1: parseExps(fv.lc_e1),
+      disc: parseDisc(fv.lc_disc),
+      hand: (fv.lc_hand || '').split(',').filter(Boolean),
+      event: fv.lc_event || ''
+    };
+    selectedIdx = -1;
+    render();
+  }
+
+  btnPlayCard.addEventListener('click', () => {
+    if (selectedIdx < 0 || !state.hand[selectedIdx]) return;
+    sendTap({ kind: 'play', card: state.hand[selectedIdx] });
+    selectedIdx = -1;
+  });
+  btnDiscCard.addEventListener('click', () => {
+    if (selectedIdx < 0 || !state.hand[selectedIdx]) return;
+    sendTap({ kind: 'disc', card: state.hand[selectedIdx] });
+    selectedIdx = -1;
+  });
+  btnDeck.addEventListener('click', () => {
+    if (!btnDeck.disabled) sendTap({ kind: 'draw', src: 'deck' });
+  });
+  btnUndo.addEventListener('click', () => {
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') window.LifeHub.callAction(ACTION_UNDO, {});
+  });
+  btnRestart.addEventListener('click', () => {
+    endOverlay.classList.remove('show');
+    hideHandForPass = false;
+    if (window.LifeHub && typeof window.LifeHub.callAction === 'function') window.LifeHub.callAction(ACTION_RESTART, {});
+  });
+  document.getElementById('btnRevealHand').addEventListener('click', () => {
+    hideHandForPass = false;
+    render();
+  });
+  document.getElementById('btnCloseEnd').addEventListener('click', () => endOverlay.classList.remove('show'));
+  document.getElementById('btnAgain').addEventListener('click', () => btnRestart.click());
+
+  if (window.LifeHub && typeof window.LifeHub.onData === 'function') {
+    window.LifeHub.onData(applyPayload);
+    const init = window.LifeHub.getData && window.LifeHub.getData();
+    if (init) applyPayload(init);
+  }
+  render();
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="lostcities"></script>
+</body>
+</html>

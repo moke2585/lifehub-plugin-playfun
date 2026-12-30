@@ -85,6 +85,12 @@ class PlayFunPluginTest {
                 "game_artillery",
                 "game_lightcycle",
                 "game_dotsandboxes",
+                "game_turtlesoup",
+                "game_mancala",
+                "game_yahtzee",
+                "game_lostcities",
+                "game_splendor",
+                "game_chess",
             ),
             result.items.map { it.id },
         )
@@ -142,6 +148,12 @@ class PlayFunPluginTest {
                 "game_artillery",
                 "game_lightcycle",
                 "game_dotsandboxes",
+                "game_turtlesoup",
+                "game_mancala",
+                "game_yahtzee",
+                "game_lostcities",
+                "game_splendor",
+                "game_chess",
             ),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
@@ -159,7 +171,7 @@ class PlayFunPluginTest {
         )
         assertRefresh(board, PlayFunPlugin.SOURCE_HUB)
         assertEquals(
-            listOf("game_xiangqi", "game_gomoku", "game_quoridor", "game_othello", "game_patchwork", "game_glazetile", "game_dotsandboxes"),
+            listOf("game_xiangqi", "game_gomoku", "game_quoridor", "game_othello", "game_patchwork", "game_glazetile", "game_dotsandboxes", "game_mancala", "game_yahtzee", "game_splendor", "game_chess"),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
 
@@ -168,11 +180,11 @@ class PlayFunPluginTest {
             mapOf("filter_players" to "all", "filter_category" to "card"),
         )
         val cards = data(PlayFunPlugin.SOURCE_HUB)
-        assertEquals(listOf("game_spider", "game_battleline"), cards.items.map { it.id })
+        assertEquals(listOf("game_spider", "game_battleline", "game_lostcities"), cards.items.map { it.id })
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(20, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(26, data(PlayFunPlugin.SOURCE_HUB).items.size)
 
         // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
         PlayFunStore.addHistory(

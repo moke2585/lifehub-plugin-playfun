@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "pageId": "mancala_play",
+  "title": "宝石播棋",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "mancala"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/mancala/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true,
+      "backgroundHex": "#261910"
+    }
+  ]
+}
