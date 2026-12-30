@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "pageId": "blindclock_play",
+  "title": "盲表读秒",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/blindclock/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

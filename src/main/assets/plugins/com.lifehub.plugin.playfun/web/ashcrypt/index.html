@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>灰烬地牢</title>
+<style>
+  :root {
+    --stone: #1d1916;
+    --parchment: #f5ecda;
+    --ink: #241c15;
+    --ink-soft: #5c4b39;
+    --brass: #c9993c;
+    --red: #c43d30;
+    --blue: #2e73ba;
+    --stamina: #3ca35c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #2b1e12;
+    background:
+      linear-gradient(180deg, rgba(16, 12, 9, 0.45) 0%, rgba(10, 8, 6, 0.65) 100%),
+      url('../../art/roguelike/ashcrypt_floor.webp') center/384px repeat #1a1613;
+  }
+  .app { width: 100%; height: 100%; display: flex; flex-direction: column; padding: 6px 8px 8px; gap: 6px; }
+
+  /* 顶栏：留足右上角宿主操作区 */
+  .topbar {
+    width: 100%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 2px 132px 2px 2px;
+    min-height: 34px; z-index: 6;
+  }
+  .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .crest {
+    width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+    background: linear-gradient(180deg, #d6553c 0%, #8a2315 100%);
+    border: 2px solid #451008; display: grid; place-items: center; color: #fff4df;
+    box-shadow: 0 2px 0 #260a05;
+  }
+  .crest svg { width: 16px; height: 16px; display: block; }
+  .title {
+    font-size: 16px; font-weight: 900; letter-spacing: 0.8px; white-space: nowrap;
+    color: #faf0da; text-shadow: 0 2px 5px rgba(0,0,0,0.85);
+  }
+  .mode-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .chip {
+    appearance: none; border: 1.5px solid #6b5033; border-bottom-width: 3px;
+    background: linear-gradient(180deg, #f5ebd5 0%, #decba5 100%); color: #2b1d0f;
+    font-size: 11.5px; font-weight: 900; padding: 4px 8px;
+    border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  .chip.active {
+    background: linear-gradient(180deg, #b83728 0%, #851e13 100%);
+    border-color: #4d1009; color: #fffaf2;
+  }
+
+  /* 砂岩石碑 HUD */
+  .hud-strip {
+    width: 100%; flex-shrink: 0;
+    background: linear-gradient(180deg, #efe4cc 0%, #dfd0af 65%, #d1be97 100%);
+    border: 2px solid #6b5134; border-bottom-width: 4px; border-radius: 10px;
+    padding: 5px 8px;
+    box-shadow: 0 5px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,250,236,0.85);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap; z-index: 5;
+  }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px; font-weight: 900; padding: 3px 7px; border-radius: 6px;
+    background: #d8c6a0; border: 1px solid #967a52; color: #2b1d0f; white-space: nowrap;
+  }
+  .pill.floor { background: #6b451c; border-color: #452a0d; color: #fff4db; }
+  .pill.p1 { background: #a82e23; border-color: #6b1912; color: #fff8f5; }
+  .pill.p2 { background: #1e5794; border-color: #10345c; color: #f2f8ff; }
+  .pill.flask { background: #8f2d1e; border-color: #54160d; color: #fff4ed; }
+
+  /* 战场主画布 */
+  .arena-wrap {
+    flex: 1; width: 100%; min-height: 0; position: relative; overflow: hidden;
+    border-radius: 12px; border: 2.5px solid #6b5134;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+    background: url('../../art/roguelike/ashcrypt_floor.webp') center/384px repeat #241e19;
+  }
+  #dungeonCanvas { width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* 遗物与拾取提示条 */
+  .relic-bar {
+    position: absolute; top: 8px; left: 10px; z-index: 6;
+    display: flex; gap: 5px; flex-wrap: wrap; max-width: 60%;
+    pointer-events: none;
+  }
+  .relic-tag {
+    font-size: 11px; font-weight: 900; padding: 3px 8px; border-radius: 6px;
+    background: #efe4cc; border: 1.5px solid #6b5033; color: #2b1d0f;
+  }
+
+  .loot-prompt {
+    position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 9;
+    background: #f5ecda; color: var(--ink);
+    border: 2px solid #966d32; border-radius: 10px;
+    padding: 6px 12px; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    max-width: 90%;
+  }
+  .loot-prompt.hidden { display: none; }
+  .loot-text { font-size: 12.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .loot-btn {
+    appearance: none; border: none; border-radius: 7px;
+    background: linear-gradient(180deg, #c74730 0%, #942917 100%);
+    color: #fffaf2; font-size: 12px; font-weight: 900;
+    padding: 5px 10px; cursor: pointer; white-space: nowrap;
+  }
+
+  /* 触控动作键簇（单人右下角；双人左右下角各一组精简动作键） */
+  .ctrl-cluster {
+    position: absolute; bottom: 12px; z-index: 8;
+    display: flex; align-items: flex-end; gap: 8px;
+  }
+  .ctrl-cluster.right { right: 12px; }
+  .ctrl-cluster.left { left: 12px; }
+  .act-col { display: flex; flex-direction: column; gap: 7px; align-items: center; }
+
+  .act-btn {
+    appearance: none; border-radius: 50%;
+    font-weight: 900; cursor: pointer; touch-action: manipulation;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 1.1;
+  }
+  .act-btn:active { transform: translateY(2px); }
+  .act-btn.atk {
+    width: 68px; height: 68px; font-size: 14px;
+    background: linear-gradient(180deg, #cc4635 0%, #8a2216 100%);
+    border: 2.5px solid #f7b59e; color: #fffaf5;
+    box-shadow: 0 5px 0 #4d1009, 0 8px 16px rgba(0,0,0,0.48);
+  }
+  .act-btn.atk.p2 {
+    background: linear-gradient(180deg, #2d74bf 0%, #184478 100%);
+    border-color: #9ecbfa; box-shadow: 0 5px 0 #0c2340, 0 8px 16px rgba(0,0,0,0.48);
+  }
+  .act-btn.roll {
+    width: 56px; height: 56px; font-size: 12px;
+    background-color: #1f633d;
+    background-image: linear-gradient(180deg, #2b7d4e 0%, #174d2e 100%);
+    border: 2px solid #9be8ba; color: #f4fff8;
+    box-shadow: 0 4px 0 #0c2b19, 0 6px 14px rgba(0,0,0,0.45);
+  }
+  .act-btn.mini {
+    width: 48px; height: 48px; font-size: 11px;
+    background-color: #3d2c1d;
+    background-image: linear-gradient(180deg, #523b27 0%, #302115 100%);
+    border: 1.5px solid #c9a66b; color: #fcf4e1;
+    box-shadow: 0 3px 0 #1c120a, 0 5px 12px rgba(0,0,0,0.42);
+  }
+  .act-sub { font-size: 9.5px; font-weight: 800; opacity: 0.92; }
+
+  /* 篝火 / 结案羊皮纸弹窗 */
+  .overlay {
+    position: absolute; inset: 0; z-index: 12;
+    background: rgba(18, 14, 10, 0.84);
+    display: flex; align-items: center; justify-content: center;
+    padding: 14px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    width: 100%; max-width: 540px; max-height: 92%; overflow-y: auto;
+    background: var(--parchment); color: var(--ink);
+    border: 3px solid #8a6434; border-radius: 16px;
+    padding: 16px; text-align: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.68);
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .panel-badge {
+    align-self: center; font-size: 11px; font-weight: 900;
+    padding: 3px 10px; border-radius: 999px;
+    background: #3d2817; color: #f7e4bc;
+  }
+  .panel-title { font-size: 20px; font-weight: 900; color: var(--ink); }
+  .panel-sub { font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .choice-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: left; }
+  .blessing-card {
+    appearance: none; border: 2px solid #9e7c50; border-radius: 10px;
+    background: #fffdf8; color: var(--ink); padding: 10px 8px;
+    cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+    box-shadow: 0 4px 0 #b8986b;
+  }
+  .blessing-name { font-size: 13.5px; font-weight: 900; }
+  .blessing-desc { font-size: 11.5px; color: #544230; line-height: 1.4; }
+  .panel-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .btn-primary {
+    appearance: none; border: none; border-radius: 10px;
+    background: linear-gradient(180deg, #c74730 0%, #942917 100%);
+    color: #fffaf2; font-size: 14px; font-weight: 900;
+    padding: 10px 20px; cursor: pointer; box-shadow: 0 4px 0 #591409;
+  }
+  .btn-secondary {
+    appearance: none; border: 1.5px solid #9c7c54; border-radius: 10px;
+    background: #eadcc4; color: #362516; font-size: 13px; font-weight: 800;
+    padding: 10px 16px; cursor: pointer;
+  }
+  .hidden { display: none !important; }
+
+  @media (max-width: 560px) {
+    .topbar { padding: 2px 96px 2px 2px; }
+    .title { font-size: 15px; }
+    .choice-row { grid-template-columns: 1fr; }
+    .act-btn.atk { width: 60px; height: 60px; font-size: 13px; }
+    .act-btn.roll { width: 50px; height: 50px; font-size: 11px; }
+    .act-btn.mini { width: 44px; height: 44px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar" id="topBar">
+    <div class="brand">
+      <div class="crest" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+          <path d="M13 19l6-6"/>
+          <path d="M16 16l4 4"/>
+          <path d="M19 21l2-2"/>
+        </svg>
+      </div>
+      <span class="title">灰烬地牢</span>
+    </div>
+    <div class="mode-group" id="modeGroup">
+      <button class="chip active" data-m="solo" type="button">独狼</button>
+      <button class="chip" data-m="ally" type="button">AI伴灵</button>
+      <button class="chip" data-m="coop" type="button">双人</button>
+    </div>
+  </header>
+
+  <section class="hud-strip" id="hudStrip">
+    <div class="hud-left">
+      <span class="pill floor" id="floorPill">1F 枯骨地窖 · 入口</span>
+      <span class="pill p1" id="p1Pill">红 100/100 · 阔剑</span>
+      <span class="pill p2 hidden" id="p2Pill">蓝 100/100 · 双匕</span>
+    </div>
+    <div class="hud-right">
+      <span class="pill flask" id="flaskPill">原素瓶 3/3</span>
+      <span class="pill" id="goldPill">余烬 0</span>
+    </div>
+  </section>
+
+  <main class="arena-wrap" id="arenaWrap">
+    <canvas id="dungeonCanvas"></canvas>
+    <div class="relic-bar" id="relicBar"></div>
+
+    <div class="loot-prompt hidden" id="lootPrompt">
+      <span class="loot-text" id="lootText">地面发现武器</span>
+      <button class="loot-btn" id="btnPickup" type="button">拾取装备</button>
+    </div>
+
+    <!-- P1 动作键簇（右下） -->
+    <div class="ctrl-cluster right" id="p1Controls">
+      <div class="act-col">
+        <button class="act-btn mini" id="btnSwap1" type="button">切武</button>
+        <button class="act-btn mini" id="btnFlask1" type="button">药瓶<span class="act-sub" id="flaskSub1">3</span></button>
+      </div>
+      <div class="act-col">
+        <button class="act-btn roll" id="btnRoll1" type="button">翻滚<span class="act-sub">无敌帧</span></button>
+        <button class="act-btn atk" id="btnAtk1" type="button">斩击<span class="act-sub" id="wepSub1">阔剑</span></button>
+      </div>
+    </div>
+
+    <!-- P2 动作键簇（同屏双人时左下显示） -->
+    <div class="ctrl-cluster left hidden" id="p2Controls">
+      <div class="act-col">
+        <button class="act-btn roll" id="btnRoll2" type="button">蓝翻滚</button>
+        <button class="act-btn atk p2" id="btnAtk2" type="button">蓝攻<span class="act-sub" id="wepSub2">双匕</span></button>
+      </div>
+      <div class="act-col">
+        <button class="act-btn mini" id="btnSwap2" type="button">切武</button>
+        <button class="act-btn mini" id="btnFlask2" type="button">药瓶<span class="act-sub" id="flaskSub2">3</span></button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="overlay">
+      <div class="panel">
+        <span class="panel-badge" id="ovBadge">地牢篝火</span>
+        <h2 class="panel-title" id="ovTitle">添柴休整</h2>
+        <p class="panel-sub" id="ovSub">生命与原素药瓶已全部补满，挑选一项赐福继续深入地牢！</p>
+        <div class="choice-row hidden" id="blessingRow"></div>
+        <div class="panel-actions" id="ovActions"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('dungeonCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // 手绘暗黑地牢石板纹理
+  const floorImg = new Image();
+  let floorPattern = null;
+  floorImg.onload = () => {
+    try { floorPattern = ctx.createPattern(floorImg, 'repeat'); } catch (_) {}
+  };
+  floorImg.src = '../../art/roguelike/ashcrypt_floor.webp';
+
+  // 6 把特色武器（近战魂味 + 远程选择）
+  const WEAPONS = [
+    { id: 'sword',  name: '骑士阔剑', short: '阔剑', kind: 'melee',  dmg: 28, range: 64, arc: 1.55, cd: 0.42, stam: 16, kb: 12, color: '#e6dcc8', desc: '均衡扇形挥砍，节奏稳健' },
+    { id: 'dagger', name: '暗影双匕', short: '双匕', kind: 'melee',  dmg: 18, range: 46, arc: 1.15, cd: 0.22, stam: 9,  kb: 5,  color: '#9ed6ff', critBonus: 0.22, desc: '极速连刺高暴击，低精力消耗' },
+    { id: 'spear',  name: '破阵长矛', short: '长矛', kind: 'melee',  dmg: 26, range: 92, arc: 0.55, cd: 0.46, stam: 15, kb: 14, color: '#f2cf7c', pierceShield: true, desc: '超远突刺，直接破除正面举盾' },
+    { id: 'hammer', name: '碎骨战锤', short: '战锤', kind: 'melee',  dmg: 48, range: 68, arc: 2.1,  cd: 0.72, stam: 28, kb: 26, color: '#e89854', pierceShield: true, desc: '重击震地，超高伤害强击退破防' },
+    { id: 'staff',  name: '秘法星杖', short: '星杖', kind: 'ranged', dmg: 24, range: 280, spd: 390, cd: 0.48, stam: 14, kb: 6, color: '#b48cff', desc: '发射奥术光弹，中远程拉扯' },
+    { id: 'bow',    name: '猎手长弓', short: '长弓', kind: 'ranged', dmg: 32, range: 340, spd: 520, cd: 0.55, stam: 17, kb: 10, color: '#f5d278', pierce: 2, desc: '高速穿透劲箭，精准点杀后排' },
+  ];
+
+  // 8 种可捡遗物/赐福
+  const RELICS = [
+    { id: 'vamp',    name: '吸血吊坠', desc: '每击杀 1 名敌人恢复 8 点生命' },
+    { id: 'feather', name: '轻羽护符', desc: '翻滚精力消耗 -30%，移速 +14%' },
+    { id: 'whet',    name: '余烬砥石', desc: '所有武器攻击力 +25%' },
+    { id: 'stamina', name: '翡翠精力戒', desc: '精力上限 +25，回复速度 +40%' },
+    { id: 'plate',   name: '铁壁纹章', desc: '最大生命 +35 并回血，减伤 18%' },
+    { id: 'crit',    name: '处决印记', desc: '暴击率 +20%，暴击伤害 +35%' },
+    { id: 'flask',   name: '原素圣杯', desc: '原素药瓶上限 +1 并立刻装满' },
+    { id: 'thorns',  name: '残影戒指', desc: '触发完美闪避时爆发 45 点反击震波' },
+  ];
+
+  const FLOOR_THEMES = [
+    { name: '枯骨地窖', tint: 'rgba(20, 26, 36, 0.22)', bossName: '骸骨守卫长', wall: '#4d463e' },
+    { name: '熔炉回廊', tint: 'rgba(92, 34, 14, 0.22)', bossName: '熔炉锻造巨像', wall: '#5c3d2e' },
+    { name: '灰烬王座', tint: 'rgba(54, 18, 28, 0.25)', bossName: '灰烬之王', wall: '#4f353a' },
+  ];
+
+  // 房间几何（统一室内石室坐标 760 x 480）
+  const ROOM_W = 760, ROOM_H = 480, WALL = 34;
+
+  let mode = 'solo'; // solo | ally | coop | lan
+  let lanRole = '';  // '' | 'host' | 'client'
+  let hostModeLocked = false;
+  let lastRtSeq = 0;
+  let rtSendAcc = 0;
+  let lanBonfirePicks = [];
+  let lanFinishSent = false;
+
+  // 客户端发往房主的输入与边沿触发计数（绝不漏键）
+  const clientCtrl = { ix: 0, iy: 0, atk: 0, roll: 0, flask: 0, swap: 0, pick: 0, bless: -1 };
+  // 房主侧记录客户端已消费的边沿计数与最新摇杆
+  const remoteP2In = { ix: 0, iy: 0, atk: 0, roll: 0, flask: 0, swap: 0, pick: 0 };
+  // 客户端平滑插值目标
+  let clientSnapTarget = null;
+  let state = 'playing'; // playing | modal | gameover
+  let floorIdx = 0; // 0..2
+  let rooms = [];   // 6 间相连房间: start -> combat1 -> treasure -> combat2 -> bonfire -> boss
+  let roomIdx = 0;
+  let roomsCleared = 0;
+  let gold = 0;
+  let kills = 0;
+  let startTimeMs = Date.now();
+  let relics = [];
+  let players = [];
+  let enemies = [];
+  let projectiles = [];
+  let slashes = [];
+  let telegraphs = []; // { x, y, kind:'arc'|'circle'|'line', ang, r, spread, t, maxT, fired, onFire }
+  let drops = [];      // { x, y, kind:'weapon'|'relic'|'potion'|'gold'|'chest'|'bonfire'|'portal', item, opened }
+  let floats = [];
+  let hitstop = 0;
+  let slowmo = 0;
+  let screenShake = 0;
+  let nearbyDrop = null;
+
+  const keys = {};
+  const sticks = [
+    { id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 },
+    { id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 },
+  ];
+
+  // Web Audio 魂味金属打击与翻滚音效
+  let audioCtx = null;
+  function sfx(freq, dur = 0.07, type = 'triangle', vol = 0.055) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  function hasRelic(id) { return relics.some(r => r.id === id); }
+  function relicCount(id) { return relics.filter(r => r.id === id).length; }
+
+  function makeHero(idx, x, y, isAi = false) {
+    const startWep = idx === 0 ? [WEAPONS[0], WEAPONS[4]] : [WEAPONS[1], WEAPONS[5]];
+    return {
+      idx, isAi, x, y, vx: 0, vy: 0,
+      faceX: 1, faceY: 0,
+      hp: 100, maxHp: 100,
+      stam: 100, maxStam: 100,
+      flasks: 3, maxFlasks: 3,
+      weapons: startWep.slice(),
+      wepSlot: 0,
+      atkCd: 0, swingAnim: 0,
+      rollTime: 0, rollCd: 0, rollDx: 1, rollDy: 0,
+      invuln: 0, perfectCrit: false,
+      alive: true, reviveProg: 0,
+      walk: 0, flash: 0, trail: [],
+      color: idx === 0 ? '#c43d30' : '#2e73ba',
+      trim: idx === 0 ? '#f0c869' : '#94d0ff',
+    };
+  }
+
+  function buildFloor(fIdx) {
+    floorIdx = fIdx;
+    rooms = [
+      { id: 0, kind: 'start',    label: '入口石室', cleared: true,  visited: true,  drops: [] },
+      { id: 1, kind: 'combat',   label: '伏击大厅', cleared: false, visited: false, drops: [] },
+      { id: 2, kind: 'treasure', label: '武器宝库', cleared: true,  visited: false, drops: [] },
+      { id: 3, kind: 'combat',   label: '守卫回廊', cleared: false, visited: false, drops: [] },
+      { id: 4, kind: 'bonfire',  label: '余烬篝火', cleared: true,  visited: false, drops: [] },
+      { id: 5, kind: 'boss',     label: FLOOR_THEMES[fIdx].bossName, cleared: false, visited: false, drops: [] },
+    ];
+    enterRoom(0, 'left');
+  }
+
+  function enterRoom(idx, fromSide = 'left') {
+    roomIdx = idx;
+    const room = rooms[idx];
+    room.visited = true;
+    enemies = [];
+    projectiles = [];
+    slashes = [];
+    telegraphs = [];
+    drops = room.drops;
+
+    const startX = fromSide === 'left' ? WALL + 62 : ROOM_W - WALL - 62;
+    players.forEach((p, i) => {
+      if (p.alive) {
+        p.x = startX;
+        p.y = ROOM_H / 2 + (i === 0 ? -24 : 24);
+      } else {
+        p.x = startX; p.y = ROOM_H / 2;
+      }
+    });
+
+    if (!room.cleared) {
+      if (room.kind === 'combat') spawnCombatRoom(floorIdx, idx);
+      else if (room.kind === 'boss') spawnFloorBoss(floorIdx);
+    } else if (drops.length === 0) {
+      if (room.kind === 'start' && floorIdx === 0) {
+        // 入口室放一把备用长矛体验捡装备！
+        drops.push({ x: ROOM_W * 0.56, y: ROOM_H * 0.5, kind: 'weapon', item: WEAPONS[2], opened: false });
+      } else if (room.kind === 'treasure') {
+        const w = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+        const rel = RELICS[Math.floor(Math.random() * RELICS.length)];
+        drops.push({ x: ROOM_W * 0.42, y: ROOM_H * 0.5, kind: 'chest', item: w, opened: false });
+        drops.push({ x: ROOM_W * 0.62, y: ROOM_H * 0.5, kind: 'relic', item: rel, opened: false });
+      } else if (room.kind === 'bonfire') {
+        drops.push({ x: ROOM_W * 0.5, y: ROOM_H * 0.5, kind: 'bonfire', used: false });
+      }
+    }
+    syncHud();
+  }
+
+  function spawnCombatRoom(fIdx, rIdx) {
+    const scale = 1 + fIdx * 0.45 + (mode === 'coop' ? 0.35 : 0);
+    const list = rIdx === 1
+      ? ['shield', 'hound', 'mage', 'shield']
+      : ['axeman', 'mage', 'hound', 'shield', 'axeman'];
+    list.forEach((type, i) => {
+      const ex = ROOM_W * 0.52 + (i % 3) * 95 + (Math.random() - 0.5) * 30;
+      const ey = WALL + 75 + ((i * 105) % (ROOM_H - WALL * 2 - 120));
+      enemies.push(makeEnemy(type, ex, ey, scale));
+    });
+  }
+
+  function spawnFloorBoss(fIdx) {
+    const scale = 1 + fIdx * 0.55 + (mode === 'coop' ? 0.35 : 0);
+    enemies.push(makeEnemy('boss', ROOM_W * 0.68, ROOM_H * 0.5, scale, fIdx));
+    sfx(160, 0.25, 'sawtooth', 0.07);
+    floats.push({ x: ROOM_W / 2, y: ROOM_H * 0.3, text: `守层首领：${FLOOR_THEMES[fIdx].bossName}！`, color: '#ffd966', life: 1.8, vy: -14, big: true });
+  }
+
+  function makeEnemy(type, x, y, scale, bossFloor = 0) {
+    const defs = {
+      shield: { r: 17, hp: 78,  spd: 80,  dmg: 16, atkRange: 62,  cd: 1.65 },
+      axeman: { r: 21, hp: 118, spd: 66,  dmg: 26, atkRange: 74,  cd: 2.1 },
+      mage:   { r: 16, hp: 62,  spd: 68,  dmg: 18, atkRange: 270, cd: 2.5 },
+      hound:  { r: 14, hp: 52,  spd: 125, dmg: 14, atkRange: 135, cd: 1.8 },
+      boss:   { r: 34, hp: 460, spd: 78,  dmg: 28, atkRange: 115, cd: 1.75 },
+    };
+    const d = defs[type] || defs.shield;
+    return {
+      type, bossFloor, x, y, r: d.r,
+      hp: Math.round(d.hp * scale), maxHp: Math.round(d.hp * scale),
+      spd: d.spd, dmg: Math.round(d.dmg * (1 + floorIdx * 0.2)),
+      atkRange: d.atkRange, cd: d.cd * (0.6 + Math.random() * 0.5),
+      baseCd: d.cd, winding: 0, faceX: -1, faceY: 0,
+      flash: 0, walk: Math.random() * 6, step: 0,
+    };
+  }
+
+  function startNewRun() {
+    state = 'playing';
+    floorIdx = 0;
+    roomsCleared = 0;
+    gold = 0;
+    kills = 0;
+    relics = [];
+    floats = [];
+    lanBonfirePicks = [];
+    lanFinishSent = false;
+    startTimeMs = Date.now();
+    if (mode === 'coop' || mode === 'lan') {
+      players = [makeHero(0, 120, ROOM_H / 2 - 26, false), makeHero(1, 120, ROOM_H / 2 + 26, false)];
+    } else if (mode === 'ally') {
+      players = [makeHero(0, 120, ROOM_H / 2 - 24, false), makeHero(1, 120, ROOM_H / 2 + 24, true)];
+    } else {
+      players = [makeHero(0, 120, ROOM_H / 2, false)];
+    }
+    hideOverlay();
+    buildFloor(0);
+    renderRelicBar();
+    syncHud();
+  }
+
+  // ==================== 玩家动作：斩击 / 翻滚 / 切武器 / 喝原素瓶 ====================
+  function heroAttack(p) {
+    if (state !== 'playing' || !p.alive || p.atkCd > 0 || p.rollTime > 0) return;
+    const wep = p.weapons[p.wepSlot];
+    if (p.stam < wep.stam) {
+      floats.push({ x: p.x, y: p.y - 26, text: '精力不足', color: '#a8e6a3', life: 0.45, vy: -22 });
+      return;
+    }
+    p.stam -= wep.stam;
+    p.atkCd = wep.cd;
+    p.swingAnim = 0.2;
+
+    // 自动微辅瞄最近敌人
+    let ang = Math.atan2(p.faceY, p.faceX);
+    let nearest = null, bestD = wep.kind === 'ranged' ? 360 : wep.range + 55;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bestD) { bestD = d; nearest = e; }
+    }
+    if (nearest) {
+      ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+      p.faceX = Math.cos(ang); p.faceY = Math.sin(ang);
+    }
+
+    const dmgMult = (1 + relicCount('whet') * 0.25);
+    const critChance = 0.1 + (wep.critBonus || 0) + relicCount('crit') * 0.2 + (p.perfectCrit ? 1 : 0);
+    const isCrit = Math.random() < critChance;
+    if (p.perfectCrit) p.perfectCrit = false;
+    const finalDmg = Math.round(wep.dmg * dmgMult * (isCrit ? (1.65 + relicCount('crit') * 0.35) : 1));
+
+    if (wep.kind === 'melee') {
+      sfx(wep.id === 'hammer' ? 170 : (wep.id === 'dagger' ? 540 : 320), 0.08, 'triangle', 0.06);
+      slashes.push({ x: p.x, y: p.y, ang, r: wep.range, arc: wep.arc, color: isCrit ? '#ffe066' : wep.color, life: 0.18 });
+      // 略微前踏步增强打击感
+      p.x = Math.max(WALL + 16, Math.min(ROOM_W - WALL - 16, p.x + Math.cos(ang) * 10));
+      p.y = Math.max(WALL + 16, Math.min(ROOM_H - WALL - 16, p.y + Math.sin(ang) * 10));
+      let hitAny = false;
+      for (const e of enemies) {
+        const dx = e.x - p.x, dy = e.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= wep.range + e.r) {
+          let diff = Math.atan2(dy, dx) - ang;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= wep.arc * 0.58 || d < 28) {
+            // 持盾骷髅正面格挡（非破盾武器且未绕背时减伤 45%）
+            let dmg = finalDmg;
+            if (e.type === 'shield' && !wep.pierceShield && e.winding <= 0 && (dx * e.faceX + dy * e.faceY) < 0) {
+              dmg = Math.round(dmg * 0.55);
+              floats.push({ x: e.x, y: e.y - 30, text: '格挡', color: '#cbd5e1', life: 0.45, vy: -24 });
+            }
+            damageEnemy(e, dmg, Math.cos(ang) * wep.kb, Math.sin(ang) * wep.kb, isCrit, p);
+            hitAny = true;
+          }
+        }
+      }
+      if (hitAny) { hitstop = 0.035; screenShake = Math.max(screenShake, wep.id === 'hammer' ? 0.16 : 0.07); }
+    } else {
+      sfx(wep.id === 'bow' ? 480 : 620, 0.07, 'sine', 0.05);
+      projectiles.push({
+        fromPlayer: true, owner: p, x: p.x + Math.cos(ang) * 16, y: p.y + Math.sin(ang) * 16,
+        vx: Math.cos(ang) * wep.spd, vy: Math.sin(ang) * wep.spd,
+        r: wep.id === 'staff' ? 8 : 5, dmg: finalDmg, isCrit, kb: wep.kb,
+        pierce: wep.pierce || 1, color: isCrit ? '#ffe066' : wep.color, life: 1.3, hitSet: new Set(),
+      });
+    }
+  }
+
+  function heroRoll(p) {
+    if (state !== 'playing' || !p.alive || p.rollTime > 0 || p.rollCd > 0) return;
+    const cost = Math.round(24 * Math.pow(0.7, relicCount('feather')));
+    if (p.stam < cost) return;
+    p.stam -= cost;
+    const len = Math.hypot(p.vx, p.vy);
+    p.rollDx = len > 8 ? p.vx / len : p.faceX;
+    p.rollDy = len > 8 ? p.vy / len : p.faceY;
+    p.rollTime = 0.28;
+    p.invuln = 0.36;
+    p.rollCd = 0.42;
+    sfx(260, 0.08, 'triangle', 0.045);
+
+    // 检测是否完美闪避了即将引爆的红光预警！
+    for (const tg of telegraphs) {
+      if (!tg.fired && tg.t > tg.maxT * 0.55) {
+        const d = Math.hypot(p.x - tg.x, p.y - tg.y);
+        if (d <= tg.r + 36) {
+          onPerfectDodge(p);
+          break;
+        }
+      }
+    }
+  }
+
+  function onPerfectDodge(p) {
+    slowmo = 0.22;
+    p.stam = Math.min(p.maxStam, p.stam + 30);
+    p.perfectCrit = true;
+    sfx(920, 0.14, 'triangle', 0.06);
+    floats.push({ x: p.x, y: p.y - 32, text: '完美闪避！必暴', color: '#ffe066', life: 0.9, vy: -26, big: true });
+    if (hasRelic('thorns')) {
+      for (const e of enemies) {
+        if (Math.hypot(e.x - p.x, e.y - p.y) < 110) {
+          damageEnemy(e, 45, 0, 0, true, p);
+        }
+      }
+    }
+  }
+
+  function heroFlask(p) {
+    if (state !== 'playing' || !p.alive || p.flasks <= 0 || p.hp >= p.maxHp) return;
+    p.flasks -= 1;
+    const heal = Math.round(p.maxHp * 0.55);
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    sfx(680, 0.12); setTimeout(() => sfx(880, 0.14), 80);
+    floats.push({ x: p.x, y: p.y - 28, text: `+${heal} HP`, color: '#7ff2a6', life: 0.85, vy: -28, big: true });
+    syncHud();
+  }
+
+  function heroSwap(p) {
+    if (!p || !p.alive) return;
+    p.wepSlot = 1 - p.wepSlot;
+    sfx(420, 0.05);
+    floats.push({ x: p.x, y: p.y - 24, text: p.weapons[p.wepSlot].name, color: '#f7e4bc', life: 0.65, vy: -22 });
+    syncHud();
+  }
+
+  function damageEnemy(e, dmg, kx, ky, isCrit, attacker) {
+    if (e.hp <= 0) return;
+    e.hp -= dmg;
+    e.flash = 0.13;
+    const kbScale = e.type === 'boss' ? 0.18 : 1;
+    e.x = Math.max(WALL + e.r, Math.min(ROOM_W - WALL - e.r, e.x + kx * kbScale));
+    e.y = Math.max(WALL + e.r, Math.min(ROOM_H - WALL - e.r, e.y + ky * kbScale));
+    floats.push({
+      x: e.x + (Math.random() - 0.5) * 14, y: e.y - e.r - 6,
+      text: isCrit ? `${dmg}!` : String(dmg),
+      color: isCrit ? '#ffe066' : '#fff8ed',
+      life: 0.55, vy: -34, big: isCrit,
+    });
+    if (e.hp <= 0) {
+      kills += 1;
+      gold += e.type === 'boss' ? 50 : 10;
+      if (hasRelic('vamp') && attacker && attacker.alive) {
+        attacker.hp = Math.min(attacker.maxHp, attacker.hp + 8 * relicCount('vamp'));
+      }
+      if (Math.random() < 0.18) {
+        drops.push({ x: e.x, y: e.y, kind: 'potion', opened: false });
+      }
+      if (e.type === 'boss') {
+        sfx(587, 0.14); setTimeout(() => sfx(880, 0.2), 110);
+        // 掉落一把史诗武器 + 传送门进入下一层！
+        const w = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+        drops.push({ x: ROOM_W * 0.45, y: ROOM_H * 0.5, kind: 'weapon', item: w, opened: false });
+        drops.push({ x: ROOM_W * 0.72, y: ROOM_H * 0.5, kind: 'portal', opened: false });
+        floats.push({ x: ROOM_W / 2, y: ROOM_H * 0.32, text: '首领已讨伐！', color: '#ffe066', life: 1.6, vy: -18, big: true });
+      }
+    }
+  }
+
+  function damageHero(p, dmg) {
+    if (!p.alive) return;
+    if (p.invuln > 0 || p.rollTime > 0) {
+      if (p.rollTime > 0 && !p._dodgedThisRoll) {
+        p._dodgedThisRoll = true;
+        onPerfectDodge(p);
+      }
+      return;
+    }
+    const real = Math.max(3, Math.round(dmg * Math.pow(0.82, relicCount('plate'))));
+    p.hp = Math.max(0, p.hp - real);
+    p.invuln = 0.65;
+    p.flash = 0.22;
+    screenShake = Math.max(screenShake, 0.16);
+    sfx(150, 0.1, 'sawtooth', 0.06);
+    floats.push({ x: p.x, y: p.y - 26, text: `-${real}`, color: '#ff8a80', life: 0.7, vy: -34, big: true });
+    if (p.hp <= 0) {
+      p.alive = false;
+      p.reviveProg = 0;
+      if (players.every(h => !h.alive)) {
+        const dur = Math.max(1, Math.round((Date.now() - startTimeMs) / 1000));
+        if (mode === 'lan' && lanRole === 'host' && !lanFinishSent) {
+          lanFinishSent = true;
+          sendLanFinish('LOSE', roomsCleared, kills, floorIdx + 1);
+        } else if (mode !== 'lan') {
+          reportLocalFinish(mode === 'coop' ? 'local_2p' : 'single', 'LOSE', roomsCleared, 0, kills, dur, `止步 ${floorIdx + 1}F ${FLOOR_THEMES[floorIdx].name} · ${kills}杀`);
+        }
+        openEndModal(false, `倒在了第 ${floorIdx + 1} 层【${FLOOR_THEMES[floorIdx].name}】· 共清房 ${roomsCleared} 间 · 击杀 ${kills} 敌。`);
+      }
+    }
+  }
+
+  // ==================== 拾取与篝火交互 ====================
+  function pickupDrop(d, hero) {
+    if (!d || d.opened) return;
+    if (d.kind === 'weapon' || d.kind === 'chest') {
+      d.opened = true;
+      hero.weapons[hero.wepSlot] = d.item;
+      sfx(720, 0.12);
+      floats.push({ x: hero.x, y: hero.y - 30, text: `装备：${d.item.name}`, color: '#ffe066', life: 1.1, vy: -24, big: true });
+    } else if (d.kind === 'relic') {
+      d.opened = true;
+      grantRelic(d.item);
+    } else if (d.kind === 'potion') {
+      d.opened = true;
+      hero.hp = Math.min(hero.maxHp, hero.hp + 30);
+      sfx(660, 0.08);
+      floats.push({ x: hero.x, y: hero.y - 26, text: '+30 HP', color: '#7ff2a6', life: 0.8, vy: -24 });
+    } else if (d.kind === 'bonfire' && !d.used) {
+      d.used = true;
+      openBonfireModal();
+    } else if (d.kind === 'portal') {
+      if (floorIdx + 1 >= FLOOR_THEMES.length) {
+        const dur = Math.max(1, Math.round((Date.now() - startTimeMs) / 1000));
+        if (mode === 'lan' && lanRole === 'host' && !lanFinishSent) {
+          lanFinishSent = true;
+          sendLanFinish('WIN', roomsCleared + 1, kills, FLOOR_THEMES.length);
+        } else if (mode !== 'lan') {
+          reportLocalFinish(mode === 'coop' ? 'local_2p' : 'single', 'WIN', roomsCleared + 1, 0, kills, dur, `通关 3 层灰烬地牢 · ${kills}杀`);
+        }
+        openEndModal(true, `灰烬之王已陨落！你以 ${kills} 击杀、收集 ${relics.length} 件遗物征服全部 3 层地牢！`);
+      } else {
+        buildFloor(floorIdx + 1);
+        floats.push({ x: ROOM_W / 2, y: ROOM_H * 0.32, text: `深入第 ${floorIdx + 1} 层：${FLOOR_THEMES[floorIdx].name}`, color: '#ffd966', life: 1.6, vy: -14, big: true });
+      }
+    }
+    syncHud();
+  }
+
+  function grantRelic(r) {
+    relics.push(r);
+    if (r.id === 'plate') players.forEach(p => { p.maxHp += 35; if (p.alive) p.hp = Math.min(p.maxHp, p.hp + 35); });
+    if (r.id === 'stamina') players.forEach(p => { p.maxStam += 25; p.stam = p.maxStam; });
+    if (r.id === 'flask') players.forEach(p => { p.maxFlasks += 1; p.flasks = p.maxFlasks; });
+    sfx(780, 0.14);
+    renderRelicBar();
+    floats.push({ x: players[0].x, y: players[0].y - 34, text: `获得遗物：${r.name}`, color: '#ffe066', life: 1.2, vy: -24, big: true });
+  }
+
+  function openBonfireModal(forcedPicks) {
+    state = 'modal';
+    players.forEach(p => {
+      p.alive = true; p.hp = p.maxHp; p.stam = p.maxStam; p.flasks = p.maxFlasks;
+    });
+    sfx(520, 0.14);
+    document.getElementById('ovBadge').textContent = `第 ${floorIdx + 1} 层 · 余烬篝火`;
+    document.getElementById('ovTitle').textContent = '全员回满生命与原素瓶';
+    document.getElementById('ovSub').textContent = '前方就是守层 Boss 房，挑选一项篝火赐福迎战首领！';
+    const row = document.getElementById('blessingRow');
+    row.classList.remove('hidden'); row.innerHTML = '';
+    document.getElementById('ovActions').innerHTML = '';
+    const picks = forcedPicks || RELICS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    lanBonfirePicks = picks.map(r => r.id);
+    picks.forEach((r, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'blessing-card';
+      b.innerHTML = `<span class="blessing-name">${r.name}</span><span class="blessing-desc">${r.desc}</span>`;
+      b.onclick = () => {
+        if (mode === 'lan' && lanRole === 'client') {
+          clientCtrl.bless = idx;
+          sendClientRtFrame();
+          return;
+        }
+        lanBonfirePicks = [];
+        grantRelic(r); hideOverlay(); state = 'playing'; syncHud();
+      };
+      row.appendChild(b);
+    });
+    document.getElementById('overlay').classList.remove('hidden');
+  }
+
+  function openEndModal(victory, sub) {
+    state = 'gameover';
+    document.getElementById('ovBadge').textContent = victory ? '传火通关' : '余烬散尽';
+    document.getElementById('ovTitle').textContent = victory ? '征服灰烬地牢！' : '探险落幕';
+    document.getElementById('ovSub').textContent = sub;
+    document.getElementById('blessingRow').classList.add('hidden');
+    const acts = document.getElementById('ovActions');
+    acts.innerHTML = '';
+    const btn = document.createElement('button');
+    btn.className = 'btn-primary'; btn.textContent = '重新踏入地牢';
+    btn.onclick = startNewRun;
+    acts.appendChild(btn);
+    document.getElementById('overlay').classList.remove('hidden');
+  }
+
+  function hideOverlay() { document.getElementById('overlay').classList.add('hidden'); }
+
+  // ==================== AI 伴灵骑士逻辑 ====================
+  function updateAiCompanion(p, dt) {
+    const leader = players[0];
+    // 优先救倒地的玩家
+    if (!leader.alive) {
+      const dx = leader.x - p.x, dy = leader.y - p.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      return { ix: dx / d, iy: dy / d };
+    }
+    // 遇即将引爆红光预警自动翻滚！
+    for (const tg of telegraphs) {
+      if (!tg.fired && tg.t > tg.maxT * 0.6 && Math.hypot(p.x - tg.x, p.y - tg.y) < tg.r + 22) {
+        heroRoll(p);
+      }
+    }
+    if (p.hp < p.maxHp * 0.35 && p.flasks > 0) heroFlask(p);
+
+    let nearest = null, bestD = 9e9;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < bestD) { bestD = d; nearest = e; }
+    }
+    if (nearest) {
+      const dx = nearest.x - p.x, dy = nearest.y - p.y;
+      const d = Math.max(1, bestD);
+      const wep = p.weapons[p.wepSlot];
+      if (d <= wep.range * 0.9) {
+        heroAttack(p);
+        return { ix: -dy / d * 0.5, iy: dx / d * 0.5 };
+      }
+      return { ix: dx / d, iy: dy / d };
+    }
+    // 跟随主玩家
+    const dx = leader.x - p.x, dy = leader.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 58) return { ix: dx / d, iy: dy / d };
+    return { ix: 0, iy: 0 };
+  }
+
+  // ==================== 主物理步进 ====================
+  function update(rawDt) {
+    // LAN 客户端模式：不做本地物理演算，改为 60fps 平滑插值渲染房主权威帧 + 12Hz 发送本机摇杆
+    if (mode === 'lan' && lanRole === 'client') {
+      updateLanClientInterpolate(rawDt);
+      rtSendAcc += rawDt;
+      if (rtSendAcc >= 0.08) {
+        rtSendAcc = 0;
+        sendClientRtFrame();
+      }
+      return;
+    }
+
+    if (mode === 'lan' && lanRole === 'host') {
+      rtSendAcc += rawDt;
+      if (rtSendAcc >= 0.08) {
+        rtSendAcc = 0;
+        sendHostRtSnapshot();
+      }
+    }
+
+    if (state !== 'playing') return;
+    if (hitstop > 0) { hitstop -= rawDt; return; }
+    const dt = slowmo > 0 ? rawDt * 0.38 : rawDt;
+    if (slowmo > 0) slowmo = Math.max(0, slowmo - rawDt);
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - rawDt);
+
+    const spd = 192 * (1 + relicCount('feather') * 0.14);
+    const stamRegen = 34 * (1 + relicCount('stamina') * 0.4);
+
+    // 1. 英雄更新
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      if (p.invuln > 0) p.invuln -= dt;
+      if (p.atkCd > 0) p.atkCd -= dt;
+      if (p.swingAnim > 0) p.swingAnim -= dt;
+      if (p.rollCd > 0) p.rollCd -= dt;
+      if (p.flash > 0) p.flash -= dt;
+      if (!p.alive) continue;
+
+      let ix = 0, iy = 0;
+      if (p.isAi) {
+        const ai = updateAiCompanion(p, dt);
+        ix = ai.ix; iy = ai.iy;
+      } else if (mode === 'lan' && lanRole === 'host' && i === 1) {
+        ix = remoteP2In.ix; iy = remoteP2In.iy;
+      } else {
+        ix = sticks[i].dx; iy = sticks[i].dy;
+        if (i === 0) {
+          if (keys.KeyW || keys.ArrowUp) iy -= 1;
+          if (keys.KeyS || keys.ArrowDown) iy += 1;
+          if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+          if (keys.KeyD || keys.ArrowRight) ix += 1;
+        }
+      }
+      const mag = Math.hypot(ix, iy);
+      if (mag > 1) { ix /= mag; iy /= mag; }
+
+      if (p.rollTime > 0) {
+        p.rollTime -= dt;
+        if (p.rollTime <= 0) p._dodgedThisRoll = false;
+        p.vx = p.rollDx * spd * 2.25;
+        p.vy = p.rollDy * spd * 2.25;
+        p.trail.push({ x: p.x, y: p.y, a: 0.55 });
+      } else {
+        p.stam = Math.min(p.maxStam, p.stam + stamRegen * dt);
+        p.vx = ix * spd;
+        p.vy = iy * spd;
+        if (mag > 0.12) {
+          p.faceX = ix / Math.max(0.01, mag);
+          p.faceY = iy / Math.max(0.01, mag);
+          p.walk += dt * 11;
+        }
+      }
+      p.x = Math.max(WALL + 16, Math.min(ROOM_W - WALL - 16, p.x + p.vx * dt));
+      p.y = Math.max(WALL + 16, Math.min(ROOM_H - WALL - 16, p.y + p.vy * dt));
+      p.trail.forEach(t => t.a -= dt * 2.8);
+      p.trail = p.trail.filter(t => t.a > 0);
+    }
+
+    // 合作倒地拉起复活
+    if (players.length === 2) {
+      for (let i = 0; i < 2; i++) {
+        const down = players[i], helper = players[1 - i];
+        if (!down.alive && helper.alive && Math.hypot(helper.x - down.x, helper.y - down.y) < 58) {
+          down.reviveProg += dt;
+          if (down.reviveProg >= 2.1) {
+            down.alive = true; down.hp = Math.round(down.maxHp * 0.55); down.invuln = 1.5; down.reviveProg = 0;
+            sfx(680, 0.14);
+            floats.push({ x: down.x, y: down.y - 30, text: '战友拉起复活！', color: '#8ef5b4', life: 1.2, vy: -24, big: true });
+          }
+        }
+      }
+    }
+
+    // 2. 敌人 AI 与红光前摇攻击
+    const alivePs = players.filter(p => p.alive);
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.hp <= 0) { enemies.splice(i, 1); continue; }
+      if (e.flash > 0) e.flash -= dt;
+      if (e.winding > 0) { e.winding -= dt; continue; }
+      e.cd -= dt;
+      e.walk += dt * 7;
+
+      let target = null, bestD = 9e9;
+      for (const p of alivePs) {
+        const d = Math.hypot(p.x - e.x, p.y - e.y);
+        if (d < bestD) { bestD = d; target = p; }
+      }
+      if (!target) continue;
+      const dx = target.x - e.x, dy = target.y - e.y;
+      const dist = Math.max(1, bestD);
+      e.faceX = dx / dist; e.faceY = dy / dist;
+
+      if (dist > e.atkRange * 0.85) {
+        e.x = Math.max(WALL + e.r, Math.min(ROOM_W - WALL - e.r, e.x + (dx / dist) * e.spd * dt));
+        e.y = Math.max(WALL + e.r, Math.min(ROOM_H - WALL - e.r, e.y + (dy / dist) * e.spd * dt));
+      }
+
+      if (e.cd <= 0 && dist <= e.atkRange) {
+        const ang = Math.atan2(dy, dx);
+        e.cd = e.baseCd;
+        if (e.type === 'mage') {
+          e.winding = 0.65;
+          const tx = target.x, ty = target.y;
+          telegraphs.push({
+            kind: 'circle', x: tx, y: ty, r: 44, t: 0, maxT: 0.82, fired: false,
+            onFire: () => {
+              sfx(240, 0.12, 'sawtooth', 0.05);
+              alivePs.forEach(p => { if (Math.hypot(p.x - tx, p.y - ty) < 44 + 12) damageHero(p, e.dmg); });
+            },
+          });
+        } else if (e.type === 'axeman') {
+          e.winding = 0.78;
+          telegraphs.push({
+            kind: 'circle', x: e.x + Math.cos(ang) * 32, y: e.y + Math.sin(ang) * 32, r: 58, t: 0, maxT: 0.74, fired: false,
+            onFire: () => {
+              const cx = e.x + Math.cos(ang) * 32, cy = e.y + Math.sin(ang) * 32;
+              screenShake = Math.max(screenShake, 0.12);
+              sfx(130, 0.12, 'square', 0.06);
+              alivePs.forEach(p => { if (Math.hypot(p.x - cx, p.y - cy) < 58 + 12) damageHero(p, e.dmg); });
+            },
+          });
+        } else if (e.type === 'boss') {
+          e.step = (e.step + 1) % 3;
+          e.winding = 0.72;
+          if (e.step === 0) {
+            // 巨剑横扫红扇预警
+            telegraphs.push({
+              kind: 'arc', x: e.x, y: e.y, r: 112, ang, spread: 2.1, t: 0, maxT: 0.70, fired: false,
+              onFire: () => {
+                slashes.push({ x: e.x, y: e.y, ang, r: 112, arc: 2.1, color: '#ff6b4a', life: 0.24 });
+                screenShake = 0.18; sfx(140, 0.16, 'sawtooth', 0.07);
+                alivePs.forEach(p => {
+                  const d = Math.hypot(p.x - e.x, p.y - e.y);
+                  let df = Math.atan2(p.y - e.y, p.x - e.x) - ang;
+                  while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+                  if (d < 114 && Math.abs(df) < 1.15) damageHero(p, e.dmg);
+                });
+              },
+            });
+          } else if (e.step === 1) {
+            // 震地火环 + 8 向余烬弹
+            telegraphs.push({
+              kind: 'circle', x: e.x, y: e.y, r: 92, t: 0, maxT: 0.78, fired: false,
+              onFire: () => {
+                screenShake = 0.2; sfx(120, 0.18, 'square', 0.07);
+                alivePs.forEach(p => { if (Math.hypot(p.x - e.x, p.y - e.y) < 96) damageHero(p, e.dmg); });
+                for (let k = 0; k < 8; k++) {
+                  const a = (k / 8) * Math.PI * 2 + e.walk;
+                  projectiles.push({ fromPlayer: false, x: e.x, y: e.y, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, r: 7, dmg: Math.round(e.dmg * 0.72), color: '#ff7043', life: 3.0 });
+                }
+              },
+            });
+          } else {
+            // 双连法阵轰击玩家脚下
+            alivePs.forEach(tP => {
+              const tx = tP.x, ty = tP.y;
+              telegraphs.push({
+                kind: 'circle', x: tx, y: ty, r: 52, t: 0, maxT: 0.85, fired: false,
+                onFire: () => {
+                  sfx(190, 0.13, 'sawtooth', 0.06);
+                  alivePs.forEach(p => { if (Math.hypot(p.x - tx, p.y - ty) < 56) damageHero(p, e.dmg); });
+                },
+              });
+            });
+          }
+        } else {
+          // 持盾骷髅 / 骸犬：前摇红扇斩击或扑咬
+          e.winding = 0.56;
+          telegraphs.push({
+            kind: 'arc', x: e.x, y: e.y, r: e.type === 'hound' ? 76 : 64, ang, spread: 1.3, t: 0, maxT: 0.54, fired: false,
+            onFire: () => {
+              if (e.type === 'hound') {
+                e.x = Math.max(WALL + e.r, Math.min(ROOM_W - WALL - e.r, e.x + Math.cos(ang) * 44));
+                e.y = Math.max(WALL + e.r, Math.min(ROOM_H - WALL - e.r, e.y + Math.sin(ang) * 44));
+              }
+              slashes.push({ x: e.x, y: e.y, ang, r: 64, arc: 1.3, color: '#ff7066', life: 0.16 });
+              alivePs.forEach(p => {
+                const d = Math.hypot(p.x - e.x, p.y - e.y);
+                let df = Math.atan2(p.y - e.y, p.x - e.x) - ang;
+                while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+                if (d < 68 && Math.abs(df) < 0.78) damageHero(p, e.dmg);
+              });
+            },
+          });
+        }
+      }
+    }
+
+    // 3. 预警圈结算
+    for (let i = telegraphs.length - 1; i >= 0; i--) {
+      const tg = telegraphs[i];
+      tg.t += dt;
+      if (tg.t >= tg.maxT && !tg.fired) {
+        tg.fired = true;
+        tg.onFire();
+        telegraphs.splice(i, 1);
+      }
+    }
+
+    // 4. 弹道更新
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const b = projectiles[i];
+      b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.life <= 0 || b.x < WALL || b.x > ROOM_W - WALL || b.y < WALL || b.y > ROOM_H - WALL) {
+        projectiles.splice(i, 1); continue;
+      }
+      if (b.fromPlayer) {
+        for (const e of enemies) {
+          if (e.hp > 0 && !b.hitSet.has(e) && Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
+            b.hitSet.add(e);
+            const l = Math.max(1, Math.hypot(b.vx, b.vy));
+            damageEnemy(e, b.dmg, (b.vx / l) * b.kb, (b.vy / l) * b.kb, b.isCrit, b.owner);
+            b.pierce -= 1;
+            if (b.pierce <= 0) { projectiles.splice(i, 1); break; }
+          }
+        }
+      } else {
+        for (const p of alivePs) {
+          if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + 12) {
+            damageHero(p, b.dmg);
+            projectiles.splice(i, 1); break;
+          }
+        }
+      }
+    }
+
+    // 5. 房间清空检测 & 开门切换房间
+    const room = rooms[roomIdx];
+    if (!room.cleared && enemies.length === 0) {
+      room.cleared = true;
+      roomsCleared += 1;
+      sfx(620, 0.14);
+      floats.push({ x: ROOM_W / 2, y: ROOM_H * 0.28, text: '石门已开启！向右深入', color: '#ffe066', life: 1.5, vy: -14, big: true });
+      if (room.kind === 'combat') {
+        const w = WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+        drops.push({ x: ROOM_W * 0.56, y: ROOM_H * 0.5, kind: Math.random() < 0.55 ? 'weapon' : 'potion', item: w, opened: false });
+      }
+    }
+    // 走到东门/西门切房
+    if (room.cleared) {
+      const lead = alivePs[0];
+      if (lead && lead.x >= ROOM_W - WALL - 24 && Math.abs(lead.y - ROOM_H / 2) < 52 && roomIdx + 1 < rooms.length) {
+        enterRoom(roomIdx + 1, 'left'); return;
+      }
+      if (lead && lead.x <= WALL + 24 && Math.abs(lead.y - ROOM_H / 2) < 52 && roomIdx > 0) {
+        enterRoom(roomIdx - 1, 'right'); return;
+      }
+    }
+
+    // 6. 靠近地面掉落物 / 篝火 / 传送门提示
+    nearbyDrop = null;
+    const p0 = alivePs[0];
+    if (p0) {
+      for (const d of drops) {
+        if (d.opened || d.used) continue;
+        if (Math.hypot(p0.x - d.x, p0.y - d.y) < 46) {
+          if (d.kind === 'potion') { pickupDrop(d, p0); continue; }
+          nearbyDrop = d; break;
+        }
+      }
+    }
+    const lp = document.getElementById('lootPrompt');
+    if (nearbyDrop) {
+      lp.classList.remove('hidden');
+      const lt = document.getElementById('lootText');
+      const lb = document.getElementById('btnPickup');
+      if (nearbyDrop.kind === 'weapon' || nearbyDrop.kind === 'chest') {
+        lt.textContent = `${nearbyDrop.item.name}（${nearbyDrop.item.desc}）`;
+        lb.textContent = '装备武器';
+      } else if (nearbyDrop.kind === 'relic') {
+        lt.textContent = `遗物：${nearbyDrop.item.name}（${nearbyDrop.item.desc}）`;
+        lb.textContent = '拾取遗物';
+      } else if (nearbyDrop.kind === 'bonfire') {
+        lt.textContent = '余烬篝火 · 恢复满血并补满原素瓶';
+        lb.textContent = '添柴休整';
+      } else if (nearbyDrop.kind === 'portal') {
+        lt.textContent = floorIdx + 1 >= FLOOR_THEMES.length ? '灰烬王座终幕祭坛' : `前往第 ${floorIdx + 2} 层：${FLOOR_THEMES[floorIdx + 1].name}`;
+        lb.textContent = floorIdx + 1 >= FLOOR_THEMES.length ? '传火通关' : '深入下层';
+      }
+    } else {
+      lp.classList.add('hidden');
+    }
+
+    slashes.forEach(s => s.life -= dt);
+    slashes = slashes.filter(s => s.life > 0);
+    floats.forEach(f => { f.life -= dt; f.y += f.vy * dt; });
+    floats = floats.filter(f => f.life > 0);
+  }
+
+  // ==================== 地牢渲染（宽屏全景，竖屏智能跟随无黑边） ====================
+  function render() {
+    const W = canvas.width, H = canvas.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.fillStyle = '#1b1612';
+    ctx.fillRect(0, 0, W, H);
+    if (floorPattern) {
+      ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = floorPattern; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+
+    const fitScale = Math.min((W - 14 * dpr) / ROOM_W, (H - 14 * dpr) / ROOM_H);
+    const isPortrait = H > W * 1.1;
+    const scale = isPortrait ? Math.max(fitScale, (H - 14 * dpr) / ROOM_H * 0.72) : fitScale;
+    const shakeX = screenShake > 0 ? (Math.random() - 0.5) * 9 * dpr : 0;
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * 9 * dpr : 0;
+
+    let ox = (W - ROOM_W * scale) / 2;
+    let oy = (H - ROOM_H * scale) / 2;
+    if (ROOM_W * scale > W) {
+      const alivePs = players.filter(p => p.alive);
+      const focusX = alivePs.length ? alivePs.reduce((a, b) => a + b.x, 0) / alivePs.length : ROOM_W / 2;
+      ox = W / 2 - focusX * scale;
+      ox = Math.min(10 * dpr, Math.max(W - ROOM_W * scale - 10 * dpr, ox));
+    }
+    if (ROOM_H * scale > H) {
+      const alivePs = players.filter(p => p.alive);
+      const focusY = alivePs.length ? alivePs.reduce((a, b) => a + b.y, 0) / alivePs.length : ROOM_H / 2;
+      oy = H / 2 - focusY * scale;
+      oy = Math.min(10 * dpr, Math.max(H - ROOM_H * scale - 10 * dpr, oy));
+    }
+
+    ctx.save();
+    ctx.translate(ox + shakeX, oy + shakeY);
+    ctx.scale(scale, scale);
+
+    const theme = FLOOR_THEMES[floorIdx];
+    const room = rooms[roomIdx];
+
+    // 1. 房间石墙外框 + 手绘无缝石板地面 + 四角火把暖光
+    ctx.fillStyle = theme.wall;
+    ctx.strokeStyle = '#120d0a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(0, 0, ROOM_W, ROOM_H, 12); ctx.fill(); ctx.stroke();
+    // 砌石块纹路
+    ctx.strokeStyle = 'rgba(18, 13, 10, 0.45)'; ctx.lineWidth = 2;
+    for (let x = 44; x < ROOM_W - 20; x += 56) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WALL); ctx.moveTo(x, ROOM_H - WALL); ctx.lineTo(x, ROOM_H); ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(WALL, WALL, ROOM_W - WALL * 2, ROOM_H - WALL * 2); ctx.clip();
+    ctx.fillStyle = floorPattern || '#332b24';
+    ctx.fillRect(WALL, WALL, ROOM_W - WALL * 2, ROOM_H - WALL * 2);
+    ctx.fillStyle = theme.tint;
+    ctx.fillRect(WALL, WALL, ROOM_W - WALL * 2, ROOM_H - WALL * 2);
+    // 四角壁挂火把暖光
+    const torchPts = [[WALL + 14, WALL + 14], [ROOM_W - WALL - 14, WALL + 14], [WALL + 14, ROOM_H - WALL - 14], [ROOM_W - WALL - 14, ROOM_H - WALL - 14]];
+    const flicker = Math.sin(performance.now() * 0.008) * 4;
+    for (const [tx, ty] of torchPts) {
+      const gr = ctx.createRadialGradient(tx, ty, 4, tx, ty, 118 + flicker);
+      gr.addColorStop(0, 'rgba(255, 178, 72, 0.30)');
+      gr.addColorStop(1, 'rgba(255, 178, 72, 0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(tx, ty, 122, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#473629'; ctx.strokeStyle = '#18110c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffae38';
+      ctx.beginPath(); ctx.arc(tx, ty - 1, 5 + flicker * 0.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#241c15'; ctx.lineWidth = 4;
+    ctx.strokeRect(WALL, WALL, ROOM_W - WALL * 2, ROOM_H - WALL * 2);
+
+    // 2. 西门与东门（清房后金色开启！）
+    function drawDoor(x, open, arrow) {
+      ctx.fillStyle = open ? '#d9a43b' : '#3a2c22';
+      ctx.strokeStyle = '#17110c'; ctx.lineWidth = 3;
+      ctx.fillRect(x, ROOM_H / 2 - 42, 22, 84);
+      ctx.strokeRect(x, ROOM_H / 2 - 42, 22, 84);
+      if (open) {
+        ctx.fillStyle = '#241504'; ctx.font = '900 18px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(arrow, x + 11, ROOM_H / 2);
+      }
+    }
+    if (roomIdx > 0) drawDoor(6, room.cleared, '‹');
+    if (roomIdx + 1 < rooms.length) drawDoor(ROOM_W - 28, room.cleared, '›');
+
+    // 3. 敌人红光前摇预警（类魂可读性灵魂！）
+    for (const tg of telegraphs) {
+      const p = Math.min(1, tg.t / tg.maxT);
+      ctx.save();
+      if (tg.kind === 'circle') {
+        ctx.fillStyle = `rgba(214, 52, 38, ${0.18 + p * 0.34})`;
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ff6b57'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r * p, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ff9c8f'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r, 0, Math.PI * 2); ctx.stroke();
+      } else if (tg.kind === 'arc') {
+        ctx.fillStyle = `rgba(214, 52, 38, ${0.22 + p * 0.34})`;
+        ctx.beginPath(); ctx.moveTo(tg.x, tg.y);
+        ctx.arc(tg.x, tg.y, tg.r, tg.ang - tg.spread / 2, tg.ang + tg.spread / 2);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. 地面掉落物 / 宝箱 / 篝火 / 传送门
+    for (const d of drops) {
+      if (d.opened) continue;
+      ctx.save(); ctx.translate(d.x, d.y);
+      if (d.kind === 'bonfire') {
+        const gr = ctx.createRadialGradient(0, 0, 5, 0, 0, 72);
+        gr.addColorStop(0, 'rgba(255, 174, 66, 0.35)'); gr.addColorStop(1, 'rgba(255, 174, 66, 0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#473629'; ctx.strokeStyle = '#17110c'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff9d2e'; ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(10, 4); ctx.lineTo(-10, 4); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#d6c8b4'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(0, 8); ctx.moveTo(-7, -18); ctx.lineTo(7, -18); ctx.stroke();
+      } else if (d.kind === 'portal') {
+        ctx.strokeStyle = '#f5ca5c'; ctx.lineWidth = 4;
+        ctx.fillStyle = '#3b2416';
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe599'; ctx.font = '900 11px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(floorIdx + 1 >= FLOOR_THEMES.length ? '传火' : '下层', 0, 4);
+      } else if (d.kind === 'chest' || d.kind === 'weapon') {
+        // 石雕武器祭坛 + 实体武器轮廓
+        ctx.fillStyle = '#5c4e40'; ctx.strokeStyle = '#1c150f'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.ellipse(0, 6, 20, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (d.kind === 'chest') {
+          ctx.fillStyle = '#c48629'; ctx.fillRect(-13, -10, 26, 16); ctx.strokeRect(-13, -10, 26, 16);
+          ctx.fillStyle = '#f5d98a'; ctx.fillRect(-3, -3, 6, 5);
+        } else {
+          ctx.save(); ctx.rotate(-0.45);
+          ctx.fillStyle = '#80572c'; ctx.fillRect(-18, -2, 26, 4); ctx.strokeRect(-18, -2, 26, 4);
+          ctx.fillStyle = d.item.color;
+          ctx.beginPath(); ctx.moveTo(8, -5); ctx.lineTo(22, 0); ctx.lineTo(8, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#fff5cc'; ctx.font = '900 11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#1a120c'; ctx.lineWidth = 3; ctx.strokeText(d.item.name, 0, -16);
+        ctx.fillText(d.item.name, 0, -16);
+      } else if (d.kind === 'relic') {
+        ctx.fillStyle = '#7b4eb8'; ctx.strokeStyle = '#241038'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(12, 0); ctx.lineTo(0, 14); ctx.lineTo(-12, 0); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f5e0ff'; ctx.font = '900 10px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(d.item.name, 0, -18);
+      } else if (d.kind === 'potion') {
+        ctx.fillStyle = '#d94134'; ctx.strokeStyle = '#290d0a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 2, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e6d6b8'; ctx.fillRect(-3, -9, 6, 4);
+      }
+      ctx.restore();
+    }
+
+    // 5. 敌人渲染
+    for (const e of enemies) {
+      ctx.save(); ctx.translate(e.x, e.y);
+      const bob = Math.sin(e.walk) * 1.8;
+      ctx.fillStyle = 'rgba(10, 7, 5, 0.42)';
+      ctx.beginPath(); ctx.ellipse(0, e.r * 0.8, e.r * 0.9, e.r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#140f0c'; ctx.lineWidth = 2.5;
+      const hit = e.flash > 0;
+      if (e.type === 'boss') {
+        ctx.fillStyle = hit ? '#fff' : '#2e2522';
+        ctx.beginPath(); ctx.roundRect(-26, -28 + bob, 52, 52, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e8782c';
+        ctx.beginPath(); ctx.arc(0, 2 + bob, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d4a13c';
+        ctx.beginPath(); ctx.moveTo(-20, -26 + bob); ctx.lineTo(-14, -42 + bob); ctx.lineTo(0, -30 + bob); ctx.lineTo(14, -42 + bob); ctx.lineTo(20, -26 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#1b130f'; ctx.fillRect(-40, -52, 80, 7);
+        ctx.fillStyle = '#e04838'; ctx.fillRect(-39, -51, 78 * Math.max(0, e.hp / e.maxHp), 5);
+      } else if (e.type === 'axeman') {
+        ctx.fillStyle = hit ? '#fff' : '#573c32';
+        ctx.beginPath(); ctx.roundRect(-16, -18 + bob, 32, 34, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#c4b8a8'; ctx.fillRect(12, -22 + bob, 6, 36); ctx.strokeRect(12, -22 + bob, 6, 36);
+        ctx.fillStyle = '#ff7043'; ctx.fillRect(-6, -10 + bob, 4, 4); ctx.fillRect(3, -10 + bob, 4, 4);
+      } else if (e.type === 'mage') {
+        ctx.fillStyle = hit ? '#fff' : '#4f326b';
+        ctx.beginPath(); ctx.moveTo(0, -20 + bob); ctx.lineTo(14, 14 + bob); ctx.lineTo(-14, 14 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(0, -6 + bob, 3.5, 0, Math.PI * 2); ctx.fill();
+      } else if (e.type === 'hound') {
+        ctx.fillStyle = hit ? '#fff' : '#73382c';
+        ctx.beginPath(); ctx.ellipse(0, 0 + bob, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffe066'; ctx.fillRect(6, -4 + bob, 3, 3);
+      } else {
+        // 持盾骷髅
+        ctx.fillStyle = hit ? '#fff' : '#d6cab6';
+        ctx.beginPath(); ctx.arc(0, -7 + bob, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4f463f'; ctx.fillRect(-10, 2 + bob, 20, 14); ctx.strokeRect(-10, 2 + bob, 20, 14);
+        ctx.fillStyle = '#8c7963'; ctx.fillRect(-15, -4 + bob, 8, 18); ctx.strokeRect(-15, -4 + bob, 8, 18);
+      }
+      if (e.type !== 'boss') {
+        ctx.fillStyle = '#1a130e'; ctx.fillRect(-16, -e.r - 12, 32, 4);
+        ctx.fillStyle = '#e04838'; ctx.fillRect(-15, -e.r - 11, 30 * Math.max(0, e.hp / e.maxHp), 2);
+      }
+      ctx.restore();
+    }
+
+    // 6. 英雄渲染（含头顶血条 + 绿色精力条 + 实际武器外观！）
+    for (const p of players) {
+      ctx.save(); ctx.translate(p.x, p.y);
+      for (const tr of p.trail) {
+        ctx.save(); ctx.globalAlpha = tr.a * 0.45; ctx.fillStyle = p.trim;
+        ctx.beginPath(); ctx.arc(tr.x - p.x, tr.y - p.y, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(10, 7, 5, 0.44)';
+      ctx.beginPath(); ctx.ellipse(0, 14, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (!p.alive) {
+        ctx.strokeStyle = '#f2c86b'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (p.reviveProg > 0) {
+          ctx.strokeStyle = '#5ef29d'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + (p.reviveProg / 2.1) * Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#f6ead4'; ctx.font = '900 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('倒地 · 靠近拉起', 0, -14);
+        ctx.restore(); continue;
+      }
+
+      const bob = Math.sin(p.walk) * 2;
+      ctx.strokeStyle = '#18120e'; ctx.lineWidth = 2.4;
+      ctx.fillStyle = p.flash > 0 ? '#ffffff' : p.color;
+      ctx.beginPath(); ctx.roundRect(-11, -5 + bob, 22, 18, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c8bfb2';
+      ctx.beginPath(); ctx.arc(0, -10 + bob, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // 头盔面甲缝 & 羽饰
+      ctx.fillStyle = '#1f1814'; ctx.fillRect(-6, -11 + bob, 12, 3);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.moveTo(0, -20 + bob); ctx.lineTo(-9, -24 + bob); ctx.lineTo(-4, -15 + bob); ctx.closePath(); ctx.fill();
+
+      // 手持当前武器
+      const wep = p.weapons[p.wepSlot];
+      const wang = Math.atan2(p.faceY, p.faceX) + (p.swingAnim > 0 ? 1.1 : 0);
+      ctx.save(); ctx.rotate(wang);
+      ctx.fillStyle = wep.color; ctx.strokeStyle = '#1c1510'; ctx.lineWidth = 1.8;
+      const wLen = wep.id === 'spear' ? 28 : (wep.id === 'dagger' ? 14 : 22);
+      ctx.fillRect(8, -2.5, wLen, 5); ctx.strokeRect(8, -2.5, wLen, 5);
+      ctx.restore();
+
+      // 血条 + 精力条
+      ctx.fillStyle = '#18120e'; ctx.fillRect(-16, -32, 32, 8);
+      ctx.fillStyle = '#d9483b'; ctx.fillRect(-15, -31, 30 * (p.hp / p.maxHp), 3);
+      ctx.fillStyle = '#4bc478'; ctx.fillRect(-15, -27, 30 * (p.stam / p.maxStam), 2);
+      ctx.restore();
+    }
+
+    // 7. 挥砍剑气弧光 + 弹道
+    for (const s of slashes) {
+      ctx.save(); ctx.globalAlpha = s.life / 0.22;
+      ctx.strokeStyle = s.color; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r * 0.82, s.ang - s.arc / 2, s.ang + s.arc / 2); ctx.stroke();
+      ctx.restore();
+    }
+    for (const b of projectiles) {
+      ctx.fillStyle = b.color; ctx.strokeStyle = '#1a120d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // 8. 飘字
+    for (const f of floats) {
+      ctx.globalAlpha = Math.min(1, f.life * 2);
+      ctx.font = `${f.big ? 900 : 800} ${f.big ? 15 : 12}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#1a120d'; ctx.lineWidth = 3;
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // 9. 右上角精致石板地牢小地图
+    const mmW = 148, mmH = 26, mmX = ROOM_W - WALL - mmW - 6, mmY = WALL + 6;
+    ctx.fillStyle = 'rgba(24, 18, 13, 0.82)';
+    ctx.strokeStyle = '#8c693d'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(mmX, mmY, mmW, mmH, 6); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      const rx = mmX + 8 + i * 23, ry = mmY + 6;
+      ctx.fillStyle = i === roomIdx ? '#f2c85b' : (r.kind === 'boss' ? '#b8372c' : (r.kind === 'bonfire' ? '#e38a30' : (r.visited ? '#786248' : '#3a2e23')));
+      ctx.fillRect(rx, ry, 16, 14);
+      ctx.strokeStyle = i === roomIdx ? '#fff8de' : '#241a12'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(rx, ry, 16, 14);
+    }
+    ctx.restore();
+
+    // 虚拟摇杆指示
+    ctx.save();
+    for (let i = 0; i < sticks.length; i++) {
+      const s = sticks[i]; if (s.id === null) continue;
+      ctx.strokeStyle = i === 0 ? 'rgba(240, 200, 105, 0.55)' : 'rgba(130, 196, 255, 0.55)';
+      ctx.lineWidth = 2.5 * dpr;
+      ctx.beginPath(); ctx.arc(s.sx * dpr, s.sy * dpr, 40 * dpr, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = i === 0 ? 'rgba(204, 70, 53, 0.65)' : 'rgba(45, 116, 191, 0.65)';
+      ctx.beginPath(); ctx.arc(s.cx * dpr, s.cy * dpr, 16 * dpr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function renderRelicBar() {
+    const bar = document.getElementById('relicBar');
+    bar.innerHTML = '';
+    relics.slice(-6).forEach(r => {
+      const sp = document.createElement('span');
+      sp.className = 'relic-tag'; sp.textContent = r.name;
+      bar.appendChild(sp);
+    });
+  }
+
+  function syncHud() {
+    const theme = FLOOR_THEMES[floorIdx];
+    const room = rooms[roomIdx] || { label: '入口' };
+    document.getElementById('floorPill').textContent = `${floorIdx + 1}F ${theme.name} · ${room.label}`;
+    const p0 = players[0];
+    const me = (mode === 'lan' && lanRole === 'client' && players[1]) ? players[1] : p0;
+    document.getElementById('p1Pill').textContent = `红 ${p0.hp}/${p0.maxHp} · ${p0.weapons[p0.wepSlot].short}`;
+    document.getElementById('wepSub1').textContent = me.weapons[me.wepSlot].short;
+    document.getElementById('flaskSub1').textContent = String(me.flasks);
+    document.getElementById('flaskPill').textContent = `原素瓶 ${me.flasks}/${me.maxFlasks}`;
+    document.getElementById('goldPill').textContent = `余烬 ${gold}`;
+    const atkBtn1 = document.getElementById('btnAtk1');
+    atkBtn1.classList.toggle('p2', mode === 'lan' && lanRole === 'client');
+
+    const hasP2 = players.length === 2;
+    document.getElementById('p2Pill').classList.toggle('hidden', !hasP2);
+    document.getElementById('p2Controls').classList.toggle('hidden', mode !== 'coop');
+    if (hasP2) {
+      const p1 = players[1];
+      document.getElementById('p2Pill').textContent = `${p1.isAi ? '伴灵' : '蓝'} ${p1.hp}/${p1.maxHp} · ${p1.weapons[p1.wepSlot].short}`;
+      document.getElementById('wepSub2').textContent = p1.weapons[p1.wepSlot].short;
+      document.getElementById('flaskSub2').textContent = String(p1.flasks);
+    }
+    document.querySelectorAll('[data-m]').forEach(b => {
+      b.classList.toggle('hidden', mode === 'lan');
+      b.classList.toggle('active', b.dataset.m === mode);
+    });
+  }
+
+  // ==================== 双机实时联机编解码与 60fps 插值 ====================
+  function sendRtFrame(frame) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_rt_send', { gameId: 'ashcrypt', frame });
+    }
+  }
+  function sendLanFinish(res, roomsCnt, killsCnt, flr) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_tap', {
+        token: `finish:${res}:${roomsCnt}:${killsCnt}:${flr}`,
+      });
+    }
+  }
+
+  function sendClientRtFrame() {
+    let ix = sticks[0].dx, iy = sticks[0].dy;
+    if (keys.KeyW || keys.ArrowUp) iy -= 1;
+    if (keys.KeyS || keys.ArrowDown) iy += 1;
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+    if (keys.KeyD || keys.ArrowRight) ix += 1;
+    const m = Math.hypot(ix, iy);
+    if (m > 1) { ix /= m; iy /= m; }
+    clientCtrl.ix = ix; clientCtrl.iy = iy;
+    const frame = `c|${Math.round(ix * 100)},${Math.round(iy * 100)}|${clientCtrl.atk},${clientCtrl.roll},${clientCtrl.flask},${clientCtrl.swap},${clientCtrl.pick},${clientCtrl.bless}`;
+    clientCtrl.bless = -1;
+    sendRtFrame(frame);
+  }
+
+  function encodeHero(p) {
+    const w0 = Math.max(0, WEAPONS.findIndex(w => w.id === p.weapons[0].id));
+    const w1 = Math.max(0, WEAPONS.findIndex(w => w.id === p.weapons[1].id));
+    return [
+      Math.round(p.x), Math.round(p.y), Math.round(p.hp), Math.round(p.maxHp),
+      Math.round(p.stam), Math.round(p.maxStam), p.flasks, p.maxFlasks,
+      w0, w1, p.wepSlot, Math.round(p.faceX * 100), Math.round(p.faceY * 100),
+      p.alive ? 1 : 0, p.rollTime > 0 ? 1 : 0, p.swingAnim > 0 ? 1 : 0,
+      Math.round(p.reviveProg * 10), p.flash > 0 ? 1 : 0,
+    ].join(',');
+  }
+
+  function sendHostRtSnapshot() {
+    const r = rooms[roomIdx] || { cleared: true };
+    const head = [floorIdx, roomIdx, r.cleared ? 1 : 0, gold, kills, state === 'modal' ? 1 : (state === 'gameover' ? 2 : 0)].join(',');
+    const p0s = encodeHero(players[0]);
+    const p1s = players[1] ? encodeHero(players[1]) : p0s;
+    const eTypeCode = { shield: 's', axeman: 'a', mage: 'm', hound: 'h', boss: 'b' };
+    const es = enemies.slice(0, 12).map(e =>
+      `${eTypeCode[e.type] || 's'},${Math.round(e.x)},${Math.round(e.y)},${Math.round(e.hp)},${Math.round(e.maxHp)},${e.r},${e.flash > 0 ? 1 : 0}`
+    ).join(';');
+    const tgs = telegraphs.slice(0, 8).map(t =>
+      `${t.kind === 'arc' ? 'a' : 'c'},${Math.round(t.x)},${Math.round(t.y)},${Math.round(t.r)},${Math.round((t.ang || 0) * 100)},${Math.round((t.spread || 0) * 100)},${Math.round((t.t / t.maxT) * 100)}`
+    ).join(';');
+    const projs = projectiles.slice(0, 12).map(b =>
+      `${b.fromPlayer ? 1 : 0},${Math.round(b.x)},${Math.round(b.y)},${b.r}`
+    ).join(';');
+    const dKind = { weapon: 'w', chest: 'c', relic: 'r', potion: 'p', bonfire: 'b', portal: 'o' };
+    const drs = drops.filter(d => !d.opened && !d.used).slice(0, 6).map(d => {
+      const idx = d.kind === 'relic'
+        ? Math.max(0, RELICS.findIndex(x => x.id === d.item.id))
+        : (d.item ? Math.max(0, WEAPONS.findIndex(x => x.id === d.item.id)) : 0);
+      return `${dKind[d.kind] || 'p'},${Math.round(d.x)},${Math.round(d.y)},${idx}`;
+    }).join(';');
+    const sls = slashes.slice(0, 4).map(s =>
+      `${Math.round(s.x)},${Math.round(s.y)},${Math.round(s.ang * 100)},${Math.round(s.r)},${Math.round(s.arc * 100)}`
+    ).join(';');
+    const relIds = relics.slice(-6).map(x => Math.max(0, RELICS.findIndex(y => y.id === x.id))).join(',');
+    const bonIds = lanBonfirePicks.map(id => Math.max(0, RELICS.findIndex(y => y.id === id))).join(',');
+    sendRtFrame(`h|${head}|${p0s}|${p1s}|${es}|${tgs}|${projs}|${drs}|${sls}|${relIds}|${bonIds}`);
+  }
+
+  function applyClientInputOnHost(raw) {
+    const parts = raw.split('|');
+    if (parts.length < 3 || !players[1]) return;
+    const [ix, iy] = parts[1].split(',').map(Number);
+    const [atk, roll, flask, swap, pick, bless] = parts[2].split(',').map(Number);
+    remoteP2In.ix = (ix || 0) / 100;
+    remoteP2In.iy = (iy || 0) / 100;
+    const p2 = players[1];
+    if (atk > remoteP2In.atk) { remoteP2In.atk = atk; heroAttack(p2); }
+    if (roll > remoteP2In.roll) { remoteP2In.roll = roll; heroRoll(p2); }
+    if (flask > remoteP2In.flask) { remoteP2In.flask = flask; heroFlask(p2); }
+    if (swap > remoteP2In.swap) { remoteP2In.swap = swap; heroSwap(p2); }
+    if (pick > remoteP2In.pick) {
+      remoteP2In.pick = pick;
+      const d = drops.find(x => !x.opened && !x.used && Math.hypot(p2.x - x.x, p2.y - x.y) < 54);
+      if (d) pickupDrop(d, p2);
+    }
+    if (state === 'modal' && bless >= 0 && bless < lanBonfirePicks.length) {
+      const rObj = RELICS.find(r => r.id === lanBonfirePicks[bless]);
+      if (rObj) {
+        lanBonfirePicks = [];
+        grantRelic(rObj); hideOverlay(); state = 'playing'; syncHud();
+      }
+    }
+  }
+
+  function applyHostSnapshotOnClient(raw) {
+    const parts = raw.split('|');
+    if (parts.length < 11) return;
+    const [flr, rIdx, clr, gld, kls, st] = parts[1].split(',').map(Number);
+    const roomChanged = (flr !== floorIdx || rIdx !== roomIdx);
+    floorIdx = Math.max(0, Math.min(FLOOR_THEMES.length - 1, flr || 0));
+    roomIdx = Math.max(0, Math.min(rooms.length - 1, rIdx || 0));
+    if (rooms[roomIdx]) {
+      rooms[roomIdx].cleared = clr === 1;
+      for (let i = 0; i <= roomIdx; i++) rooms[i].visited = true;
+    }
+    gold = gld || 0; kills = kls || 0;
+
+    function parseHero(str, idx) {
+      const a = str.split(',').map(Number);
+      const p = players[idx] || makeHero(idx, a[0] || 120, a[1] || 240, false);
+      p._tx = a[0]; p._ty = a[1];
+      if (roomChanged) { p.x = a[0]; p.y = a[1]; }
+      p.hp = a[2]; p.maxHp = a[3] || 100;
+      p.stam = a[4]; p.maxStam = a[5] || 100;
+      p.flasks = a[6]; p.maxFlasks = a[7] || 3;
+      p.weapons = [WEAPONS[a[8]] || WEAPONS[0], WEAPONS[a[9]] || WEAPONS[1]];
+      p.wepSlot = a[10] || 0;
+      p.faceX = (a[11] || 100) / 100; p.faceY = (a[12] || 0) / 100;
+      p.alive = a[13] === 1;
+      p.rollTime = a[14] === 1 ? 0.15 : 0;
+      p.swingAnim = a[15] === 1 ? 0.15 : 0;
+      p.reviveProg = (a[16] || 0) / 10;
+      p.flash = a[17] === 1 ? 0.1 : 0;
+      return p;
+    }
+    players = [parseHero(parts[2], 0), parseHero(parts[3], 1)];
+
+    const codeType = { s: 'shield', a: 'axeman', m: 'mage', h: 'hound', b: 'boss' };
+    const nextEnemies = (parts[4] || '').split(';').filter(Boolean).map((seg, i) => {
+      const [tc, x, y, hp, mhp, r, fl] = seg.split(',');
+      const prev = (!roomChanged && enemies[i] && enemies[i].type === codeType[tc]) ? enemies[i] : null;
+      return {
+        type: codeType[tc] || 'shield',
+        x: prev ? prev.x : Number(x), y: prev ? prev.y : Number(y),
+        _tx: Number(x), _ty: Number(y),
+        hp: Number(hp), maxHp: Number(mhp) || 100, r: Number(r) || 16,
+        flash: fl === '1' ? 0.1 : 0, walk: prev ? prev.walk : i,
+      };
+    });
+    enemies = nextEnemies;
+
+    telegraphs = (parts[5] || '').split(';').filter(Boolean).map(seg => {
+      const [k, x, y, r, ang, sp, pct] = seg.split(',');
+      return {
+        kind: k === 'a' ? 'arc' : 'circle',
+        x: Number(x), y: Number(y), r: Number(r),
+        ang: Number(ang) / 100, spread: Number(sp) / 100,
+        t: Number(pct) / 100, maxT: 1, fired: false,
+      };
+    });
+
+    projectiles = (parts[6] || '').split(';').filter(Boolean).map(seg => {
+      const [fp, x, y, r] = seg.split(',').map(Number);
+      return { fromPlayer: fp === 1, x, y, r: r || 6, color: fp === 1 ? '#ffe066' : '#ff7043' };
+    });
+
+    const revDrop = { w: 'weapon', c: 'chest', r: 'relic', p: 'potion', b: 'bonfire', o: 'portal' };
+    drops = (parts[7] || '').split(';').filter(Boolean).map(seg => {
+      const [k, x, y, idx] = seg.split(',');
+      const kind = revDrop[k] || 'potion';
+      const item = kind === 'relic' ? (RELICS[Number(idx)] || RELICS[0]) : ((kind === 'weapon' || kind === 'chest') ? (WEAPONS[Number(idx)] || WEAPONS[0]) : null);
+      return { kind, x: Number(x), y: Number(y), item, opened: false, used: false };
+    });
+
+    if (parts[8]) {
+      slashes = parts[8].split(';').filter(Boolean).map(seg => {
+        const [x, y, ang, r, arc] = seg.split(',').map(Number);
+        return { x, y, ang: ang / 100, r, arc: arc / 100, color: '#ffe066', life: 0.14 };
+      });
+    }
+
+    const rList = (parts[9] || '').split(',').filter(Boolean).map(n => RELICS[Number(n)]).filter(Boolean);
+    if (rList.length !== relics.length) { relics = rList; renderRelicBar(); }
+
+    if (st === 1 && state !== 'modal') {
+      const bp = (parts[10] || '').split(',').filter(Boolean).map(n => RELICS[Number(n)]).filter(Boolean);
+      if (bp.length) openBonfireModal(bp);
+    } else if (st === 0 && state === 'modal') {
+      hideOverlay(); state = 'playing';
+    }
+    syncHud();
+  }
+
+  function updateLanClientInterpolate(dt) {
+    const k = Math.min(1, dt * 16);
+    players.forEach(p => {
+      if (typeof p._tx === 'number') {
+        const moved = Math.hypot(p._tx - p.x, p._ty - p.y);
+        if (moved > 1.5) p.walk += dt * 11;
+        p.x += (p._tx - p.x) * k;
+        p.y += (p._ty - p.y) * k;
+      }
+    });
+    enemies.forEach(e => {
+      e.walk += dt * 7;
+      if (typeof e._tx === 'number') {
+        e.x += (e._tx - e.x) * k;
+        e.y += (e._ty - e.y) * k;
+      }
+    });
+    slashes.forEach(s => s.life -= dt);
+    slashes = slashes.filter(s => s.life > 0);
+
+    // 客户端检查自己(P2)靠近掉落物提示
+    nearbyDrop = null;
+    const me = players[1];
+    if (me && me.alive) {
+      for (const d of drops) {
+        if (d.opened || d.used || d.kind === 'potion') continue;
+        if (Math.hypot(me.x - d.x, me.y - d.y) < 52) { nearbyDrop = d; break; }
+      }
+    }
+    const lp = document.getElementById('lootPrompt');
+    if (nearbyDrop) {
+      lp.classList.remove('hidden');
+      const lt = document.getElementById('lootText');
+      const lb = document.getElementById('btnPickup');
+      if (nearbyDrop.kind === 'weapon' || nearbyDrop.kind === 'chest') {
+        lt.textContent = `${nearbyDrop.item.name}（${nearbyDrop.item.desc}）`; lb.textContent = '装备武器';
+      } else if (nearbyDrop.kind === 'relic') {
+        lt.textContent = `遗物：${nearbyDrop.item.name}`; lb.textContent = '拾取遗物';
+      } else if (nearbyDrop.kind === 'bonfire') {
+        lt.textContent = '余烬篝火 · 添柴休整'; lb.textContent = '添柴休整';
+      } else if (nearbyDrop.kind === 'portal') {
+        lt.textContent = '前往下一层地牢'; lb.textContent = '深入下层';
+      }
+    } else {
+      lp.classList.add('hidden');
+    }
+  }
+
+  // ==================== 输入事件绑定 ====================
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state !== 'playing') return;
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    const lx = e.clientX - r.left, ly = e.clientY - r.top;
+    const slot = (mode === 'coop') ? (lx < r.width / 2 ? 0 : 1) : 0;
+    if (sticks[slot].id === null) {
+      sticks[slot].id = e.pointerId;
+      sticks[slot].sx = lx; sticks[slot].sy = ly;
+      sticks[slot].cx = lx; sticks[slot].cy = ly;
+      sticks[slot].dx = 0; sticks[slot].dy = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const lx = e.clientX - r.left, ly = e.clientY - r.top;
+    for (const s of sticks) {
+      if (s.id === e.pointerId) {
+        const dx = lx - s.sx, dy = ly - s.sy, maxR = 40;
+        const d = Math.hypot(dx, dy), cl = Math.min(d, maxR), a = Math.atan2(dy, dx);
+        s.cx = s.sx + Math.cos(a) * cl; s.cy = s.sy + Math.sin(a) * cl;
+        s.dx = d > 5 ? (Math.cos(a) * cl) / maxR : 0;
+        s.dy = d > 5 ? (Math.sin(a) * cl) / maxR : 0;
+      }
+    }
+  });
+  function releaseStick(e) {
+    for (const s of sticks) if (s.id === e.pointerId) { s.id = null; s.dx = 0; s.dy = 0; }
+  }
+  canvas.addEventListener('pointerup', releaseStick);
+  canvas.addEventListener('pointercancel', releaseStick);
+
+  function triggerPrimaryAction(kind) {
+    if (mode === 'lan' && lanRole === 'client') {
+      clientCtrl[kind] += 1;
+      sendClientRtFrame();
+      return;
+    }
+    const h = players[0];
+    if (!h) return;
+    if (kind === 'atk') heroAttack(h);
+    else if (kind === 'roll') heroRoll(h);
+    else if (kind === 'flask') heroFlask(h);
+    else if (kind === 'swap') heroSwap(h);
+    else if (kind === 'pick' && nearbyDrop) pickupDrop(nearbyDrop, h);
+  }
+
+  document.getElementById('btnAtk1').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPrimaryAction('atk'); });
+  document.getElementById('btnRoll1').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPrimaryAction('roll'); });
+  document.getElementById('btnFlask1').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPrimaryAction('flask'); });
+  document.getElementById('btnSwap1').addEventListener('pointerdown', (e) => { e.preventDefault(); triggerPrimaryAction('swap'); });
+
+  document.getElementById('btnAtk2').addEventListener('pointerdown', (e) => { e.preventDefault(); if (players[1]) heroAttack(players[1]); });
+  document.getElementById('btnRoll2').addEventListener('pointerdown', (e) => { e.preventDefault(); if (players[1]) heroRoll(players[1]); });
+  document.getElementById('btnFlask2').addEventListener('pointerdown', (e) => { e.preventDefault(); if (players[1]) heroFlask(players[1]); });
+  document.getElementById('btnSwap2').addEventListener('pointerdown', (e) => { e.preventDefault(); if (players[1]) heroSwap(players[1]); });
+
+  document.getElementById('btnPickup').onclick = () => triggerPrimaryAction('pick');
+  document.querySelectorAll('[data-m]').forEach(btn => {
+    btn.onclick = () => { if (mode === 'lan') return; mode = btn.dataset.m; startNewRun(); };
+  });
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'KeyJ') triggerPrimaryAction('atk');
+    if (e.code === 'Space' || e.code === 'KeyK') triggerPrimaryAction('roll');
+    if (e.code === 'KeyQ') triggerPrimaryAction('swap');
+    if (e.code === 'KeyE') { if (nearbyDrop) triggerPrimaryAction('pick'); else triggerPrimaryAction('flask'); }
+  });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  function reportLocalFinish(m, result, score, opponentScore, steps, durationSec, note) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_finish_local', {
+        gameId: 'ashcrypt', mode: m, result,
+        score: String(score), opponentScore: String(opponentScore),
+        steps: String(steps), durationSec: String(durationSec), note,
+      });
+    }
+  }
+
+  function onHostData(data) {
+    const fv = data && data.fieldValues ? data.fieldValues : null;
+    if (!fv || !fv.ac_mode) return;
+    if (fv.ac_mode === 'lan_2p') {
+      const first = !hostModeLocked;
+      hostModeLocked = true;
+      mode = 'lan';
+      lanRole = fv.ac_side === '1' ? 'client' : 'host';
+      if (first) startNewRun();
+      if (fv.ac_done === '1' && state !== 'gameover') {
+        openEndModal(fv.ac_res === 'WIN', fv.ac_event || '双人联机地牢结算');
+      }
+      const rtSeq = Number(fv.rt_seq) || 0;
+      if (rtSeq > lastRtSeq) {
+        lastRtSeq = rtSeq;
+        const n = Number(fv.rt_n) || 0;
+        let payload = '';
+        for (let i = 0; i < n; i++) payload += (fv['rt_' + i] || '');
+        if (lanRole === 'host' && payload.startsWith('c|')) applyClientInputOnHost(payload);
+        else if (lanRole === 'client' && payload.startsWith('h|')) applyHostSnapshotOnClient(payload);
+      }
+      syncHud();
+    } else if (!hostModeLocked) {
+      hostModeLocked = true;
+      lanRole = '';
+      mode = fv.ac_mode === 'local_2p' ? 'coop' : 'solo';
+      startNewRun();
+    }
+  }
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(10, Math.round(r.width * dpr));
+    canvas.height = Math.max(10, Math.round(r.height * dpr));
+  }
+
+  let lastTs = performance.now(), hudAcc = 0;
+  function frame(now) {
+    const dt = Math.min(0.04, (now - lastTs) / 1000);
+    lastTs = now;
+    update(dt);
+    render();
+    hudAcc += dt;
+    if (hudAcc >= 0.12) { hudAcc = 0; syncHud(); }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas.parentElement);
+  window.addEventListener('lifehub:data', (e) => onHostData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(onHostData);
+    onHostData(window.LifeHub.getData());
+  }
+
+  resize();
+  if (!hostModeLocked) startNewRun();
+  requestAnimationFrame(frame);
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="ashcrypt"></script>
+</body>
+</html>

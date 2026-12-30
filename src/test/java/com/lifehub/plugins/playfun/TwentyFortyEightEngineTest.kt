@@ -16,7 +16,7 @@ class TwentyFortyEightEngineTest {
 
     @Test
     fun catalogExposesGamesSupportingBothModes() {
-        assertEquals(26, GameCatalog.definitions.size)
+        assertEquals(30, GameCatalog.definitions.size)
         assertEquals(
             listOf(
                 GameCatalog.ID_2048,
@@ -45,6 +45,10 @@ class TwentyFortyEightEngineTest {
                 GameCatalog.ID_LOSTCITIES,
                 GameCatalog.ID_SPLENDOR,
                 GameCatalog.ID_CHESS,
+                GameCatalog.ID_DRAWGUESS,
+                GameCatalog.ID_BLINDCLOCK,
+                GameCatalog.ID_EMBERSTORM,
+                GameCatalog.ID_ASHCRYPT,
             ),
             GameCatalog.definitions.map { it.id },
         )
@@ -69,6 +73,10 @@ class TwentyFortyEightEngineTest {
             GameCatalog.ID_LOSTCITIES,
             GameCatalog.ID_SPLENDOR,
             GameCatalog.ID_CHESS,
+            GameCatalog.ID_DRAWGUESS,
+            GameCatalog.ID_BLINDCLOCK,
+            GameCatalog.ID_EMBERSTORM,
+            GameCatalog.ID_ASHCRYPT,
         )
         GameCatalog.definitions.forEach { definition ->
             assertTrue(definition.supportsSingle)

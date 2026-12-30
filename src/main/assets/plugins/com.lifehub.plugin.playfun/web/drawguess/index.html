@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>你画我猜</title>
+<style>
+  :root {
+    --wood-deep: #3d2818;
+    --wood-mid: #5b3b22;
+    --wood-light: #8d633d;
+    --paper: #fcf8ee;
+    --paper-edge: #e3d6be;
+    --ink: #241e18;
+    --ink-soft: #5c4d3e;
+    --accent: #b8422a;
+    --accent-dark: #8c2b17;
+    --brass: #c99a3e;
+    --green: #246a44;
+    --blue: #235b96;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, rgba(44, 28, 16, 0.44) 0%, rgba(30, 18, 10, 0.62) 100%),
+      url("https://plugin.lifehub.local/art/textures/duelarena_oak.webp") center/cover no-repeat,
+      #422c1b;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+
+  /* 顶栏：留足右上角宿主按钮空间 */
+  .topbar {
+    width: 100%; max-width: 1080px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding-right: 132px; min-height: 36px; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .badge-icon {
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+    background: linear-gradient(180deg, #f3d284 0%, #c8912d 100%);
+    border: 2px solid #59380b;
+    display: grid; place-items: center; color: #311c04;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .badge-icon svg { width: 17px; height: 17px; display: block; }
+  .title { font-size: 16px; font-weight: 900; color: #fbf5e8; letter-spacing: 1px; white-space: nowrap; }
+  .mode-pill {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    background: #2f2014; color: #f2dfb8; border: 1px solid #8a643d; white-space: nowrap;
+  }
+
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .top-btn {
+    appearance: none; border: 1.5px solid #8d6741;
+    background: #3a2617; color: #f8ecd5;
+    font-size: 12px; font-weight: 800; padding: 5px 10px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .top-btn.active { background: #e8c474; border-color: #f6e1aa; color: #2b1a07; }
+
+  /* 主工作区：竖屏上下，宽屏左右 */
+  .studio {
+    flex: 1; width: 100%; max-width: 1080px; min-height: 0;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  /* 左侧画架与素描纸 */
+  .easel-col {
+    flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+
+  .hud-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 6px 10px; border-radius: 10px;
+    background: #f5ecda; border: 2px solid #96724c;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.28);
+    flex-shrink: 0; flex-wrap: wrap;
+  }
+  .hud-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .round-tag {
+    font-size: 11px; font-weight: 900; padding: 3px 7px; border-radius: 6px;
+    background: #472f1c; color: #faf0da; white-space: nowrap; flex-shrink: 0;
+  }
+  .prompt-text {
+    font-size: 14px; font-weight: 900; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hud-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .timer-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px; font-weight: 900; padding: 3px 9px; border-radius: 7px;
+    background: #2b211a; color: #ffe094; border: 1.5px solid #8a643d; white-space: nowrap;
+  }
+  .timer-pill.urgent { background: #a8251d; color: #fff7f2; border-color: #f3a19b; }
+  .score-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 7px;
+    background: #e6d6bc; color: #362516; border: 1px solid #b59772; white-space: nowrap;
+  }
+
+  /* 实木画板外壳 + 素描纸 */
+  .board-frame {
+    flex: 1; min-height: 190px; position: relative;
+    border-radius: 14px; padding: 8px;
+    background: linear-gradient(180deg, #744e2d 0%, #52351c 60%, #3d2512 100%);
+    border-top: 2px solid #b48454; border-bottom: 5px solid #261408;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column;
+  }
+  .paper-wrap {
+    flex: 1; min-height: 0; position: relative;
+    border-radius: 8px; overflow: hidden;
+    background: var(--paper);
+    border: 1.5px solid #cbb99a;
+    box-shadow: inset 0 2px 6px rgba(68, 48, 24, 0.14);
+  }
+  #drawCanvas {
+    width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: crosshair;
+  }
+  .paper-clip {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 64px; height: 12px; border-radius: 0 0 6px 6px;
+    background: linear-gradient(180deg, #d8b15a 0%, #997226 100%);
+    border: 1px solid #593e0e; border-top: none;
+    pointer-events: none; z-index: 2;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.28);
+  }
+
+  /* 按住偷看题目密封条（同屏防偷瞄） */
+  .peek-seal {
+    position: absolute; top: 14px; left: 10px; z-index: 4;
+    padding: 5px 10px; border-radius: 8px;
+    background: #3d2a1a; color: #fcecd0; border: 1.5px solid #c99a3e;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+  }
+  .peek-seal.peeking { background: #a83322; color: #fffaf2; border-color: #f7c7b8; }
+
+  /* 画布内阶段覆层（选词/结算/换手） */
+  .stage-overlay {
+    position: absolute; inset: 0; z-index: 8;
+    background: rgba(248, 241, 226, 0.96);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 16px; gap: 10px; text-align: center;
+  }
+  .stage-overlay.hidden { display: none; }
+  .ov-badge {
+    font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 999px;
+    background: #3d2818; color: #f7e4bc; letter-spacing: 0.6px;
+  }
+  .ov-title { font-size: 20px; font-weight: 900; color: var(--ink); }
+  .ov-sub { font-size: 13px; color: var(--ink-soft); max-width: 420px; line-height: 1.5; }
+  .cand-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px; width: 100%; max-width: 460px; margin-top: 4px;
+  }
+  .cand-card {
+    appearance: none; border: 2px solid #9e7a52; border-radius: 10px;
+    background: #fffdf8; padding: 12px 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    box-shadow: 0 4px 0 #b5946e;
+  }
+  .cand-card:active { transform: translateY(2px); box-shadow: 0 2px 0 #b5946e; }
+  .cand-word { font-size: 17px; font-weight: 900; color: var(--ink); }
+  .cand-meta { font-size: 11px; font-weight: 700; color: #7a5c3c; }
+  .ov-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  /* 右侧/底部 控制控制台 */
+  .console-col {
+    display: flex; flex-direction: column; gap: 7px; flex-shrink: 0;
+  }
+
+  /* 笔盒工具条 */
+  .palette-box {
+    background: #f5ecda; border: 2px solid #96724c;
+    border-radius: 11px; padding: 7px 9px;
+    display: flex; flex-direction: column; gap: 7px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+  }
+  .palette-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap;
+  }
+  .swatches { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .swatch {
+    width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+    border: 2.5px solid #d5c5ab; cursor: pointer;
+    box-shadow: inset 0 -2px 3px rgba(0,0,0,0.2);
+  }
+  .swatch.active { border-color: #241e18; transform: scale(1.12); box-shadow: 0 0 0 2px #f5d27b; }
+
+  .tools-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .tool-btn {
+    appearance: none; border: 1.5px solid #a88964;
+    background: #fffaf0; color: var(--ink);
+    font-size: 12px; font-weight: 800; padding: 5px 9px;
+    border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  .tool-btn.active { background: #3d2818; color: #fbf2de; border-color: #3d2818; }
+  .tool-btn:disabled { opacity: 0.48; cursor: default; }
+
+  /* 猜词/操作面板 */
+  .guess-box {
+    background: #f5ecda; border: 2px solid #96724c;
+    border-radius: 11px; padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 7px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.28);
+  }
+  .hint-strip {
+    font-size: 12px; font-weight: 700; color: #5c4328;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .choice-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }
+  .choice-btn {
+    appearance: none; border: 1.5px solid #9a7953; border-radius: 8px;
+    background: #fffdf7; color: var(--ink);
+    font-size: 14px; font-weight: 900; padding: 9px 8px; cursor: pointer;
+    box-shadow: 0 2px 0 #baa07c;
+  }
+  .choice-btn:active { transform: translateY(1px); }
+  .choice-btn.wrong { background: #f2d5d0; border-color: #b5453b; color: #781d15; }
+  .choice-btn.correct { background: #d2edd9; border-color: #246a44; color: #124529; }
+
+  .input-row { display: flex; gap: 6px; }
+  .guess-input {
+    flex: 1; min-width: 0; height: 38px; padding: 0 10px;
+    border-radius: 8px; border: 1.5px solid #9e7d57;
+    background: #fffdf8; color: var(--ink);
+    font-size: 14px; font-weight: 700; outline: none; user-select: text;
+  }
+  .guess-input:focus { border-color: var(--accent); }
+
+  .btn-primary {
+    appearance: none; border: none; border-radius: 8px;
+    background: linear-gradient(180deg, #c24b33 0%, #942e1b 100%);
+    color: #fffaf2; font-size: 13px; font-weight: 900;
+    padding: 0 14px; height: 38px; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 3px 0 #5c190d;
+  }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-green {
+    appearance: none; border: none; border-radius: 8px;
+    background: linear-gradient(180deg, #2d8254 0%, #1d5c39 100%);
+    color: #f4fff8; font-size: 13px; font-weight: 900;
+    padding: 0 14px; height: 38px; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 3px 0 #103822;
+  }
+  .btn-secondary {
+    appearance: none; border: 1.5px solid #9c7c56; border-radius: 8px;
+    background: #ede0c8; color: #362516; font-size: 12.5px; font-weight: 800;
+    padding: 0 11px; height: 38px; cursor: pointer; white-space: nowrap;
+  }
+
+  .action-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .action-row > button { flex: 1 1 auto; }
+
+  .guess-log {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    max-height: 54px; overflow-y: auto;
+  }
+  .log-chip {
+    font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+    background: #e6d8c1; color: #4a3724;
+  }
+  .log-chip.hit { background: #cbead3; color: #165230; }
+
+  .hidden { display: none !important; }
+
+  /* 宽屏平板横屏：左侧大画布 + 右侧固定控制台 */
+  @media (min-width: 860px) and (orientation: landscape) {
+    .studio { flex-direction: row; align-items: stretch; }
+    .easel-col { flex: 1 1 auto; }
+    .console-col { width: 320px; flex-shrink: 0; justify-content: space-between; }
+    .guess-box { flex: 1; }
+    .guess-log { max-height: 150px; }
+  }
+  @media (max-width: 540px) {
+    .topbar { padding-right: 98px; }
+    .mode-pill { display: none; }
+    .title { font-size: 15px; }
+    .cand-grid { gap: 6px; }
+    .cand-word { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar" id="topBar">
+    <div class="brand">
+      <div class="badge-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          <path d="M2 2l7.586 7.586"/>
+          <circle cx="11" cy="11" r="2"/>
+        </svg>
+      </div>
+      <span class="title">你画我猜</span>
+      <span class="mode-pill" id="modeBadge">同屏双人</span>
+    </div>
+    <div class="top-actions" id="modeSwitches">
+      <button class="top-btn" id="btnSwitchMode" type="button">切 AI 考眼力</button>
+      <button class="top-btn" id="btnFreeDraw" type="button">自由涂鸦</button>
+    </div>
+  </header>
+
+  <main class="studio">
+    <section class="easel-col">
+      <div class="hud-bar" id="hudBar">
+        <div class="hud-left">
+          <span class="round-tag" id="roundTag">第 1/6 轮</span>
+          <span class="prompt-text" id="promptText">准备开画…</span>
+        </div>
+        <div class="hud-right">
+          <span class="score-pill" id="scorePill">红 0 : 蓝 0</span>
+          <span class="timer-pill" id="timerPill">60s</span>
+        </div>
+      </div>
+
+      <div class="board-frame" id="boardFrame">
+        <div class="paper-wrap">
+          <div class="paper-clip"></div>
+          <canvas id="drawCanvas"></canvas>
+          <button class="peek-seal hidden" id="peekSeal" type="button">按住偷看题目</button>
+
+          <div class="stage-overlay hidden" id="stageOverlay">
+            <span class="ov-badge" id="ovBadge">第 1 轮 · 选词</span>
+            <h2 class="ov-title" id="ovTitle">请画手挑选本轮题目</h2>
+            <p class="ov-sub" id="ovSub">请先让猜词手移开视线，点选下方任意词卡立即开始作画。</p>
+            <div class="cand-grid hidden" id="candGrid"></div>
+            <div class="ov-actions" id="ovActions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="console-col">
+      <div class="palette-box" id="paletteBox">
+        <div class="palette-row">
+          <div class="swatches" id="swatchBar"></div>
+          <div class="tools-row">
+            <button class="tool-btn" data-size="3" type="button">细</button>
+            <button class="tool-btn active" data-size="7" type="button">中</button>
+            <button class="tool-btn" data-size="14" type="button">粗</button>
+          </div>
+        </div>
+        <div class="tools-row">
+          <button class="tool-btn active" id="toolPen" type="button">画笔</button>
+          <button class="tool-btn" id="toolEraser" type="button">橡皮</button>
+          <button class="tool-btn" id="toolUndo" type="button">撤销</button>
+          <button class="tool-btn" id="toolClear" type="button">清空</button>
+        </div>
+      </div>
+
+      <div class="guess-box" id="guessBox">
+        <div class="hint-strip">
+          <span id="hintLabel">提示：点击下方按钮开始互动</span>
+          <button class="tool-btn" id="btnHint" type="button">看提示</button>
+        </div>
+
+        <div class="choice-grid hidden" id="choiceGrid"></div>
+
+        <div class="input-row" id="inputRow">
+          <input class="guess-input" id="guessInput" type="text" maxlength="20" placeholder="输入你猜到的词…" autocomplete="off">
+          <button class="btn-primary" id="btnSubmitGuess" type="button">猜词</button>
+        </div>
+
+        <div class="action-row" id="partyActions">
+          <button class="btn-green" id="btnOralHit" type="button">口头猜对了！</button>
+          <button class="btn-secondary" id="btnSkipRound" type="button">跳过本轮</button>
+        </div>
+
+        <div class="guess-log" id="guessLog"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script src="./art-bank.js"></script>
+<script>
+(() => {
+  const COLORS = [
+    { hex: '#241e18', name: '炭黑' },
+    { hex: '#c83e32', name: '朱红' },
+    { hex: '#db7423', name: '橘橙' },
+    { hex: '#d9a422', name: '藤黄' },
+    { hex: '#2f7a4d', name: '松绿' },
+    { hex: '#2765a6', name: '钴蓝' },
+    { hex: '#6f429c', name: '紫罗兰' },
+    { hex: '#7c4c28', name: '赭石' },
+  ];
+  const PAPER_BG = '#fcf8ee';
+  const TOTAL_ROUNDS = 6;
+
+  const canvas = document.getElementById('drawCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // 画笔状态
+  let penColor = COLORS[0].hex;
+  let penSize = 7;
+  let penMode = 'pen'; // pen | eraser
+  let drawing = false;
+  let activeStroke = null;
+  let localStrokes = []; // { c, w, p: [[nx,ny],...] } normalized 0..1000
+
+  // 运行模式: single (AI逐笔作画) | local_2p (同屏画猜) | lan_2p (热点联机) | free (自由涂鸦)
+  let appMode = 'local_2p';
+  let singleInputMode = 'choice'; // choice | text
+  let lanState = null;
+  let lanSyncedStrokeCount = -1;
+  let hostModeLocked = false;
+
+  // 本地同屏/单人局内状态
+  let roundIdx = 0;
+  let scores = [0, 0];
+  let soloScore = 0;
+  let soloHits = 0;
+  let phase = 'pick'; // pick | draw | reveal | done
+  let curWord = null;
+  let curCands = [];
+  let usedWords = new Set();
+  let hintShown = false;
+  let timeLeft = 60;
+  let timerId = null;
+  let guessItems = [];
+  let matchStartMs = Date.now();
+
+  // 单人 AI 逐笔动画状态
+  let aiSketch = null;
+  let aiDeck = [];
+  let aiStrokeCursor = 0;
+  let aiPointCursor = 0;
+  let aiAnimRaf = 0;
+  let aiLastStepMs = 0;
+
+  // 轻量音效
+  let audioCtx = null;
+  function beep(freq, dur = 0.08, type = 'triangle', vol = 0.06) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // 构建 8 色实体色盘
+  const swatchBar = document.getElementById('swatchBar');
+  COLORS.forEach((col, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch' + (i === 0 ? ' active' : '');
+    b.style.background = col.hex;
+    b.title = col.name;
+    b.setAttribute('aria-label', col.name);
+    b.onclick = () => {
+      penColor = col.hex;
+      penMode = 'pen';
+      syncToolUi();
+    };
+    swatchBar.appendChild(b);
+  });
+
+  function syncToolUi() {
+    swatchBar.querySelectorAll('.swatch').forEach((el, idx) => {
+      el.classList.toggle('active', penMode === 'pen' && COLORS[idx].hex === penColor);
+    });
+    document.querySelectorAll('[data-size]').forEach(el => {
+      el.classList.toggle('active', Number(el.dataset.size) === penSize);
+    });
+    document.getElementById('toolPen').classList.toggle('active', penMode === 'pen');
+    document.getElementById('toolEraser').classList.toggle('active', penMode === 'eraser');
+  }
+
+  document.querySelectorAll('[data-size]').forEach(el => {
+    el.onclick = () => { penSize = Number(el.dataset.size); syncToolUi(); };
+  });
+  document.getElementById('toolPen').onclick = () => { penMode = 'pen'; syncToolUi(); };
+  document.getElementById('toolEraser').onclick = () => { penMode = 'eraser'; syncToolUi(); };
+
+  // 画布缩放与重绘
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.round(rect.width * dpr));
+    const h = Math.max(10, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      redrawAll();
+    }
+  }
+
+  function drawStrokeList(strokes) {
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = PAPER_BG;
+    ctx.fillRect(0, 0, W, H);
+    // 淡淡的素描纸纹理点阵
+    ctx.fillStyle = 'rgba(130, 108, 78, 0.06)';
+    const step = Math.max(24, Math.round(Math.min(W, H) / 14));
+    for (let y = step; y < H; y += step) {
+      for (let x = step; x < W; x += step) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    const scale = Math.min(W, H) / 360;
+    for (const s of strokes) {
+      if (!s.p || s.p.length === 0) continue;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = s.c === 'E' ? PAPER_BG : s.c;
+      ctx.lineWidth = Math.max(2, s.w * scale);
+      ctx.beginPath();
+      const p0 = s.p[0];
+      ctx.moveTo((p0[0] / 1000) * W, (p0[1] / 1000) * H);
+      if (s.p.length === 1) {
+        ctx.lineTo((p0[0] / 1000) * W + 0.5, (p0[1] / 1000) * H + 0.5);
+      } else {
+        for (let i = 1; i < s.p.length - 1; i++) {
+          const xc = ((s.p[i][0] + s.p[i + 1][0]) / 2000) * W;
+          const yc = ((s.p[i][1] + s.p[i + 1][1]) / 2000) * H;
+          ctx.quadraticCurveTo((s.p[i][0] / 1000) * W, (s.p[i][1] / 1000) * H, xc, yc);
+        }
+        const last = s.p[s.p.length - 1];
+        ctx.lineTo((last[0] / 1000) * W, (last[1] / 1000) * H);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function redrawAll() {
+    if (appMode === 'single') {
+      drawAiSketchProgress();
+      return;
+    }
+    const list = activeStroke ? localStrokes.concat([activeStroke]) : localStrokes;
+    drawStrokeList(list);
+  }
+
+  // LAN 笔迹压缩编解码：cIdx|w|x0,y0;x1,y1...（0..255 归一化，总长 ≤ 136 字符）
+  function encodeLanStroke(s) {
+    const cIdx = s.c === 'E' ? 9 : Math.max(0, COLORS.findIndex(x => x.hex === s.c));
+    const pts = s.p;
+    const maxPts = 18;
+    const sampled = [];
+    if (pts.length <= maxPts) {
+      for (const p of pts) sampled.push(p);
+    } else {
+      for (let i = 0; i < maxPts; i++) {
+        const idx = Math.round((i / (maxPts - 1)) * (pts.length - 1));
+        sampled.push(pts[idx]);
+      }
+    }
+    const body = sampled.map(([nx, ny]) => {
+      const bx = Math.max(0, Math.min(255, Math.round(nx * 255 / 1000))).toString(36).padStart(2, '0');
+      const by = Math.max(0, Math.min(255, Math.round(ny * 255 / 1000))).toString(36).padStart(2, '0');
+      return bx + by;
+    }).join('');
+    return `${cIdx}.${Math.round(s.w)}.${body}`;
+  }
+
+  function decodeLanStroke(raw) {
+    const parts = raw.split('.');
+    if (parts.length !== 3) return null;
+    const cIdx = Number(parts[0]);
+    const w = Number(parts[1]) || 7;
+    const body = parts[2];
+    const p = [];
+    for (let i = 0; i + 3 < body.length; i += 4) {
+      const bx = parseInt(body.slice(i, i + 2), 36);
+      const by = parseInt(body.slice(i + 2, i + 4), 36);
+      if (!Number.isNaN(bx) && !Number.isNaN(by)) {
+        p.push([Math.round(bx * 1000 / 255), Math.round(by * 1000 / 255)]);
+      }
+    }
+    const c = cIdx === 9 ? 'E' : (COLORS[cIdx] ? COLORS[cIdx].hex : COLORS[0].hex);
+    return { c, w, p };
+  }
+
+  function canDrawNow() {
+    if (appMode === 'free') return true;
+    if (appMode === 'local_2p') return phase === 'draw';
+    if (appMode === 'lan_2p') return lanState && lanState.phase === 'draw' && lanState.localSide === lanState.painterSide;
+    return false;
+  }
+
+  function pointerToNorm(e) {
+    const r = canvas.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(1000, Math.round(((e.clientX - r.left) / Math.max(1, r.width)) * 1000)));
+    const ny = Math.max(0, Math.min(1000, Math.round(((e.clientY - r.top) / Math.max(1, r.height)) * 1000)));
+    return [nx, ny];
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!canDrawNow()) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    drawing = true;
+    const pt = pointerToNorm(e);
+    activeStroke = {
+      c: penMode === 'eraser' ? 'E' : penColor,
+      w: penMode === 'eraser' ? Math.max(16, penSize * 2) : penSize,
+      p: [pt],
+    };
+    redrawAll();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing || !activeStroke) return;
+    e.preventDefault();
+    const pt = pointerToNorm(e);
+    const prev = activeStroke.p[activeStroke.p.length - 1];
+    const dist = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]);
+    if (dist >= 6) {
+      activeStroke.p.push(pt);
+      redrawAll();
+    }
+  });
+
+  function finishStroke() {
+    if (!drawing || !activeStroke) return;
+    drawing = false;
+    const finished = activeStroke;
+    activeStroke = null;
+    localStrokes.push(finished);
+    redrawAll();
+    if (appMode === 'lan_2p') {
+      sendLanToken('stroke:' + encodeLanStroke(finished));
+    }
+  }
+  canvas.addEventListener('pointerup', finishStroke);
+  canvas.addEventListener('pointercancel', finishStroke);
+
+  document.getElementById('toolUndo').onclick = () => {
+    if (!canDrawNow() || localStrokes.length === 0) return;
+    localStrokes.pop();
+    redrawAll();
+    if (appMode === 'lan_2p') sendLanToken('undo');
+  };
+  document.getElementById('toolClear').onclick = () => {
+    if (!canDrawNow()) return;
+    localStrokes = [];
+    redrawAll();
+    if (appMode === 'lan_2p') sendLanToken('clear');
+  };
+
+  // ==================== 同屏防偷瞄偷看条 ====================
+  const peekSeal = document.getElementById('peekSeal');
+  function setPeek(show) {
+    if (!curWord) return;
+    peekSeal.classList.toggle('peeking', show);
+    peekSeal.textContent = show ? `题目：${curWord.word}（松手隐藏）` : '按住偷看题目';
+  }
+  peekSeal.addEventListener('pointerdown', (e) => { e.preventDefault(); setPeek(true); });
+  peekSeal.addEventListener('pointerup', () => setPeek(false));
+  peekSeal.addEventListener('pointerleave', () => setPeek(false));
+  peekSeal.addEventListener('pointercancel', () => setPeek(false));
+
+  // ==================== 本地同屏双人模式 ====================
+  function pickLocalCandidates() {
+    const bank = window.DRAWGUESS_BANK.WORDS;
+    const avail = bank.filter(w => !usedWords.has(w.word));
+    const pool = (avail.length >= 3 ? avail : bank).slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const out = [];
+    for (const item of pool) {
+      if (out.length >= 3) break;
+      if (!out.some(x => x.cat === item.cat)) out.push(item);
+    }
+    for (const item of pool) {
+      if (out.length >= 3) break;
+      if (!out.includes(item)) out.push(item);
+    }
+    return out;
+  }
+
+  function stopTimer() {
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    if (aiAnimRaf) { cancelAnimationFrame(aiAnimRaf); aiAnimRaf = 0; }
+  }
+
+  function startLocalParty() {
+    stopTimer();
+    appMode = 'local_2p';
+    roundIdx = 0;
+    scores = [0, 0];
+    usedWords.clear();
+    matchStartMs = Date.now();
+    enterLocalPick();
+  }
+
+  function enterLocalPick() {
+    stopTimer();
+    phase = 'pick';
+    localStrokes = [];
+    guessItems = [];
+    hintShown = false;
+    curWord = null;
+    curCands = pickLocalCandidates();
+    redrawAll();
+    renderUi();
+  }
+
+  function chooseLocalWord(wordObj) {
+    curWord = wordObj;
+    usedWords.add(wordObj.word);
+    phase = 'draw';
+    timeLeft = 60;
+    hintShown = false;
+    localStrokes = [];
+    guessItems = [];
+    redrawAll();
+    beep(580, 0.08);
+    renderUi();
+    timerId = setInterval(() => {
+      timeLeft -= 1;
+      updateTimerPill();
+      if (timeLeft <= 0) {
+        stopTimer();
+        finishLocalRound(false, '时间到，未猜出');
+      }
+    }, 1000);
+  }
+
+  function finishLocalRound(hit, reason) {
+    stopTimer();
+    phase = 'reveal';
+    const painter = roundIdx % 2;
+    const guesser = 1 - painter;
+    let award = 0;
+    if (hit) {
+      award = Math.max(10, Math.round(10 + timeLeft / 3) - (hintShown ? 3 : 0));
+      scores[guesser] += award;
+      scores[painter] += Math.round(award * 0.7);
+      beep(784, 0.12);
+      setTimeout(() => beep(1046, 0.16), 95);
+    } else {
+      beep(240, 0.16, 'sawtooth', 0.05);
+    }
+    renderUi({ hit, reason, award });
+  }
+
+  function nextLocalRound() {
+    if (roundIdx + 1 >= TOTAL_ROUNDS) {
+      phase = 'done';
+      const dur = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+      const res = scores[0] > scores[1] ? 'WIN' : (scores[0] < scores[1] ? 'LOSE' : 'FINISHED');
+      reportLocalFinish('local_2p', res, scores[0], scores[1], TOTAL_ROUNDS, dur, `同屏画猜 ${scores[0]}:${scores[1]}`);
+      renderUi();
+    } else {
+      roundIdx += 1;
+      enterLocalPick();
+    }
+  }
+
+  // ==================== 单人：AI 逐笔作画你来猜 ====================
+  function startSingleAi() {
+    stopTimer();
+    appMode = 'single';
+    roundIdx = 0;
+    soloScore = 0;
+    soloHits = 0;
+    matchStartMs = Date.now();
+    const all = window.DRAWGUESS_BANK.AI_SKETCHES.slice();
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    aiDeck = all.slice(0, TOTAL_ROUNDS);
+    startSingleRound();
+  }
+
+  function startSingleRound() {
+    stopTimer();
+    phase = 'draw';
+    aiSketch = aiDeck[roundIdx];
+    curWord = { word: aiSketch.word, cat: aiSketch.cat, hint: aiSketch.hint, diff: 1 };
+    hintShown = false;
+    timeLeft = 35;
+    guessItems = [];
+    aiStrokeCursor = 0;
+    aiPointCursor = 1;
+    aiLastStepMs = performance.now();
+    renderSingleChoices();
+    renderUi();
+
+    timerId = setInterval(() => {
+      timeLeft -= 1;
+      updateTimerPill();
+      if (timeLeft <= 0) {
+        stopTimer();
+        finishSingleRound(false, '时间耗尽');
+      }
+    }, 1000);
+
+    function stepAi(now) {
+      if (appMode !== 'single' || phase !== 'draw' || !aiSketch) return;
+      if (now - aiLastStepMs >= 85) {
+        aiLastStepMs = now;
+        const strokes = aiSketch.strokes;
+        if (aiStrokeCursor < strokes.length) {
+          aiPointCursor += 1;
+          if (aiPointCursor > strokes[aiStrokeCursor].p.length) {
+            aiStrokeCursor += 1;
+            aiPointCursor = 1;
+          }
+          drawAiSketchProgress();
+        }
+      }
+      aiAnimRaf = requestAnimationFrame(stepAi);
+    }
+    drawAiSketchProgress();
+    aiAnimRaf = requestAnimationFrame(stepAi);
+  }
+
+  function drawAiSketchProgress() {
+    if (!aiSketch) { drawStrokeList([]); return; }
+    const out = [];
+    const strokes = aiSketch.strokes;
+    const endS = phase === 'draw' ? aiStrokeCursor : strokes.length;
+    for (let i = 0; i < Math.min(endS, strokes.length); i++) {
+      out.push({ c: strokes[i].c, w: strokes[i].w * 1.4, p: strokes[i].p.map(([x, y]) => [x * 10, y * 10]) });
+    }
+    if (phase === 'draw' && aiStrokeCursor < strokes.length) {
+      const s = strokes[aiStrokeCursor];
+      const sub = s.p.slice(0, Math.max(1, aiPointCursor)).map(([x, y]) => [x * 10, y * 10]);
+      out.push({ c: s.c, w: s.w * 1.4, p: sub });
+    }
+    drawStrokeList(out);
+  }
+
+  function renderSingleChoices() {
+    const grid = document.getElementById('choiceGrid');
+    grid.innerHTML = '';
+    if (!aiSketch) return;
+    const opts = [aiSketch.word].concat(aiSketch.distractors).sort(() => Math.random() - 0.5);
+    opts.forEach(w => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'choice-btn';
+      btn.textContent = w;
+      btn.onclick = () => {
+        if (phase !== 'draw') return;
+        if (w === aiSketch.word) {
+          btn.classList.add('correct');
+          finishSingleRound(true, '火眼金睛！');
+        } else {
+          btn.classList.add('wrong');
+          btn.disabled = true;
+          timeLeft = Math.max(1, timeLeft - 5);
+          updateTimerPill();
+          beep(220, 0.1, 'sawtooth', 0.05);
+          guessItems.push({ text: w, hit: false });
+          renderGuessLog();
+        }
+      };
+      grid.appendChild(btn);
+    });
+  }
+
+  function finishSingleRound(hit, reason) {
+    stopTimer();
+    phase = 'reveal';
+    drawAiSketchProgress();
+    let award = 0;
+    if (hit) {
+      soloHits += 1;
+      award = Math.max(10, Math.round(12 + timeLeft * 1.2) - (hintShown ? 4 : 0));
+      soloScore += award;
+      beep(820, 0.11);
+      setTimeout(() => beep(1100, 0.15), 90);
+    } else {
+      beep(210, 0.15, 'sawtooth', 0.05);
+    }
+    renderUi({ hit, reason, award });
+  }
+
+  function nextSingleRound() {
+    if (roundIdx + 1 >= TOTAL_ROUNDS) {
+      phase = 'done';
+      const dur = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+      const res = soloHits >= 4 ? 'WIN' : 'FINISHED';
+      reportLocalFinish('single', res, soloScore, 0, TOTAL_ROUNDS, dur, `AI考眼力 ${soloHits}/${TOTAL_ROUNDS}题 · ${soloScore}分`);
+      renderUi();
+    } else {
+      roundIdx += 1;
+      startSingleRound();
+    }
+  }
+
+  // ==================== 自由涂鸦模式 ====================
+  function startFreeDraw() {
+    stopTimer();
+    appMode = 'free';
+    phase = 'draw';
+    localStrokes = [];
+    redrawAll();
+    renderUi();
+  }
+
+  // ==================== 猜词提交与操作按钮 ====================
+  function normalize(s) {
+    return String(s || '').trim().toLowerCase().replace(/[\s，。！？、,.!?'"]+/g, '');
+  }
+
+  function submitTextGuess() {
+    const inp = document.getElementById('guessInput');
+    const val = inp.value.trim();
+    if (!val) return;
+    inp.value = '';
+    if (appMode === 'lan_2p') {
+      sendLanToken('guess:' + val);
+      return;
+    }
+    if (phase !== 'draw' || !curWord) return;
+    const hit = normalize(val) === normalize(curWord.word);
+    guessItems.push({ text: val, hit });
+    renderGuessLog();
+    if (hit) {
+      if (appMode === 'single') finishSingleRound(true, '硬核打字猜中！');
+      else finishLocalRound(true, '文字猜中！');
+    } else {
+      beep(240, 0.08, 'sawtooth', 0.04);
+    }
+  }
+
+  document.getElementById('btnSubmitGuess').onclick = submitTextGuess;
+  document.getElementById('guessInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitTextGuess(); }
+  });
+
+  document.getElementById('btnOralHit').onclick = () => {
+    if (appMode === 'local_2p' && phase === 'draw') {
+      finishLocalRound(true, '口头抢答命中！');
+    }
+  };
+  document.getElementById('btnSkipRound').onclick = () => {
+    if (appMode === 'lan_2p') { sendLanToken('skip'); return; }
+    if (appMode === 'local_2p' && phase === 'draw') finishLocalRound(false, '本轮跳过');
+    if (appMode === 'single' && phase === 'draw') finishSingleRound(false, '跳过本题');
+  };
+  document.getElementById('btnHint').onclick = () => {
+    if (appMode === 'lan_2p') { sendLanToken('hint'); return; }
+    if (phase === 'draw' && curWord && !hintShown) {
+      hintShown = true;
+      beep(520, 0.07);
+      renderUi();
+    }
+  };
+
+  document.getElementById('btnSwitchMode').onclick = () => {
+    if (appMode === 'lan_2p') return;
+    if (appMode === 'single') startLocalParty();
+    else startSingleAi();
+  };
+  document.getElementById('btnFreeDraw').onclick = () => {
+    if (appMode === 'lan_2p') return;
+    if (appMode === 'free') startLocalParty();
+    else startFreeDraw();
+  };
+
+  // ==================== 桥接通信 ====================
+  function sendLanToken(token) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_tap', { token });
+    }
+  }
+  function reportLocalFinish(mode, result, score, opponentScore, steps, durationSec, note) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_finish_local', {
+        gameId: 'drawguess',
+        mode, result,
+        score: String(score),
+        opponentScore: String(opponentScore),
+        steps: String(steps),
+        durationSec: String(durationSec),
+        note,
+      });
+    }
+  }
+
+  function updateTimerPill() {
+    const pill = document.getElementById('timerPill');
+    if (appMode === 'free') {
+      pill.textContent = '不限时';
+      pill.classList.remove('urgent');
+      return;
+    }
+    if (appMode === 'lan_2p') {
+      pill.textContent = lanState && lanState.phase === 'draw' ? `${localStrokes.length} 笔` : '联机中';
+      pill.classList.remove('urgent');
+      return;
+    }
+    pill.textContent = `${Math.max(0, timeLeft)}s`;
+    pill.classList.toggle('urgent', phase === 'draw' && timeLeft <= 10);
+  }
+
+  function renderGuessLog() {
+    const box = document.getElementById('guessLog');
+    box.innerHTML = '';
+    const list = appMode === 'lan_2p' ? (lanState ? lanState.guesses : []) : guessItems;
+    list.slice(-8).forEach(item => {
+      const sp = document.createElement('span');
+      sp.className = 'log-chip' + (item.hit ? ' hit' : '');
+      sp.textContent = (item.hit ? '✓ ' : '✕ ') + item.text;
+      box.appendChild(sp);
+    });
+  }
+
+  // ==================== 统一 UI 渲染 ====================
+  function renderUi(revealInfo) {
+    const badge = document.getElementById('modeBadge');
+    const btnSwitch = document.getElementById('btnSwitchMode');
+    const btnFree = document.getElementById('btnFreeDraw');
+    const roundTag = document.getElementById('roundTag');
+    const promptText = document.getElementById('promptText');
+    const scorePill = document.getElementById('scorePill');
+    const paletteBox = document.getElementById('paletteBox');
+    const choiceGrid = document.getElementById('choiceGrid');
+    const inputRow = document.getElementById('inputRow');
+    const partyActions = document.getElementById('partyActions');
+    const btnOralHit = document.getElementById('btnOralHit');
+    const btnSkip = document.getElementById('btnSkipRound');
+    const btnHint = document.getElementById('btnHint');
+    const hintLabel = document.getElementById('hintLabel');
+    const overlay = document.getElementById('stageOverlay');
+    const ovBadge = document.getElementById('ovBadge');
+    const ovTitle = document.getElementById('ovTitle');
+    const ovSub = document.getElementById('ovSub');
+    const candGrid = document.getElementById('candGrid');
+    const ovActions = document.getElementById('ovActions');
+
+    btnSwitch.classList.toggle('hidden', appMode === 'lan_2p');
+    btnFree.classList.toggle('hidden', appMode === 'lan_2p');
+    btnFree.classList.toggle('active', appMode === 'free');
+    btnSwitch.textContent = appMode === 'single' ? '切同屏双人' : '切 AI 考眼力';
+
+    updateTimerPill();
+    renderGuessLog();
+
+    if (appMode === 'free') {
+      badge.textContent = '自由画板';
+      roundTag.textContent = '自由创作';
+      promptText.textContent = '尽情在素描纸上挥洒灵感';
+      scorePill.textContent = `${localStrokes.length} 笔`;
+      peekSeal.classList.add('hidden');
+      overlay.classList.add('hidden');
+      paletteBox.classList.remove('hidden');
+      choiceGrid.classList.add('hidden');
+      inputRow.classList.add('hidden');
+      partyActions.classList.add('hidden');
+      btnHint.classList.add('hidden');
+      hintLabel.textContent = '8 色水彩笔 + 3 档粗细 + 橡皮撤销，随时创作';
+      return;
+    }
+
+    if (appMode === 'single') {
+      badge.textContent = 'AI 考眼力';
+      roundTag.textContent = `第 ${Math.min(roundIdx + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS} 题`;
+      scorePill.textContent = `${soloScore} 分`;
+      peekSeal.classList.add('hidden');
+      paletteBox.classList.add('hidden');
+      btnHint.classList.remove('hidden');
+      btnHint.disabled = hintShown || phase !== 'draw';
+      choiceGrid.classList.toggle('hidden', phase !== 'draw');
+      inputRow.classList.toggle('hidden', phase !== 'draw');
+      partyActions.classList.toggle('hidden', phase !== 'draw');
+      btnOralHit.classList.add('hidden');
+      btnSkip.textContent = '跳过本题';
+
+      if (phase === 'draw' && curWord) {
+        overlay.classList.add('hidden');
+        promptText.textContent = `分类：${curWord.cat} · ${curWord.word.length} 个字`;
+        hintLabel.textContent = hintShown ? `特征提示：${curWord.hint}` : '越早抢答得分越高！点下方词卡或直接打字';
+      } else if (phase === 'reveal' && curWord) {
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        ovBadge.textContent = (revealInfo && revealInfo.hit) ? `猜对了 +${revealInfo.award} 分` : '本题揭晓';
+        ovTitle.textContent = `谜底：${curWord.word}`;
+        ovSub.textContent = `${curWord.cat} · ${curWord.hint}（当前累计 ${soloScore} 分）`;
+        ovActions.innerHTML = '';
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'btn-primary';
+        nextBtn.textContent = roundIdx + 1 >= TOTAL_ROUNDS ? '查看总成绩' : '下一幅画作';
+        nextBtn.onclick = nextSingleRound;
+        ovActions.appendChild(nextBtn);
+      } else if (phase === 'done') {
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        const rank = soloHits >= 5 ? 'S 级灵魂画评家' : (soloHits >= 3 ? 'A 级默契搭档' : 'B 级潜力新手');
+        ovBadge.textContent = rank;
+        ovTitle.textContent = `挑战完成 · ${soloScore} 分`;
+        ovSub.textContent = `共答对 ${soloHits} / ${TOTAL_ROUNDS} 幅 AI 手绘作品，已写入历史战绩。`;
+        ovActions.innerHTML = '';
+        const again = document.createElement('button');
+        again.className = 'btn-primary'; again.textContent = '再来一轮';
+        again.onclick = startSingleAi;
+        ovActions.appendChild(again);
+      }
+      return;
+    }
+
+    if (appMode === 'local_2p') {
+      const painterName = roundIdx % 2 === 0 ? '红方画手' : '蓝方画手';
+      const guesserName = roundIdx % 2 === 0 ? '蓝方猜词' : '红方猜词';
+      badge.textContent = '同屏双人';
+      roundTag.textContent = `第 ${Math.min(roundIdx + 1, TOTAL_ROUNDS)}/${TOTAL_ROUNDS} 轮`;
+      scorePill.textContent = `红 ${scores[0]} : 蓝 ${scores[1]}`;
+      paletteBox.classList.remove('hidden');
+      choiceGrid.classList.add('hidden');
+      btnHint.classList.remove('hidden');
+      btnHint.disabled = hintShown || phase !== 'draw';
+      btnOralHit.classList.remove('hidden');
+      btnSkip.textContent = '跳过本轮';
+
+      if (phase === 'pick') {
+        peekSeal.classList.add('hidden');
+        promptText.textContent = `${painterName} 选词中…`;
+        hintLabel.textContent = `${guesserName} 请先回避，由 ${painterName} 挑选一题`;
+        inputRow.classList.add('hidden');
+        partyActions.classList.add('hidden');
+        overlay.classList.remove('hidden');
+        ovBadge.textContent = `第 ${roundIdx + 1} 轮 · ${painterName}`;
+        ovTitle.textContent = `请 ${painterName} 挑选题目`;
+        ovSub.textContent = `${guesserName} 暂时移开视线；选中后题目自动折叠成密封条防偷看！`;
+        candGrid.classList.remove('hidden');
+        candGrid.innerHTML = '';
+        curCands.forEach(w => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'cand-card';
+          const stars = '★'.repeat(w.diff);
+          b.innerHTML = `<span class="cand-word">${w.word}</span><span class="cand-meta">${w.cat} · ${stars}</span>`;
+          b.onclick = () => chooseLocalWord(w);
+          candGrid.appendChild(b);
+        });
+        ovActions.innerHTML = '';
+        const reshuffle = document.createElement('button');
+        reshuffle.className = 'btn-secondary'; reshuffle.textContent = '换一组词';
+        reshuffle.onclick = () => { curCands = pickLocalCandidates(); renderUi(); };
+        ovActions.appendChild(reshuffle);
+      } else if (phase === 'draw' && curWord) {
+        overlay.classList.add('hidden');
+        peekSeal.classList.remove('hidden');
+        setPeek(false);
+        promptText.textContent = `${curWord.cat} · ${curWord.word.length} 个字`;
+        hintLabel.textContent = hintShown ? `提示：${curWord.hint}` : `${painterName} 作画中，${guesserName} 可口头或打字猜词`;
+        inputRow.classList.remove('hidden');
+        partyActions.classList.remove('hidden');
+      } else if (phase === 'reveal' && curWord) {
+        peekSeal.classList.add('hidden');
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        ovBadge.textContent = (revealInfo && revealInfo.hit) ? `答对了！+${revealInfo.award} 分` : '本轮揭晓';
+        ovTitle.textContent = `谜底：${curWord.word}`;
+        ovSub.textContent = `${(revealInfo && revealInfo.reason) || ''} · 提示：${curWord.hint}`;
+        ovActions.innerHTML = '';
+        const nextBtn = document.createElement('button');
+        nextBtn.className = 'btn-primary';
+        nextBtn.textContent = roundIdx + 1 >= TOTAL_ROUNDS ? '查看最终胜负' : '交换画手 · 下一轮';
+        nextBtn.onclick = nextLocalRound;
+        ovActions.appendChild(nextBtn);
+      } else if (phase === 'done') {
+        peekSeal.classList.add('hidden');
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        const winner = scores[0] > scores[1] ? '红方获胜！' : (scores[1] > scores[0] ? '蓝方获胜！' : '旗鼓相当 · 平局！');
+        ovBadge.textContent = '6 轮画猜结算';
+        ovTitle.textContent = winner;
+        ovSub.textContent = `最终比分 红 ${scores[0]} : 蓝 ${scores[1]}，战绩已保存至历史记录。`;
+        ovActions.innerHTML = '';
+        const again = document.createElement('button');
+        again.className = 'btn-primary'; again.textContent = '再来一局';
+        again.onclick = startLocalParty;
+        ovActions.appendChild(again);
+      }
+      return;
+    }
+
+    // ==================== LAN_2P 双人热点联机 ====================
+    if (appMode === 'lan_2p' && lanState) {
+      const s = lanState;
+      const isPainter = s.localSide === s.painterSide;
+      badge.textContent = isPainter ? '热点联机 · 画手' : '热点联机 · 猜词手';
+      roundTag.textContent = `第 ${Math.min(s.roundIdx + 1, s.totalRounds)}/${s.totalRounds} 轮`;
+      scorePill.textContent = `房主 ${s.scores[0]} : 搭档 ${s.scores[1]}`;
+      peekSeal.classList.add('hidden');
+      choiceGrid.classList.add('hidden');
+      paletteBox.classList.toggle('hidden', !isPainter);
+      btnOralHit.classList.add('hidden');
+      btnHint.classList.toggle('hidden', s.phase !== 'draw');
+      btnHint.disabled = s.hintRevealed;
+
+      if (s.phase === 'pick') {
+        inputRow.classList.add('hidden');
+        partyActions.classList.add('hidden');
+        overlay.classList.remove('hidden');
+        if (isPainter) {
+          ovBadge.textContent = `第 ${s.roundIdx + 1} 轮 · 你是画手`;
+          ovTitle.textContent = '从 3 个词中挑选一题开画';
+          ovSub.textContent = '搭档完全看不到这些词，选中后你的每一笔都会实时同步给对方！';
+          candGrid.classList.remove('hidden');
+          candGrid.innerHTML = '';
+          s.cands.forEach((c, idx) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'cand-card';
+            b.innerHTML = `<span class="cand-word">${c.word}</span><span class="cand-meta">${c.cat} · ${'★'.repeat(c.diff)}</span>`;
+            b.onclick = () => sendLanToken('pick:' + idx);
+            candGrid.appendChild(b);
+          });
+          ovActions.innerHTML = '';
+        } else {
+          ovBadge.textContent = `第 ${s.roundIdx + 1} 轮 · 你是猜词手`;
+          ovTitle.textContent = '等待画手选词…';
+          ovSub.textContent = '对手正在挑题，选好后画布将立刻实时同步笔迹！';
+          candGrid.classList.add('hidden');
+          ovActions.innerHTML = '';
+        }
+      } else if (s.phase === 'draw') {
+        overlay.classList.add('hidden');
+        promptText.textContent = isPainter
+          ? `题目：${s.word}（${s.cat}）`
+          : `分类：${s.cat} · ${s.wordLen} 个字`;
+        hintLabel.textContent = s.hintRevealed ? `提示：${s.hint}` : s.event;
+        inputRow.classList.toggle('hidden', isPainter);
+        partyActions.classList.toggle('hidden', !isPainter);
+        btnSkip.textContent = '揭晓本轮';
+      } else if (s.phase === 'reveal') {
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        ovBadge.textContent = s.roundOutcome === 1 ? `猜中了！+${s.roundAward} 分` : '本轮揭晓';
+        ovTitle.textContent = `谜底：${s.word}`;
+        ovSub.textContent = s.event;
+        ovActions.innerHTML = '';
+        const nb = document.createElement('button');
+        nb.className = 'btn-primary';
+        nb.textContent = s.roundIdx + 1 >= s.totalRounds ? '结算本局' : '下一轮换手';
+        nb.onclick = () => sendLanToken('next');
+        ovActions.appendChild(nb);
+      } else if (s.phase === 'done') {
+        overlay.classList.remove('hidden');
+        candGrid.classList.add('hidden');
+        ovBadge.textContent = '联机画猜结束';
+        ovTitle.textContent = `总分 ${s.scores[0]} : ${s.scores[1]}`;
+        ovSub.textContent = s.event;
+        ovActions.innerHTML = '';
+      }
+    }
+  }
+
+  // 解析宿主下发的 LifeHub 状态
+  function onHostData(data) {
+    const fv = data && data.fieldValues ? data.fieldValues : null;
+    if (!fv || !fv.dg_meta) return;
+    const parts = fv.dg_meta.split('|');
+    const modeName = parts[0] || 'LOCAL_2P';
+    if (modeName === 'LAN_2P') {
+      appMode = 'lan_2p';
+      hostModeLocked = true;
+      const cands = (fv.dg_cands || '').split(';').filter(Boolean).map(item => {
+        const [word, cat, diff] = item.split(',');
+        return { word: word || '', cat: cat || '', diff: Number(diff) || 1 };
+      });
+      const guesses = (fv.dg_guesses || '').split('\n').filter(Boolean).map(line => {
+        const [side, hit, ...rest] = line.split('|');
+        return { side: Number(side) || 0, hit: hit === '1', text: rest.join('|') };
+      });
+      const chunks = Number(fv.dg_s_chunks) || 0;
+      const strokes = [];
+      for (let i = 0; i < chunks; i++) {
+        const raw = fv['dg_s_' + i] || '';
+        raw.split('\n').filter(Boolean).forEach(line => {
+          const d = decodeLanStroke(line);
+          if (d) strokes.push(d);
+        });
+      }
+      lanState = {
+        localSide: Number(parts[1]) || 0,
+        painterSide: Number(parts[2]) || 0,
+        roundIdx: Number(parts[3]) || 0,
+        totalRounds: Number(parts[4]) || TOTAL_ROUNDS,
+        phase: parts[5] || 'pick',
+        hintRevealed: parts[6] === '1',
+        scores: [Number(parts[7]) || 0, Number(parts[8]) || 0],
+        roundOutcome: Number(parts[9]) || 0,
+        roundAward: Number(parts[10]) || 0,
+        revision: Number(parts[11]) || 0,
+        wordLen: Number(parts[13]) || 0,
+        cat: fv.dg_cat || '',
+        word: fv.dg_word || '',
+        hint: fv.dg_hint || '',
+        event: fv.dg_event || '',
+        cands, guesses,
+      };
+      if (!drawing) {
+        localStrokes = strokes;
+        redrawAll();
+      }
+      renderUi();
+    } else if (!hostModeLocked) {
+      hostModeLocked = true;
+      if (modeName === 'SINGLE') startSingleAi();
+      else startLocalParty();
+    }
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+  }
+  window.addEventListener('lifehub:data', (e) => onHostData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(onHostData);
+    onHostData(window.LifeHub.getData());
+  }
+
+  syncToolUi();
+  resizeCanvas();
+  // 默认本地预览启动（未收到宿主数据时直接可玩）
+  if (!hostModeLocked) {
+    startLocalParty();
+  }
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="drawguess"></script>
+</body>
+</html>

@@ -1,8 +1,8 @@
 {
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
-  "version": "1.3.0",
-  "description": "轻松小游戏合集：2048、象棋、国际象棋、五子棋、扫雷、蜘蛛纸牌、涂黑档案、桌上冰球、步步为营、铁甲海战、黑白棋、拼布对决、秘密代号、双人微操合集、冰火双子迷宫、复古桌球、九线奇兵、琉璃花砖、风向炮台、光轨竞速、手绘点格棋、深夜海龟汤、宝石播棋、快艇骰子、失落之城、宝石商途；支持单人、同屏双人与双人热点联机。",
+  "version": "1.3.1",
+  "description": "轻松小游戏合集：2048、象棋、国际象棋、五子棋、扫雷、蜘蛛纸牌、涂黑档案、桌上冰球、步步为营、铁甲海战、黑白棋、拼布对决、秘密代号、双人微操合集、冰火双子迷宫、复古桌球、九线奇兵、琉璃花砖、风向炮台、光轨竞速、手绘点格棋、深夜海龟汤、宝石播棋、快艇骰子、失落之城、宝石商途、你画我猜、盲表读秒、余烬守夜、灰烬地牢；支持单人、同屏双人与双人热点联机。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -204,6 +204,26 @@
       "id": "chess_play",
       "title": "国际象棋",
       "file": "pages/chess_play.json"
+    },
+    {
+      "id": "drawguess_play",
+      "title": "你画我猜",
+      "file": "pages/drawguess_play.json"
+    },
+    {
+      "id": "blindclock_play",
+      "title": "盲表读秒",
+      "file": "pages/blindclock_play.json"
+    },
+    {
+      "id": "emberstorm_play",
+      "title": "余烬守夜",
+      "file": "pages/emberstorm_play.json"
+    },
+    {
+      "id": "ashcrypt_play",
+      "title": "灰烬地牢",
+      "file": "pages/ashcrypt_play.json"
     },
     {
       "id": "play_options",

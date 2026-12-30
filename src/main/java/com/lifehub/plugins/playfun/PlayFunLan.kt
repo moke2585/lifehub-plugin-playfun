@@ -28,6 +28,8 @@ object PlayFunLan {
     const val MSG_START = "start"
     const val MSG_PROGRESS = "progress"
     const val MSG_MOVE = "move"
+    /** 高频实时联机帧（纯内存转发，不落盘 PluginStorage）：用于双机同房肉鸽合作。 */
+    const val MSG_RT = "rt"
 
     const val REASON_TARGET = "target"
     const val REASON_TIMEOUT = "timeout"
@@ -59,6 +61,18 @@ object PlayFunLan {
 
     fun sendMessage(session: LanSession, message: PeerMessage) {
         runCatching { bridge().send(null, encode(message)) }
+    }
+
+    /** 零磁盘写入发送实时帧：不读不写 PluginStorage，直接走宿主的局域网 WebSocket 发送。 */
+    fun sendRealtimeFrame(gameId: String, frame: String) {
+        val clean = frame.take(PlayFunRealtimeBus.MAX_FRAME_CHARS)
+        if (clean.isBlank()) return
+        runCatching {
+            bridge().send(
+                null,
+                encode(PeerMessage(type = MSG_RT, gameId = gameId, move = clean)),
+            )
+        }
     }
 
     fun sendProgress(session: LanSession, state: GameStateEnvelope, finished: Boolean, reason: String) {
@@ -207,6 +221,7 @@ object PlayFunLan {
             }
 
             MSG_START -> if (session.role == ROLE_CLIENT) {
+                PlayFunRealtimeBus.clear()
                 val engine = GameCatalog.engine(session.gameId) ?: return PluginLanEventResponse()
                 val startedAt = if (message.startedAt > 0L) message.startedAt else nowMillis
                 val side = sanitizeBoardSize(session.gameId, message.boardSize)
@@ -239,8 +254,22 @@ object PlayFunLan {
 
             MSG_PROGRESS -> onProgress(storage, session, message, nowMillis)
             MSG_MOVE -> onRemoteMove(storage, session, message, nowMillis)
+            MSG_RT -> onRealtimeFrame(session, message)
             else -> PluginLanEventResponse()
         }
+    }
+
+    /** 接收对端高频实时联机帧：纯内存写入 [PlayFunRealtimeBus]，零存储 I/O，立即触发舞台刷新。 */
+    private fun onRealtimeFrame(
+        session: LanSession,
+        message: PeerMessage,
+    ): PluginLanEventResponse {
+        if (session.phase != PHASE_PLAYING || session.matchFinished) return PluginLanEventResponse()
+        val payload = message.move
+        if (payload.isBlank()) return PluginLanEventResponse()
+        val targetGame = message.gameId.ifBlank { session.gameId }
+        PlayFunRealtimeBus.publishIncoming(targetGame, payload)
+        return PluginLanEventResponse(refreshSourceIds = listOf(PlayFunPlugin.SOURCE_PLAY))
     }
 
     /** 回合制棋盘联机：接收对手落子/走子 token 并在本地重放，保持双方局面一致。 */

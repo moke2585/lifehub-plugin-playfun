@@ -8,9 +8,9 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。大厅/
 
 - 插件 ID / APK 包名：`com.lifehub.plugin.playfun`
 - Provider authority：`com.lifehub.plugin.playfun.provider`
-- 版本 `1.3.0`（`versionCode 4`） · 数据 schema 1 · `minHostVersion 17`
-- 页面：**39 页**（纯 v2 单轨 `pages/*.json`）
-- 收录游戏：**26 款**（24 款支持同屏或热点双人）：`2048`、`xiangqi`、`gomoku`、`minesweeper`、`spider`、`redacted`、`airhockey`、`quoridor`、`battleship`、`othello`、`patchwork`、`codenames`、`duelarena`、`cooplabyrinth`、`billiards`、`battleline`、`glazetile`、`artillery`、`lightcycle`、`dotsandboxes`、`turtlesoup`、`mancala`、`yahtzee`、`lostcities`、`splendor`、`chess`
+- 版本 `1.3.1`（`versionCode 5`） · 数据 schema 1 · `minHostVersion 17`
+- 页面：**43 页**（纯 v2 单轨 `pages/*.json`）
+- 收录游戏：**30 款**（28 款支持同屏或热点双人）：`2048`、`xiangqi`、`gomoku`、`minesweeper`、`spider`、`redacted`、`airhockey`、`quoridor`、`battleship`、`othello`、`patchwork`、`codenames`、`duelarena`、`cooplabyrinth`、`billiards`、`battleline`、`glazetile`、`artillery`、`lightcycle`、`dotsandboxes`、`turtlesoup`、`mancala`、`yahtzee`、`lostcities`、`splendor`、`chess`、`drawguess`、`blindclock`、`emberstorm`、`ashcrypt`
 - 能力：`ui.action`、`storage.private`、`device.scan`、`network.lan`
 - APK 协议 v2（支持 `lanEvent` 联机回调）
 
@@ -19,7 +19,7 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。大厅/
 | 路径 | 作用 |
 |---|---|
 | `src/main/java/com/lifehub/plugins/playfun/GameModels.kt` | 玩法枚举（`SINGLE` / `LOCAL_2P` / `LAN_2P`）、`GameDefinition`、`HistoryRecord`、`GameStateEnvelope`、LAN 桥接接口 |
-| `src/main/java/com/lifehub/plugins/playfun/GameCatalog.kt` | 26 款游戏唯一目录与 `PlayFunGameEngine` 注册表 |
+| `src/main/java/com/lifehub/plugins/playfun/GameCatalog.kt` | 30 款游戏唯一目录与 `PlayFunGameEngine` 注册表 |
 | `src/main/java/com/lifehub/plugins/playfun/PlayFunPlugin.kt` | `PluginModule` 入口、页面路由（`playPageId` / `detailPageId`）、动作与数据源分发 |
 | `src/main/java/com/lifehub/plugins/playfun/PlayFunLan.kt` | 双人热点房间与 `RACE` / `TURN_BASED` 同步状态机 |
 | `src/main/java/com/lifehub/plugins/playfun/PlayFunStore.kt` | `settings` / `history` / `active_sessions` 集合读写 |

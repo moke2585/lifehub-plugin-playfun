@@ -28,6 +28,10 @@ object GameCatalog {
     const val ID_LOSTCITIES = "lostcities"
     const val ID_SPLENDOR = "splendor"
     const val ID_CHESS = "chess"
+    const val ID_DRAWGUESS = "drawguess"
+    const val ID_BLINDCLOCK = "blindclock"
+    const val ID_EMBERSTORM = "emberstorm"
+    const val ID_ASHCRYPT = "ashcrypt"
 
     /**
      * 旧版本把双人竞速拆成独立 gameId（`2048_race`）。
@@ -55,6 +59,10 @@ object GameCatalog {
         ID_LOSTCITIES,
         ID_SPLENDOR,
         ID_CHESS,
+        ID_DRAWGUESS,
+        ID_BLINDCLOCK,
+        ID_EMBERSTORM,
+        ID_ASHCRYPT,
     )
 
     /** 全部非 2048 的点选类游戏（用于未完成存档恢复与通用对局设置页）。 */
@@ -80,6 +88,10 @@ object GameCatalog {
         ID_LOSTCITIES,
         ID_SPLENDOR,
         ID_CHESS,
+        ID_DRAWGUESS,
+        ID_BLINDCLOCK,
+        ID_EMBERSTORM,
+        ID_ASHCRYPT,
     )
 
     val definitions: List<GameDefinition> = listOf(
@@ -369,6 +381,50 @@ object GameCatalog {
             summary = "8×8 实木经典国际象棋：完整易位、过路兵、升变与三档 AI",
             rules = "标准 8×8 国际象棋，白方先行！点选己方棋子即可高亮所有合法落点与可吃目标。完整实现 FIDE 规则：王车短/长易位、吃过路兵、兵抵底线自由升变（后/车/象/马），以及将军提示、将死、逼和、子力不足与 50 回合和棋判定。单人模式提供「休闲 / 标准 / 进阶」三档 Alpha-Beta AI，同屏双人支持随时翻转棋盘，双人热点实时同步每步着法。",
         ),
+        GameDefinition(
+            id = ID_DRAWGUESS,
+            name = "你画我猜",
+            icon = "🎨",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.DEDUCTION,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "实木素描本画猜派对：120 词库、AI 逐笔作画与双人热点实时同步笔迹",
+            rules = "经典画猜派对游戏！内置 120 个精选中文词（动物/美食/器物/自然/生活/成语）与 8 色水彩素描板。单人模式支持「AI 逐笔手绘考眼力」（32 幅逐笔矢量手绘，越早抢答分越高）与自由涂鸦；同屏双人配备防偷瞄选词抽屉、按住偷看密封条与口头/打字双通道猜词；双人热点联机实现真正双机实时你画我猜——画手每落一笔即时同步到搭档画布，猜词手端彻底脱敏看不到答案词！",
+        ),
+        GameDefinition(
+            id = ID_BLINDCLOCK,
+            name = "盲表读秒",
+            icon = "⏱️",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.ARCADE,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "黄铜机械盲表心算挑战：合闸读秒按停，毫秒级误差定胜负",
+            rules = "极致上头的时间感挑战！选定目标时间（如 3.00 秒、5.00 秒、自定义或 5 轮阶梯），启动后机械黄铜盲闸迅速合拢并静音，玩家凭内心默数按下停表键，揭晓精确至 0.001 秒（1ms）的偏差！单人提供标准(0.6s合闸)/全盲(0s)/节奏干扰三档；同屏双人各守一端物理按压键，先后停表互不剧透，均停表后同步开闸亮出双针决胜；双人热点 5 轮同靶对决！",
+        ),
+        GameDefinition(
+            id = ID_EMBERSTORM,
+            name = "余烬守夜",
+            icon = "🔥",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.ARCADE,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "2D 弹幕生存肉鸽：三选一超武进化，支持同屏双人与双机实时合作联机",
+            rules = "2D XY 平面弹幕生存肉鸽！拖动摇杆 360° 灵活走位躲避弹幕，搭配带无敌帧的冲刺闪避；击杀怪潮拾取经验晶石，升级三选一构筑 6 种主动武器 + 6 种被动强化与 3 种金色【超武进化】（千刃风暴 / 太阳圣环 / 天罚雷域），每 60 秒迎战弹幕巨像 Boss！同屏双人支持「合作互救」与「比存活时间」；双人热点支持两台设备各自全屏、同场实时合作清怪并互救打 Boss！",
+        ),
+        GameDefinition(
+            id = ID_ASHCRYPT,
+            name = "灰烬地牢",
+            icon = "⚔️",
+            modes = setOf(GameMode.SINGLE, GameMode.LOCAL_2P, GameMode.LAN_2P),
+            category = GameCategory.ARCADE,
+            minPlayers = 1,
+            maxPlayers = 2,
+            summary = "2D 轻类魂地牢闯关肉鸽：精力翻滚、6 把武器捡装，支持同屏与双机同房实时联机",
+            rules = "2D 俯视角轻类魂随机地牢闯关！深入 3 大主题地牢层（枯骨地窖 → 熔炉回廊 → 灰烬王座），每层串联战斗房、武器宝库、余烬篝火与守层 Boss。观察敌人红光前摇，把握精力条翻滚躲招（完美闪避触发短子弹时间与必暴反击！）；探索拾取 6 把手感迥异的武器（双武器槽一键切换）、8 种强力遗物与原素红药瓶！支持独狼、携 AI 伴灵、同屏双人与双人热点同房实时合作打 Boss！",
+        ),
     )
 
     /** 把历史数据中的旧 gameId 归一化为当前目录 id。 */
@@ -402,6 +458,10 @@ object GameCatalog {
             ID_LOSTCITIES to LostCitiesEngine(definitions.first { it.id == ID_LOSTCITIES }),
             ID_SPLENDOR to SplendorEngine(definitions.first { it.id == ID_SPLENDOR }),
             ID_CHESS to ChessEngine(definitions.first { it.id == ID_CHESS }),
+            ID_DRAWGUESS to DrawGuessEngine(definitions.first { it.id == ID_DRAWGUESS }),
+            ID_BLINDCLOCK to BlindClockEngine(definitions.first { it.id == ID_BLINDCLOCK }),
+            ID_EMBERSTORM to EmberstormEngine(definitions.first { it.id == ID_EMBERSTORM }),
+            ID_ASHCRYPT to AshcryptEngine(definitions.first { it.id == ID_ASHCRYPT }),
         )
     }
 

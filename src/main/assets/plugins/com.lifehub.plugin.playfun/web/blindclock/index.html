@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>盲表读秒</title>
+<style>
+  :root {
+    --walnut-dark: #23170e;
+    --walnut-mid: #3a2618;
+    --brass-hi: #f0cf7b;
+    --brass-mid: #c5963a;
+    --brass-lo: #7a5718;
+    --ivory: #f9f4e7;
+    --ivory-edge: #dfd3ba;
+    --ink: #241d16;
+    --ink-soft: #5c4d3c;
+    --red-hi: #cf473e;
+    --red-lo: #8e231c;
+    --blue-hi: #2f75bc;
+    --blue-lo: #1b4b80;
+    --green: #1f6b42;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #f6eedc;
+    background:
+      linear-gradient(180deg, rgba(24, 15, 9, 0.54) 0%, rgba(18, 11, 6, 0.72) 100%),
+      url("https://plugin.lifehub.local/art/textures/quoridor_walnut.webp") center/cover no-repeat,
+      #24170f;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 10px 10px;
+    gap: 7px;
+  }
+
+  /* 顶栏：为宿主右上角按钮留白 */
+  .topbar {
+    width: 100%; max-width: 960px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding-right: 132px; min-height: 36px; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .watch-icon {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(145deg, var(--brass-hi), var(--brass-lo));
+    border: 2px solid #4a3209;
+    display: grid; place-items: center; color: #241604;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  .watch-icon svg { width: 17px; height: 17px; display: block; }
+  .title { font-size: 16px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; }
+  .mode-pill {
+    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    background: #362417; color: #f5dfb0; border: 1px solid #8c663a; white-space: nowrap;
+  }
+  .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .top-btn {
+    appearance: none; border: 1.5px solid #8d683b;
+    background: #362416; color: #f8edd6;
+    font-size: 12px; font-weight: 800; padding: 5px 10px;
+    border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .top-btn.active { background: #e8c26b; border-color: #f9e3a8; color: #281905; }
+
+  /* 设置条：目标秒数 + 难度 */
+  .config-bar {
+    width: 100%; max-width: 960px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap;
+    background: #2f2015; border: 1.5px solid #63472c;
+    border-radius: 10px; padding: 5px 8px;
+  }
+  .seg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .seg-label { font-size: 11px; font-weight: 800; color: #cbb694; margin-right: 2px; white-space: nowrap; }
+  .chip {
+    appearance: none; border: 1.5px solid #6e5236;
+    background: #3f2d1f; color: #efe2ca;
+    font-size: 11.5px; font-weight: 800; padding: 4px 8px;
+    border-radius: 6px; cursor: pointer; white-space: nowrap;
+  }
+  .chip.active {
+    background: linear-gradient(180deg, #eec970 0%, #c49234 100%);
+    border-color: #fae3a8; color: #241504;
+  }
+
+  /* 轮次记录带 */
+  .rounds-strip {
+    width: 100%; max-width: 960px; flex-shrink: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .round-cell {
+    background: #312217; border: 1.5px solid #5c432b;
+    border-radius: 8px; padding: 4px 6px; text-align: center;
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .round-cell.active { border-color: #e8c26b; background: #422e1d; }
+  .round-cell.done-win { border-color: #4ea56f; background: #21382a; }
+  .round-cell.done-lose { border-color: #c85c52; background: #3b201e; }
+  .rc-top { font-size: 10.5px; font-weight: 800; color: #d1bc99; }
+  .rc-val { font-size: 12px; font-weight: 900; color: #fbf3e2; font-variant-numeric: tabular-nums; }
+
+  /* 核心计时台 */
+  .stage {
+    flex: 1; width: 100%; max-width: 960px; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* 双人顶部按键（红方） */
+  .pad {
+    width: 100%; max-width: 560px; min-height: 68px; flex-shrink: 0;
+    border-radius: 14px; padding: 10px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    cursor: pointer; touch-action: manipulation;
+    transition: transform 0.06s;
+  }
+  .pad:active { transform: scale(0.985); }
+  .pad.red {
+    background: linear-gradient(180deg, var(--red-hi) 0%, var(--red-lo) 100%);
+    border: 2px solid #f29d96; box-shadow: 0 5px 0 #59110d; color: #fff8f6;
+  }
+  .pad.red.flipped { transform: rotate(180deg); }
+  .pad.red.flipped:active { transform: rotate(180deg) scale(0.985); }
+  .pad.blue {
+    background: linear-gradient(180deg, var(--blue-hi) 0%, var(--blue-lo) 100%);
+    border: 2px solid #8ec2f2; box-shadow: 0 5px 0 #0d2b4d; color: #f5faff;
+  }
+  .pad.locked {
+    background: linear-gradient(180deg, #52473d 0%, #382f27 100%);
+    border-color: #9e8d7a; box-shadow: 0 4px 0 #211b15; color: #ede2d2;
+  }
+  .pad-left { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+  .pad-name { font-size: 18px; font-weight: 900; letter-spacing: 1.5px; }
+  .pad-sub { font-size: 12px; font-weight: 700; opacity: 0.92; font-variant-numeric: tabular-nums; }
+  .pad-score { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* 表盘主展示区 */
+  .dial-row {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px;
+  }
+  .dial-shell {
+    position: relative;
+    width: min(74vw, 310px); height: min(74vw, 310px);
+    max-height: 100%; aspect-ratio: 1 / 1;
+    flex-shrink: 1; min-height: 170px;
+    display: grid; place-items: center;
+  }
+  #clockCanvas { width: 100%; height: 100%; display: block; }
+
+  .status-card {
+    width: 100%; max-width: 560px; flex-shrink: 0;
+    background: var(--ivory); color: var(--ink);
+    border: 2px solid var(--brass-mid); border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    display: flex; flex-direction: column; gap: 4px; text-align: center;
+  }
+  .st-main { font-size: 15px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .st-sub { font-size: 12px; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+
+  /* 单人/联机物理按压主按钮 */
+  .plunger-wrap {
+    width: 100%; max-width: 560px; flex-shrink: 0;
+    display: flex; gap: 8px; align-items: stretch;
+  }
+  .plunger-btn {
+    flex: 1; min-height: 60px; border-radius: 14px;
+    border: 2px solid #f7dfa0;
+    background: linear-gradient(180deg, #e7be5e 0%, #ba8624 100%);
+    color: #241503; font-size: 20px; font-weight: 900; letter-spacing: 2px;
+    cursor: pointer; touch-action: manipulation;
+    box-shadow: 0 6px 0 #66460c, 0 10px 20px rgba(0,0,0,0.38);
+    transition: transform 0.06s;
+  }
+  .plunger-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #66460c; }
+  .plunger-btn.running {
+    background: linear-gradient(180deg, #d6473d 0%, #992219 100%);
+    border-color: #f7aba4; color: #fffaf8;
+    box-shadow: 0 6px 0 #59110c, 0 10px 20px rgba(0,0,0,0.42);
+  }
+  .plunger-btn:disabled {
+    background: #5a4d40; border-color: #8a7b6c; color: #d8ccbe;
+    box-shadow: 0 4px 0 #2e261f; cursor: default;
+  }
+  .side-btn {
+    appearance: none; border: 1.5px solid #9e7d54; border-radius: 12px;
+    background: #3d2a1b; color: #f6ead4;
+    font-size: 13px; font-weight: 800; padding: 0 14px; cursor: pointer; white-space: nowrap;
+  }
+
+  .hidden { display: none !important; }
+
+  /* 平板横屏：左右分栏，表盘更大更从容 */
+  @media (min-width: 860px) and (orientation: landscape) {
+    .stage.solo-layout {
+      flex-direction: row; align-items: center; justify-content: center; gap: 36px;
+    }
+    .stage.solo-layout .dial-row { width: auto; flex: 0 0 auto; }
+    .stage.solo-layout .dial-shell { width: 360px; height: 360px; }
+    .stage.solo-layout .solo-right {
+      width: 380px; flex: 0 0 380px; max-width: 380px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .stage.local-layout {
+      flex-direction: row; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .stage.local-layout .dial-row { width: auto; flex: 1 1 auto; }
+    .stage.local-layout .pad {
+      width: 240px; flex: 0 0 240px; height: 260px;
+      flex-direction: column; justify-content: center; text-align: center;
+    }
+    .stage.local-layout .pad-left { text-align: center; align-items: center; }
+    .stage.local-layout .pad.red.flipped { transform: none; }
+    .stage.local-layout .dial-shell { width: 320px; height: 320px; }
+  }
+
+  @media (max-width: 540px) {
+    .topbar { padding-right: 98px; }
+    .mode-pill { display: none; }
+    .title { font-size: 15px; }
+    .pad { min-height: 60px; padding: 8px 14px; }
+    .pad-name { font-size: 16px; }
+    .plunger-btn { min-height: 54px; font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar" id="topBar">
+    <div class="brand">
+      <div class="watch-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="13" r="8"/>
+          <path d="M12 9v4l2.5 2"/>
+          <path d="M9 2h6"/>
+          <path d="M12 2v3"/>
+        </svg>
+      </div>
+      <span class="title">盲表读秒</span>
+      <span class="mode-pill" id="modeBadge">单人挑战</span>
+    </div>
+    <div class="top-actions" id="modeActions">
+      <button class="top-btn" id="btnSwitchMode" type="button">切同屏抢停</button>
+      <button class="top-btn" id="btnSound" type="button">音效开</button>
+    </div>
+  </header>
+
+  <section class="config-bar" id="configBar">
+    <div class="seg" id="targetSeg">
+      <span class="seg-label">目标</span>
+      <button class="chip active" data-target="3000" type="button">3秒</button>
+      <button class="chip" data-target="5000" type="button">5秒</button>
+      <button class="chip" data-target="7000" type="button">7秒</button>
+      <button class="chip" data-target="10000" type="button">10秒</button>
+      <button class="chip" data-target="ladder" type="button">5轮阶梯</button>
+      <button class="chip" id="btnMinusSec" type="button">-0.5s</button>
+      <button class="chip" id="btnPlusSec" type="button">+0.5s</button>
+    </div>
+    <div class="seg" id="blindSeg">
+      <span class="seg-label">盲闸</span>
+      <button class="chip active" data-blind="standard" type="button">标准(0.6s)</button>
+      <button class="chip" data-blind="instant" type="button">全盲(0s)</button>
+      <button class="chip" data-blind="decoy" type="button">节奏干扰</button>
+    </div>
+  </section>
+
+  <section class="rounds-strip" id="roundsStrip"></section>
+
+  <main class="stage solo-layout" id="stageMain">
+    <!-- 同屏双人：红方按压键 -->
+    <button class="pad red flipped hidden" id="padRed" type="button">
+      <div class="pad-left">
+        <span class="pad-name" id="padRedTitle">红方 · 停表键</span>
+        <span class="pad-sub" id="padRedSub">合闸后心算读秒，觉得到了就按！</span>
+      </div>
+      <span class="pad-score" id="padRedScore">0 胜</span>
+    </button>
+
+    <div class="dial-row">
+      <div class="dial-shell" id="dialShell">
+        <canvas id="clockCanvas"></canvas>
+      </div>
+      <div class="status-card hidden" id="localStatusCard">
+        <div class="st-main" id="localStMain">目标 3.000 秒 · 点击开始同屏盲按</div>
+        <div class="st-sub" id="localStSub">双方先后停表互不剧透，均停表后同步开闸揭晓误差</div>
+      </div>
+    </div>
+
+    <div class="solo-right" id="soloRight">
+      <div class="status-card" id="soloStatusCard">
+        <div class="st-main" id="soloStMain">目标 3.000 秒 · 准备就绪</div>
+        <div class="st-sub" id="soloStSub">按下「开始读秒」，0.6 秒后黄铜盲闸合拢，全凭心算停表！</div>
+      </div>
+      <div class="plunger-wrap" id="soloPlungerWrap">
+        <button class="plunger-btn" id="btnPlunger" type="button">开始读秒</button>
+        <button class="side-btn" id="btnResetSeries" type="button">重置</button>
+      </div>
+    </div>
+
+    <!-- 同屏双人：蓝方按压键 -->
+    <button class="pad blue hidden" id="padBlue" type="button">
+      <div class="pad-left">
+        <span class="pad-name" id="padBlueTitle">蓝方 · 停表键</span>
+        <span class="pad-sub" id="padBlueSub">合闸后心算读秒，觉得到了就按！</span>
+      </div>
+      <span class="pad-score" id="padBlueScore">0 胜</span>
+    </button>
+  </main>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('clockCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // 运行模式：single | local_2p | lan_2p
+  let appMode = 'single';
+  let hostModeLocked = false;
+  let targetPreset = '3000'; // '3000' | '5000' | '7000' | '10000' | 'ladder' | 'custom'
+  let customTargetMs = 3000;
+  let blindStyle = 'standard'; // standard (600ms) | instant (0ms) | decoy (600ms + 干扰脉冲)
+  let soundOn = true;
+
+  // 五轮阶梯/双人/联机目标
+  const DEFAULT_LADDER = [2500, 3500, 5000, 6500, 8000];
+  let seriesTargets = DEFAULT_LADDER.slice();
+  let roundIdx = 0;
+  let soloHistory = []; // { targetMs, actualMs, errMs }
+  let bestSingleErr = null;
+
+  // 本地同屏双人状态
+  let localWins = [0, 0];
+  let localRoundResults = []; // { targetMs, redMs, blueMs, winner }
+  let localRedActual = null;
+  let localBlueActual = null;
+
+  // 联机状态
+  let lanData = null;
+
+  // 计时器物理状态
+  let phase = 'idle'; // idle | running | revealed | done
+  let startPerf = 0;
+  let currentTargetMs = 3000;
+  let elapsedNowMs = 0;
+  let shutterProgress = 0; // 0 全开 -> 1 全闭
+  let revealRedMs = null;  // solo 时复用为玩家成绩
+  let revealBlueMs = null; // local/lan 时为对手/蓝方成绩
+  let lastTickStep = -1;
+  let decoyPulse = 0;
+  let decoyNextMs = 0;
+  let matchStartMs = Date.now();
+
+  // Web Audio 机械表声效（合闸后严格静音，杜绝听声作弊）
+  let audioCtx = null;
+  function playTone(freq, dur, type = 'triangle', vol = 0.07) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+  function sfxShutterClose() { playTone(210, 0.09, 'square', 0.05); setTimeout(() => playTone(150, 0.08, 'triangle', 0.06), 45); }
+  function sfxClick() { playTone(680, 0.04, 'triangle', 0.06); }
+  function sfxTick() { playTone(980, 0.02, 'sine', 0.035); }
+  function sfxGood() { playTone(784, 0.11, 'triangle', 0.07); setTimeout(() => playTone(1046, 0.16, 'triangle', 0.07), 90); }
+
+  function gradeOf(errMs) {
+    if (errMs <= 30) return { code: 'S+', label: '神级毫秒', color: '#b52b20' };
+    if (errMs <= 80) return { code: 'S', label: '人肉石英', color: '#1f6b42' };
+    if (errMs <= 180) return { code: 'A', label: '稳如老狗', color: '#245d9c' };
+    if (errMs <= 350) return { code: 'B', label: '稍有偏差', color: '#9c6718' };
+    return { code: 'C', label: '节奏飘了', color: '#6b5a4b' };
+  }
+
+  function fmtSec3(ms) { return (ms / 1000).toFixed(3) + 's'; }
+  function fmtDelta(actualMs, targetMs) {
+    const d = actualMs - targetMs;
+    const sign = d > 0 ? '+' : (d < 0 ? '-' : '±');
+    return `${sign}${(Math.abs(d) / 1000).toFixed(3)}s`;
+  }
+
+  function activeTargetMs() {
+    if (appMode === 'lan_2p' && lanData && lanData.rounds[lanData.currentRound]) {
+      return lanData.rounds[lanData.currentRound].targetMs;
+    }
+    if (appMode === 'local_2p') {
+      return targetPreset === 'ladder' ? seriesTargets[Math.min(roundIdx, 4)] : customTargetMs;
+    }
+    if (targetPreset === 'ladder') return seriesTargets[Math.min(roundIdx, 4)];
+    return customTargetMs;
+  }
+
+  function blindDelayMs() {
+    if (blindStyle === 'instant') return 0;
+    return Math.min(650, Math.round(activeTargetMs() * 0.24));
+  }
+
+  // ==================== 启动与停表核心 ====================
+  function startTiming() {
+    if (phase === 'running') return;
+    if (appMode === 'lan_2p') {
+      if (!lanData || lanData.finished) return;
+      const r = lanData.rounds[lanData.currentRound];
+      const myVal = lanData.localSide === 0 ? r.p0 : r.p1;
+      if (myVal >= 0) return; // 本轮已锁表
+    }
+    if (appMode === 'local_2p' && phase === 'done') {
+      resetAll();
+    }
+    if (appMode === 'single' && targetPreset === 'ladder' && phase === 'done') {
+      resetAll();
+    }
+    currentTargetMs = activeTargetMs();
+    phase = 'running';
+    startPerf = performance.now();
+    elapsedNowMs = 0;
+    revealRedMs = null;
+    revealBlueMs = null;
+    localRedActual = null;
+    localBlueActual = null;
+    lastTickStep = -1;
+    decoyPulse = 0;
+    decoyNextMs = 900 + Math.random() * 700;
+    shutterProgress = blindDelayMs() === 0 ? 1 : 0;
+    sfxClick();
+    if (blindDelayMs() === 0) sfxShutterClose();
+    renderUi();
+  }
+
+  function stopSoloOrLan() {
+    if (phase !== 'running') return;
+    const actualMs = Math.max(10, Math.round(performance.now() - startPerf));
+    elapsedNowMs = actualMs;
+    revealRedMs = actualMs;
+    const errMs = Math.abs(actualMs - currentTargetMs);
+    sfxClick();
+    if (errMs <= 80) sfxGood();
+
+    if (appMode === 'lan_2p' && lanData) {
+      phase = 'revealed';
+      if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+        window.LifeHub.action('com.lifehub.plugin.playfun.play_tap', {
+          token: `stop:${lanData.currentRound}:${actualMs}`,
+        });
+      }
+      renderUi();
+      return;
+    }
+
+    // 单人模式
+    if (bestSingleErr === null || errMs < bestSingleErr) bestSingleErr = errMs;
+    if (targetPreset === 'ladder') {
+      soloHistory.push({ targetMs: currentTargetMs, actualMs, errMs });
+      if (soloHistory.length >= 5) {
+        phase = 'done';
+        const totalErr = soloHistory.reduce((a, b) => a + b.errMs, 0);
+        const avgErr = Math.round(totalErr / 5);
+        const dur = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+        reportLocalFinish('single', avgErr <= 180 ? 'WIN' : 'FINISHED', avgErr, 0, 5, dur, `5轮阶梯平均误差 ±${avgErr}ms`);
+      } else {
+        phase = 'revealed';
+        roundIdx = soloHistory.length;
+      }
+    } else {
+      soloHistory.push({ targetMs: currentTargetMs, actualMs, errMs });
+      if (soloHistory.length > 5) soloHistory.shift();
+      phase = 'revealed';
+      if (soloHistory.length === 5) {
+        const avgErr = Math.round(soloHistory.reduce((a, b) => a + b.errMs, 0) / 5);
+        reportLocalFinish('single', avgErr <= 150 ? 'WIN' : 'FINISHED', bestSingleErr, 0, 5, Math.max(1, Math.round(currentTargetMs * 5 / 1000)), `单靶 ${(currentTargetMs/1000).toFixed(1)}s 最佳 ±${bestSingleErr}ms`);
+      }
+    }
+    renderUi();
+  }
+
+  function onLocalPadTap(side) {
+    if (appMode !== 'local_2p') return;
+    if (phase === 'idle' || phase === 'revealed' || phase === 'done') {
+      startTiming();
+      return;
+    }
+    if (phase !== 'running') return;
+    const nowMs = Math.max(10, Math.round(performance.now() - startPerf));
+    if (side === 'red' && localRedActual === null) {
+      localRedActual = nowMs;
+      sfxClick();
+    } else if (side === 'blue' && localBlueActual === null) {
+      localBlueActual = nowMs;
+      sfxClick();
+    } else {
+      return;
+    }
+    if (localRedActual !== null && localBlueActual !== null) {
+      resolveLocalRound();
+    } else {
+      renderUi();
+    }
+  }
+
+  function resolveLocalRound() {
+    const rMs = localRedActual !== null ? localRedActual : currentTargetMs * 2;
+    const bMs = localBlueActual !== null ? localBlueActual : currentTargetMs * 2;
+    const rErr = Math.abs(rMs - currentTargetMs);
+    const bErr = Math.abs(bMs - currentTargetMs);
+    const winner = rErr < bErr ? 0 : (bErr < rErr ? 1 : 2);
+    if (winner === 0) localWins[0] += 1;
+    if (winner === 1) localWins[1] += 1;
+    revealRedMs = rMs;
+    revealBlueMs = bMs;
+    localRoundResults.push({ targetMs: currentTargetMs, redMs: rMs, blueMs: bMs, rErr, bErr, winner });
+    if (Math.min(rErr, bErr) <= 80) sfxGood();
+
+    if (localRoundResults.length >= 5) {
+      phase = 'done';
+      const rTot = localRoundResults.reduce((a, x) => a + x.rErr, 0);
+      const bTot = localRoundResults.reduce((a, x) => a + x.bErr, 0);
+      const res = localWins[0] > localWins[1] ? 'WIN' : (localWins[0] < localWins[1] ? 'LOSE' : (rTot <= bTot ? 'WIN' : 'LOSE'));
+      const dur = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+      reportLocalFinish('local_2p', res, Math.min(rTot, bTot), Math.max(rTot, bTot), 5, dur, `同屏盲表 ${localWins[0]}:${localWins[1]}`);
+    } else {
+      phase = 'revealed';
+      roundIdx = localRoundResults.length;
+    }
+    renderUi();
+  }
+
+  function resetAll() {
+    phase = 'idle';
+    roundIdx = 0;
+    soloHistory = [];
+    localWins = [0, 0];
+    localRoundResults = [];
+    revealRedMs = null;
+    revealBlueMs = null;
+    localRedActual = null;
+    localBlueActual = null;
+    shutterProgress = 0;
+    elapsedNowMs = 0;
+    matchStartMs = Date.now();
+    currentTargetMs = activeTargetMs();
+    renderUi();
+  }
+
+  function reportLocalFinish(mode, result, score, opponentScore, steps, durationSec, note) {
+    if (window.LifeHub && typeof window.LifeHub.action === 'function') {
+      window.LifeHub.action('com.lifehub.plugin.playfun.play_finish_local', {
+        gameId: 'blindclock',
+        mode, result,
+        score: String(score),
+        opponentScore: String(opponentScore),
+        steps: String(steps),
+        durationSec: String(durationSec),
+        note,
+      });
+    }
+  }
+
+  // ==================== 物理黄铜机械表盘绘制 ====================
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const sz = Math.max(120, Math.round(Math.min(rect.width, rect.height) * dpr));
+    if (canvas.width !== sz || canvas.height !== sz) {
+      canvas.width = sz; canvas.height = sz;
+    }
+  }
+
+  function drawClock(dt) {
+    const S = canvas.width;
+    const cx = S / 2, cy = S / 2;
+    const R = S * 0.44;
+    ctx.clearRect(0, 0, S, S);
+
+    // 盲闸开合动画
+    const blindAt = blindDelayMs();
+    const wantShut = phase === 'running' && elapsedNowMs >= blindAt;
+    const prevShut = shutterProgress;
+    const targetShut = wantShut ? 1 : 0;
+    shutterProgress += (targetShut - shutterProgress) * Math.min(1, dt * 16);
+    if (Math.abs(shutterProgress - targetShut) < 0.01) shutterProgress = targetShut;
+    if (prevShut < 0.25 && shutterProgress >= 0.25 && wantShut) sfxShutterClose();
+
+    // 顶部机械表冠
+    ctx.save();
+    const crownW = R * 0.26, crownH = R * 0.14;
+    const cGrad = ctx.createLinearGradient(cx - crownW / 2, 0, cx + crownW / 2, 0);
+    cGrad.addColorStop(0, '#785417'); cGrad.addColorStop(0.5, '#f4d685'); cGrad.addColorStop(1, '#6e4c14');
+    ctx.fillStyle = cGrad;
+    ctx.strokeStyle = '#3b2607'; ctx.lineWidth = S * 0.008;
+    ctx.beginPath();
+    ctx.roundRect(cx - crownW / 2, cy - R - crownH * 0.85, crownW, crownH, crownH * 0.3);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // 外圈拉丝黄铜表壳
+    const bezelGrad = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+    bezelGrad.addColorStop(0, '#f3d485');
+    bezelGrad.addColorStop(0.35, '#c29034');
+    bezelGrad.addColorStop(0.7, '#87601c');
+    bezelGrad.addColorStop(1, '#e5be63');
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.07, 0, Math.PI * 2);
+    ctx.fillStyle = bezelGrad; ctx.fill();
+    ctx.lineWidth = S * 0.01; ctx.strokeStyle = '#3a2609'; ctx.stroke();
+
+    // 象牙白搪瓷表盘
+    const dialR = R * 0.93;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, dialR, 0, Math.PI * 2);
+    ctx.fillStyle = '#faf4e6'; ctx.fill();
+    ctx.strokeStyle = '#a38246'; ctx.lineWidth = S * 0.006; ctx.stroke();
+    ctx.clip();
+
+    // 节奏干扰模式下的暖铜脉冲圈
+    if (decoyPulse > 0.02) {
+      ctx.fillStyle = `rgba(196, 108, 42, ${decoyPulse * 0.28})`;
+      ctx.beginPath(); ctx.arc(cx, cy, dialR, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 60 格精密刻度（1 圈 = 目标时间）
+    for (let i = 0; i < 60; i++) {
+      const a = -Math.PI / 2 + (i / 60) * Math.PI * 2;
+      const major = i % 5 === 0;
+      const r1 = dialR * (major ? 0.80 : 0.87);
+      const r2 = dialR * 0.95;
+      ctx.strokeStyle = i === 0 ? '#b82a20' : (major ? '#2c2319' : '#8c7a62');
+      ctx.lineWidth = S * (i === 0 ? 0.012 : (major ? 0.007 : 0.0035));
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // 12 点钟正上方红色目标宝石倒三角
+    ctx.fillStyle = '#b82a20';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - dialR * 0.78);
+    ctx.lineTo(cx - R * 0.075, cy - dialR * 0.95);
+    ctx.lineTo(cx + R * 0.075, cy - dialR * 0.95);
+    ctx.closePath(); ctx.fill();
+
+    // 4 个方位刻度标注（0 / 25% / 50% / 75% 目标秒）
+    const tSec = currentTargetMs / 1000;
+    ctx.fillStyle = '#4f4030';
+    ctx.font = `800 ${Math.round(S * 0.044)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText((tSec * 0.25).toFixed(1), cx + dialR * 0.64, cy);
+    ctx.fillText((tSec * 0.5).toFixed(1), cx, cy + dialR * 0.66);
+    ctx.fillText((tSec * 0.75).toFixed(1), cx - dialR * 0.64, cy);
+
+    // 中心数码视窗（实体浅铜镶边小窗，放在表盘下半区，绝不与 12 点指针重叠）
+    const boxW = dialR * 0.92, boxH = dialR * 0.36;
+    const boxY = cy + dialR * 0.16;
+    ctx.fillStyle = '#efe5cf';
+    ctx.strokeStyle = '#b48d46';
+    ctx.lineWidth = S * 0.005;
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW / 2, boxY, boxW, boxH, S * 0.025);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#241c14';
+    ctx.font = `900 ${Math.round(S * 0.088)}px system-ui, sans-serif`;
+    const dispText = phase === 'idle'
+      ? (currentTargetMs / 1000).toFixed(2) + 's'
+      : (phase === 'running'
+        ? (elapsedNowMs / 1000).toFixed(2) + 's'
+        : (revealRedMs !== null ? (revealRedMs / 1000).toFixed(3) + 's' : (currentTargetMs / 1000).toFixed(2) + 's'));
+    ctx.fillText(dispText, cx, boxY + boxH * 0.42);
+
+    // 副标题 / 误差戳
+    if ((phase === 'revealed' || phase === 'done') && revealRedMs !== null) {
+      if (appMode === 'local_2p' && revealBlueMs !== null) {
+        ctx.font = `800 ${Math.round(S * 0.036)}px system-ui, sans-serif`;
+        ctx.fillStyle = '#a82820';
+        ctx.fillText(`红${fmtDelta(revealRedMs, currentTargetMs)} / 蓝${fmtDelta(revealBlueMs, currentTargetMs)}`, cx, boxY + boxH * 0.80);
+      } else {
+        const err = Math.abs(revealRedMs - currentTargetMs);
+        const g = gradeOf(err);
+        ctx.fillStyle = g.color;
+        ctx.font = `900 ${Math.round(S * 0.044)}px system-ui, sans-serif`;
+        ctx.fillText(`${fmtDelta(revealRedMs, currentTargetMs)} · ${g.code}`, cx, boxY + boxH * 0.80);
+      }
+    } else {
+      ctx.fillStyle = '#6e5a42';
+      ctx.font = `800 ${Math.round(S * 0.038)}px system-ui, sans-serif`;
+      ctx.fillText(`目标 ${(currentTargetMs / 1000).toFixed(2)} 秒`, cx, boxY + boxH * 0.80);
+    }
+
+    // 指针绘制
+    function drawNeedle(ms, color, widthFactor) {
+      const ang = -Math.PI / 2 + (ms / Math.max(100, currentTargetMs)) * Math.PI * 2;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = S * widthFactor;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang) * dialR * 0.16, cy - Math.sin(ang) * dialR * 0.16);
+      ctx.lineTo(cx + Math.cos(ang) * dialR * 0.78, cy + Math.sin(ang) * dialR * 0.78);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (phase === 'running') {
+      drawNeedle(elapsedNowMs, '#1b3556', 0.014);
+    } else if ((phase === 'revealed' || phase === 'done') && revealRedMs !== null) {
+      if (revealBlueMs !== null) {
+        drawNeedle(revealBlueMs, '#2466ab', 0.014);
+        drawNeedle(revealRedMs, '#bd2d24', 0.014);
+      } else {
+        drawNeedle(revealRedMs, '#bd2d24', 0.015);
+      }
+    } else {
+      drawNeedle(0, '#1b3556', 0.013);
+    }
+
+    // 中心铜轴盖
+    ctx.beginPath(); ctx.arc(cx, cy, S * 0.026, 0, Math.PI * 2);
+    ctx.fillStyle = '#c5963a'; ctx.fill();
+    ctx.strokeStyle = '#3a2609'; ctx.lineWidth = S * 0.006; ctx.stroke();
+
+    // ==================== 标志性实体黄铜双开盲闸 ====================
+    if (shutterProgress > 0.005) {
+      const halfSpan = dialR * shutterProgress;
+      // 左闸门
+      const lg = ctx.createLinearGradient(cx - dialR, cy, cx, cy);
+      lg.addColorStop(0, '#6e4e18'); lg.addColorStop(0.7, '#b88930'); lg.addColorStop(1, '#dfc06e');
+      ctx.fillStyle = lg;
+      ctx.fillRect(cx - dialR, cy - dialR, halfSpan, dialR * 2);
+      // 右闸门
+      const rg = ctx.createLinearGradient(cx, cy, cx + dialR, cy);
+      rg.addColorStop(0, '#dfc06e'); rg.addColorStop(0.3, '#b88930'); rg.addColorStop(1, '#6e4e18');
+      ctx.fillStyle = rg;
+      ctx.fillRect(cx + dialR - halfSpan, cy - dialR, halfSpan, dialR * 2);
+      // 中缝暗影
+      ctx.strokeStyle = '#3d2808'; ctx.lineWidth = S * 0.008;
+      ctx.beginPath();
+      ctx.moveTo(cx - dialR + halfSpan, cy - dialR); ctx.lineTo(cx - dialR + halfSpan, cy + dialR);
+      ctx.moveTo(cx + dialR - halfSpan, cy - dialR); ctx.lineTo(cx + dialR - halfSpan, cy + dialR);
+      ctx.stroke();
+
+      if (shutterProgress > 0.85) {
+        ctx.fillStyle = '#291904';
+        ctx.font = `900 ${Math.round(S * 0.072)}px system-ui, sans-serif`;
+        ctx.fillText('盲闸已合', cx, cy - S * 0.05);
+        ctx.font = `800 ${Math.round(S * 0.046)}px system-ui, sans-serif`;
+        ctx.fillText(`心中默数 ${(currentTargetMs / 1000).toFixed(2)} 秒`, cx, cy + S * 0.06);
+        if (decoyPulse > 0.05) {
+          ctx.fillStyle = '#7d1c14';
+          ctx.font = `900 ${Math.round(S * 0.05)}px system-ui, sans-serif`;
+          ctx.fillText('别被节奏带偏！', cx, cy + S * 0.17);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // ==================== UI 渲染 ====================
+  function renderRoundsStrip() {
+    const strip = document.getElementById('roundsStrip');
+    strip.innerHTML = '';
+    const count = 5;
+    for (let i = 0; i < count; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'round-cell';
+      if (appMode === 'lan_2p' && lanData && lanData.rounds[i]) {
+        const r = lanData.rounds[i];
+        const my = lanData.localSide === 0 ? r.p0 : r.p1;
+        const opp = lanData.localSide === 0 ? r.p1 : r.p0;
+        const both = my >= 0 && opp >= 0;
+        if (i === lanData.currentRound && !lanData.finished) cell.classList.add('active');
+        if (both) {
+          const myE = Math.abs(my - r.targetMs);
+          const opE = Math.abs(opp - r.targetMs);
+          if (myE < opE) cell.classList.add('done-win');
+          else if (myE > opE) cell.classList.add('done-lose');
+        }
+        cell.innerHTML = `<span class="rc-top">R${i + 1} · ${(r.targetMs / 1000).toFixed(1)}s</span><span class="rc-val">${both ? `±${Math.abs(my - r.targetMs)}ms` : (my >= 0 ? '已锁表' : '待挑战')}</span>`;
+      } else if (appMode === 'local_2p') {
+        const rec = localRoundResults[i];
+        const t = targetPreset === 'ladder' ? seriesTargets[i] : customTargetMs;
+        if (i === localRoundResults.length && phase !== 'done') cell.classList.add('active');
+        if (rec) cell.classList.add(rec.winner === 0 ? 'done-lose' : (rec.winner === 1 ? 'done-win' : ''));
+        cell.innerHTML = `<span class="rc-top">R${i + 1} · ${(t / 1000).toFixed(1)}s</span><span class="rc-val">${rec ? (rec.winner === 0 ? '红胜' : (rec.winner === 1 ? '蓝胜' : '平')) : '待开始'}</span>`;
+      } else {
+        const rec = soloHistory[i];
+        const t = targetPreset === 'ladder' ? seriesTargets[i] : customTargetMs;
+        if (i === soloHistory.length && phase !== 'done') cell.classList.add('active');
+        if (rec && rec.errMs <= 120) cell.classList.add('done-win');
+        cell.innerHTML = `<span class="rc-top">R${i + 1} · ${(t / 1000).toFixed(1)}s</span><span class="rc-val">${rec ? `±${rec.errMs}ms` : '—'}</span>`;
+      }
+      strip.appendChild(cell);
+    }
+  }
+
+  function renderUi() {
+    const badge = document.getElementById('modeBadge');
+    const btnSwitch = document.getElementById('btnSwitchMode');
+    const btnSound = document.getElementById('btnSound');
+    const configBar = document.getElementById('configBar');
+    const stageMain = document.getElementById('stageMain');
+    const padRed = document.getElementById('padRed');
+    const padBlue = document.getElementById('padBlue');
+    const localCard = document.getElementById('localStatusCard');
+    const soloRight = document.getElementById('soloRight');
+    const btnPlunger = document.getElementById('btnPlunger');
+    const soloStMain = document.getElementById('soloStMain');
+    const soloStSub = document.getElementById('soloStSub');
+    const localStMain = document.getElementById('localStMain');
+    const localStSub = document.getElementById('localStSub');
+
+    btnSound.textContent = soundOn ? '音效开' : '音效关';
+    btnSound.classList.toggle('active', soundOn);
+    btnSwitch.classList.toggle('hidden', appMode === 'lan_2p');
+    btnSwitch.textContent = appMode === 'local_2p' ? '切单人挑战' : '切同屏抢停';
+    configBar.classList.toggle('hidden', appMode === 'lan_2p');
+
+    document.querySelectorAll('[data-target]').forEach(el => {
+      el.classList.toggle('active', el.dataset.target === targetPreset);
+    });
+    document.querySelectorAll('[data-blind]').forEach(el => {
+      el.classList.toggle('active', el.dataset.blind === blindStyle);
+    });
+
+    const isLocal = appMode === 'local_2p';
+    stageMain.classList.toggle('local-layout', isLocal);
+    stageMain.classList.toggle('solo-layout', !isLocal);
+    padRed.classList.toggle('hidden', !isLocal);
+    padBlue.classList.toggle('hidden', !isLocal);
+    localCard.classList.toggle('hidden', !isLocal);
+    soloRight.classList.toggle('hidden', isLocal);
+
+    renderRoundsStrip();
+
+    if (isLocal) {
+      badge.textContent = '同屏双人抢停';
+      document.getElementById('padRedScore').textContent = `${localWins[0]} 胜`;
+      document.getElementById('padBlueScore').textContent = `${localWins[1]} 胜`;
+      padRed.classList.toggle('locked', phase === 'running' && localRedActual !== null);
+      padBlue.classList.toggle('locked', phase === 'running' && localBlueActual !== null);
+
+      if (phase === 'idle') {
+        document.getElementById('padRedTitle').textContent = '红方 · 点此开局';
+        document.getElementById('padRedSub').textContent = `目标 ${(activeTargetMs() / 1000).toFixed(2)} 秒`;
+        document.getElementById('padBlueTitle').textContent = '蓝方 · 点此开局';
+        document.getElementById('padBlueSub').textContent = `目标 ${(activeTargetMs() / 1000).toFixed(2)} 秒`;
+        localStMain.textContent = `第 ${localRoundResults.length + 1}/5 轮 · 目标 ${(activeTargetMs() / 1000).toFixed(2)} 秒`;
+        localStSub.textContent = '任一方点击按键即可同时开表，合闸后各自心算抢停！';
+      } else if (phase === 'running') {
+        document.getElementById('padRedTitle').textContent = localRedActual !== null ? '红方 · 已锁表' : '红方 · 立即停表！';
+        document.getElementById('padRedSub').textContent = localRedActual !== null ? '成绩保密，等待蓝方…' : '默数到目标时间立刻拍下';
+        document.getElementById('padBlueTitle').textContent = localBlueActual !== null ? '蓝方 · 已锁表' : '蓝方 · 立即停表！';
+        document.getElementById('padBlueSub').textContent = localBlueActual !== null ? '成绩保密，等待红方…' : '默数到目标时间立刻拍下';
+        localStMain.textContent = '盲表计时进行中…';
+        localStSub.textContent = `红方 ${localRedActual !== null ? '已停' : '计数中'} · 蓝方 ${localBlueActual !== null ? '已停' : '计数中'}`;
+      } else if (phase === 'revealed') {
+        const last = localRoundResults[localRoundResults.length - 1];
+        const wText = last.winner === 0 ? '红方拿下本轮！' : (last.winner === 1 ? '蓝方拿下本轮！' : '毫米级平手！');
+        document.getElementById('padRedTitle').textContent = '红方 · 下一轮';
+        document.getElementById('padRedSub').textContent = `${fmtSec3(last.redMs)} (误差 ${last.rErr}ms)`;
+        document.getElementById('padBlueTitle').textContent = '蓝方 · 下一轮';
+        document.getElementById('padBlueSub').textContent = `${fmtSec3(last.blueMs)} (误差 ${last.bErr}ms)`;
+        localStMain.textContent = wText;
+        localStSub.textContent = `红 ±${last.rErr}ms vs 蓝 ±${last.bErr}ms · 点击任意键开始第 ${localRoundResults.length + 1} 轮`;
+      } else if (phase === 'done') {
+        const rTot = localRoundResults.reduce((a, x) => a + x.rErr, 0);
+        const bTot = localRoundResults.reduce((a, x) => a + x.bErr, 0);
+        const winBanner = localWins[0] > localWins[1] ? '红方总冠军！' : (localWins[1] > localWins[0] ? '蓝方总冠军！' : (rTot < bTot ? '红方以总误差险胜！' : '蓝方以总误差险胜！'));
+        document.getElementById('padRedTitle').textContent = '红方 · 再来一局';
+        document.getElementById('padRedSub').textContent = `总误差 ${rTot}ms`;
+        document.getElementById('padBlueTitle').textContent = '蓝方 · 再来一局';
+        document.getElementById('padBlueSub').textContent = `总误差 ${bTot}ms`;
+        localStMain.textContent = `五轮结算 · ${winBanner}`;
+        localStSub.textContent = `胜局 ${localWins[0]}:${localWins[1]} · 总误差 红 ${rTot}ms vs 蓝 ${bTot}ms`;
+      }
+      return;
+    }
+
+    // 单人 / 联机布局
+    if (appMode === 'lan_2p' && lanData) {
+      badge.textContent = '双人热点联机';
+      document.getElementById('btnResetSeries').classList.add('hidden');
+      const r = lanData.rounds[lanData.currentRound] || { targetMs: 3000, p0: -1, p1: -1 };
+      const myVal = lanData.localSide === 0 ? r.p0 : r.p1;
+      const oppVal = lanData.localSide === 0 ? r.p1 : r.p0;
+      if (lanData.finished) {
+        btnPlunger.disabled = true;
+        btnPlunger.classList.remove('running');
+        btnPlunger.textContent = '5 轮联机已结算';
+        soloStMain.textContent = '双人热点盲表赛完成！';
+        soloStSub.textContent = lanData.event;
+      } else if (phase === 'running') {
+        btnPlunger.disabled = false;
+        btnPlunger.classList.add('running');
+        btnPlunger.textContent = '立即停表！';
+        soloStMain.textContent = `第 ${lanData.currentRound + 1}/5 轮 · 目标 ${(r.targetMs / 1000).toFixed(2)} 秒`;
+        soloStSub.textContent = '盲闸合拢，默数到位立刻按停！';
+      } else if (myVal >= 0) {
+        btnPlunger.disabled = true;
+        btnPlunger.classList.remove('running');
+        btnPlunger.textContent = '已锁表 · 等待对手';
+        soloStMain.textContent = `你停在 ${fmtSec3(myVal)}（误差 ±${Math.abs(myVal - r.targetMs)}ms）`;
+        soloStSub.textContent = lanData.event;
+      } else {
+        btnPlunger.disabled = false;
+        btnPlunger.classList.remove('running');
+        btnPlunger.textContent = `开始第 ${lanData.currentRound + 1} 轮读秒`;
+        soloStMain.textContent = `第 ${lanData.currentRound + 1}/5 轮 · 目标 ${(r.targetMs / 1000).toFixed(2)} 秒`;
+        soloStSub.textContent = oppVal === -2 ? '对手已锁表（成绩保密），轮到你挑战！' : lanData.event;
+      }
+      return;
+    }
+
+    // 单人模式
+    badge.textContent = targetPreset === 'ladder' ? '5 轮阶梯赛' : '单人挑战';
+    document.getElementById('btnResetSeries').classList.remove('hidden');
+    btnPlunger.disabled = false;
+    if (phase === 'running') {
+      btnPlunger.classList.add('running');
+      btnPlunger.textContent = '立即停表！';
+      soloStMain.textContent = `目标 ${(currentTargetMs / 1000).toFixed(2)} 秒 · 心算读秒中…`;
+      soloStSub.textContent = blindStyle === 'decoy' ? '干扰模式：别被表盘闪烁带乱节奏！' : '凭内心节奏在最接近的一刻果断按下';
+    } else if (phase === 'revealed' && revealRedMs !== null) {
+      const err = Math.abs(revealRedMs - currentTargetMs);
+      const g = gradeOf(err);
+      btnPlunger.classList.remove('running');
+      btnPlunger.textContent = targetPreset === 'ladder' ? `开始第 ${soloHistory.length + 1} 轮` : '再测一次';
+      soloStMain.textContent = `停在 ${fmtSec3(revealRedMs)} · 偏差 ${fmtDelta(revealRedMs, currentTargetMs)}（${g.code} ${g.label}）`;
+      soloStSub.textContent = `历史最佳 ±${bestSingleErr}ms · ${targetPreset === 'ladder' ? `下一轮目标 ${(activeTargetMs() / 1000).toFixed(2)} 秒` : '继续刷新你的毫秒极限'}`;
+    } else if (phase === 'done') {
+      const avgErr = Math.round(soloHistory.reduce((a, b) => a + b.errMs, 0) / Math.max(1, soloHistory.length));
+      const g = gradeOf(avgErr);
+      btnPlunger.classList.remove('running');
+      btnPlunger.textContent = '再来一轮阶梯赛';
+      soloStMain.textContent = `5 轮阶梯完成 · 平均误差 ±${avgErr}ms（${g.code}）`;
+      soloStSub.textContent = `单次最佳 ±${bestSingleErr}ms，战绩已记入历史记录。`;
+    } else {
+      btnPlunger.classList.remove('running');
+      btnPlunger.textContent = '开始读秒';
+      soloStMain.textContent = `目标 ${(activeTargetMs() / 1000).toFixed(2)} 秒 · 准备就绪`;
+      soloStSub.textContent = blindDelayMs() === 0
+        ? '全盲模式：一启动黄铜盲闸即刻合拢，纯靠心算！'
+        : '启动 0.6 秒后黄铜盲闸合拢并静音，靠内心默数精准停表！';
+    }
+  }
+
+  // ==================== 事件绑定 ====================
+  document.getElementById('btnPlunger').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (document.getElementById('btnPlunger').disabled) return;
+    if (phase === 'running') stopSoloOrLan();
+    else startTiming();
+  });
+  document.getElementById('padRed').addEventListener('pointerdown', (e) => { e.preventDefault(); onLocalPadTap('red'); });
+  document.getElementById('padBlue').addEventListener('pointerdown', (e) => { e.preventDefault(); onLocalPadTap('blue'); });
+  document.getElementById('btnResetSeries').onclick = resetAll;
+
+  document.getElementById('btnSwitchMode').onclick = () => {
+    if (appMode === 'lan_2p') return;
+    appMode = appMode === 'local_2p' ? 'single' : 'local_2p';
+    resetAll();
+  };
+  document.getElementById('btnSound').onclick = () => { soundOn = !soundOn; renderUi(); };
+
+  document.querySelectorAll('[data-target]').forEach(btn => {
+    btn.onclick = () => {
+      if (phase === 'running') return;
+      targetPreset = btn.dataset.target;
+      if (targetPreset !== 'ladder') customTargetMs = Number(targetPreset);
+      resetAll();
+    };
+  });
+  document.getElementById('btnMinusSec').onclick = () => {
+    if (phase === 'running') return;
+    targetPreset = 'custom';
+    customTargetMs = Math.max(1000, customTargetMs - 500);
+    resetAll();
+  };
+  document.getElementById('btnPlusSec').onclick = () => {
+    if (phase === 'running') return;
+    targetPreset = 'custom';
+    customTargetMs = Math.min(30000, customTargetMs + 500);
+    resetAll();
+  };
+  document.querySelectorAll('[data-blind]').forEach(btn => {
+    btn.onclick = () => {
+      if (phase === 'running') return;
+      blindStyle = btn.dataset.blind;
+      renderUi();
+    };
+  });
+
+  // 宿主数据同步
+  function onHostData(data) {
+    const fv = data && data.fieldValues ? data.fieldValues : null;
+    if (!fv || !fv.bc_meta) return;
+    const parts = fv.bc_meta.split('|');
+    const modeName = parts[0] || 'SINGLE';
+    if (modeName === 'LAN_2P') {
+      appMode = 'lan_2p';
+      hostModeLocked = true;
+      const rounds = (fv.bc_rounds || '').split(';').filter(Boolean).map(item => {
+        const [t, p0, p1] = item.split(',').map(Number);
+        return { targetMs: t || 3000, p0: Number.isNaN(p0) ? -1 : p0, p1: Number.isNaN(p1) ? -1 : p1 };
+      });
+      const prevRound = lanData ? lanData.currentRound : -1;
+      lanData = {
+        localSide: Number(parts[1]) || 0,
+        currentRound: Number(parts[2]) || 0,
+        totalRounds: Number(parts[3]) || 5,
+        finished: parts[4] === '1',
+        rounds,
+        event: fv.bc_event || '',
+      };
+      if (phase !== 'running') {
+        const curR = lanData.rounds[lanData.currentRound];
+        if (curR) currentTargetMs = curR.targetMs;
+        if (prevRound !== -1 && prevRound !== lanData.currentRound) {
+          // 刚结算完上一轮：展示双方上一轮指针！
+          const prev = lanData.rounds[prevRound];
+          if (prev && prev.p0 >= 0 && prev.p1 >= 0) {
+            currentTargetMs = prev.targetMs;
+            revealRedMs = prev.p0;
+            revealBlueMs = prev.p1;
+            phase = 'revealed';
+          }
+        } else if (lanData.finished && lanData.rounds.length > 0) {
+          const last = lanData.rounds[lanData.rounds.length - 1];
+          currentTargetMs = last.targetMs;
+          revealRedMs = last.p0;
+          revealBlueMs = last.p1;
+          phase = 'done';
+        }
+      }
+      renderUi();
+    } else if (!hostModeLocked) {
+      hostModeLocked = true;
+      appMode = modeName === 'LOCAL_2P' ? 'local_2p' : 'single';
+      resetAll();
+    }
+  }
+
+  // 主 60fps 渲染循环
+  let lastPerf = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastPerf) / 1000);
+    lastPerf = now;
+    if (phase === 'running') {
+      elapsedNowMs = now - startPerf;
+      // 可见期内滴答声（合闸后严格静音）
+      if (elapsedNowMs < blindDelayMs()) {
+        const step = Math.floor(elapsedNowMs / 200);
+        if (step > lastTickStep) { lastTickStep = step; sfxTick(); }
+      }
+      // 干扰模式随机脉冲
+      if (blindStyle === 'decoy' && elapsedNowMs >= decoyNextMs) {
+        decoyPulse = 1;
+        decoyNextMs = elapsedNowMs + 550 + Math.random() * 950;
+      }
+      // 超时自动停表（2.5 倍目标上限）
+      const capMs = Math.max(8000, currentTargetMs * 2.5);
+      if (elapsedNowMs >= capMs) {
+        if (appMode === 'local_2p') resolveLocalRound();
+        else stopSoloOrLan();
+      }
+    }
+    if (decoyPulse > 0) decoyPulse = Math.max(0, decoyPulse - dt * 3.2);
+    drawClock(dt);
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+  }
+  window.addEventListener('lifehub:data', (e) => onHostData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(onHostData);
+    onHostData(window.LifeHub.getData());
+  }
+
+  resizeCanvas();
+  renderUi();
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="blindclock"></script>
+</body>
+</html>

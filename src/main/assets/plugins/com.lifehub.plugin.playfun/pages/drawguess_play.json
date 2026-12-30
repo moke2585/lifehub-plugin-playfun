@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "pageId": "drawguess_play",
+  "title": "你画我猜",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/drawguess/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

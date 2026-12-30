@@ -77,6 +77,8 @@ object PlayFunPlugin : PluginModule {
     const val ACTION_PLAY_DEAL = PREFIX + "play_deal"
     const val ACTION_REDACTED_CASE = PREFIX + "redacted_case"
     const val ACTION_PLAY_FINISH_LOCAL = PREFIX + "play_finish_local"
+    /** 高频实时联机帧发送（零存储读写，供双机同房肉鸽合作使用）。 */
+    const val ACTION_PLAY_RT_SEND = PREFIX + "play_rt_send"
     const val ACTION_AIRHOCKEY_CONFIG = PREFIX + "airhockey_config"
     const val ACTION_PLAY_UNDO = PREFIX + "play_undo"
     const val ACTION_PLAY_RESTART = PREFIX + "play_restart"
@@ -118,6 +120,7 @@ object PlayFunPlugin : PluginModule {
         ACTION_PLAY_DEAL to PluginActionHandler(::playDeal),
         ACTION_REDACTED_CASE to PluginActionHandler(::redactedSelectCase),
         ACTION_PLAY_FINISH_LOCAL to PluginActionHandler(::playFinishLocal),
+        ACTION_PLAY_RT_SEND to PluginActionHandler(::playRtSend),
         ACTION_AIRHOCKEY_CONFIG to PluginActionHandler(::airHockeyConfig),
         ACTION_PLAY_UNDO to PluginActionHandler(::playUndo),
         ACTION_PLAY_RESTART to PluginActionHandler(::playRestart),
@@ -278,6 +281,10 @@ object PlayFunPlugin : PluginModule {
         GameCatalog.ID_LOSTCITIES -> "lostcities_play"
         GameCatalog.ID_SPLENDOR -> "splendor_play"
         GameCatalog.ID_CHESS -> "chess_play"
+        GameCatalog.ID_DRAWGUESS -> "drawguess_play"
+        GameCatalog.ID_BLINDCLOCK -> "blindclock_play"
+        GameCatalog.ID_EMBERSTORM -> "emberstorm_play"
+        GameCatalog.ID_ASHCRYPT -> "ashcrypt_play"
         else -> "play"
     }
 
@@ -908,6 +915,7 @@ object PlayFunPlugin : PluginModule {
         val startedAt = now()
         val seed = PlayFunRuntime.seedGenerator()
         val side = engine.sanitizeBoardSize(session.boardSize)
+        PlayFunRealtimeBus.clear()
         val state = engine.startNew(
             seed,
             startedAt,
@@ -953,6 +961,7 @@ object PlayFunPlugin : PluginModule {
 
     /** 结束当前联机会话：进行中的对局按主动结束记为负并通知对手（回合制由对端据断线判胜），然后停止/离开宿主会话。 */
     private fun endLanSession(storage: PluginStorage, session: LanSession, nowMillis: Long) {
+        PlayFunRealtimeBus.clear()
         if (session.phase == PlayFunLan.PHASE_PLAYING && !session.matchFinished) {
             val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
             val engine = GameCatalog.engine(session.gameId)
@@ -1500,6 +1509,17 @@ object PlayFunPlugin : PluginModule {
         )
         PlayFunStore.saveActive(storage, engine.singleActiveKey(side), state)
         return okRefresh(*playRefreshSources(ctx.gameId), message = "已重新开始（${engine.boardLabel(side)}）")
+    }
+
+    /** 高频实时联机帧发送：不读不写存储，直接透传到局域网 WebSocket，返回 Success 且不触发本地重绘。 */
+    private fun playRtSend(context: PluginActionContext): PluginActionResult {
+        val params = context.request.params
+        val gameId = params["gameId"].orEmpty().trim()
+        val frame = params["frame"].orEmpty()
+        if (frame.isNotBlank()) {
+            PlayFunLan.sendRealtimeFrame(gameId, frame)
+        }
+        return PluginActionResult.Success
     }
 
     /** 实时 Canvas 类游戏（如桌上冰球）对局结束后上报结算并写入历史记录。 */
@@ -2236,11 +2256,17 @@ object PlayFunPlugin : PluginModule {
                 titleMaxLines = 1,
             )
         }
+        val baseFields = engine.extraFieldValues(state, ctx.mode)
+        val mergedFields = if (ctx.mode == GameMode.LAN_2P) {
+            baseFields + PlayFunRealtimeBus.fieldsFor(ctx.gameId)
+        } else {
+            baseFields
+        }
         return PluginDataResult(
             metrics = metrics,
             motionBoard = board,
             items = items,
-            fieldValues = engine.extraFieldValues(state, ctx.mode),
+            fieldValues = mergedFields,
             emptyTitle = "暂无对局",
             emptyMessage = "请从游戏详情或联机房间开始一局。",
         )

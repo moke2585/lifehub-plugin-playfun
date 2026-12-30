@@ -91,6 +91,10 @@ class PlayFunPluginTest {
                 "game_lostcities",
                 "game_splendor",
                 "game_chess",
+                "game_drawguess",
+                "game_blindclock",
+                "game_emberstorm",
+                "game_ashcrypt",
             ),
             result.items.map { it.id },
         )
@@ -154,6 +158,10 @@ class PlayFunPluginTest {
                 "game_lostcities",
                 "game_splendor",
                 "game_chess",
+                "game_drawguess",
+                "game_blindclock",
+                "game_emberstorm",
+                "game_ashcrypt",
             ),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
@@ -184,7 +192,7 @@ class PlayFunPluginTest {
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(26, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(30, data(PlayFunPlugin.SOURCE_HUB).items.size)
 
         // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
         PlayFunStore.addHistory(
