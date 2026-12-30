@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "pageId": "quoridor_play",
+  "title": "步步为营",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "quoridor"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/quoridor/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>秘密代号</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #f0eadc;
+    background:
+      radial-gradient(ellipse at 50% 35%, rgba(28, 78, 52, 0.28) 0%, rgba(10, 24, 17, 0.72) 80%),
+      url("https://plugin.lifehub.local/art/bg/table_casino_felt.webp") center/cover no-repeat,
+      #122019;
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 10px 12px 12px;
+    gap: 8px;
+  }
+  .topbar {
+    width: 100%; max-width: 740px;
+    display: flex; align-items: center; padding-right: 132px; min-height: 38px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; }
+  .seal-icon {
+    width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+    background: linear-gradient(135deg, #277a52, #164730);
+    border: 2px solid #c9a763;
+    display: grid; place-items: center; font-size: 14px; font-weight: 900; color: #f6e7c4;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+  }
+  .title-wrap { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .title { font-size: 17px; font-weight: 800; letter-spacing: 1.5px; color: #f5ebd4; }
+  .subtitle { font-size: 11px; color: #9eb5a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 顶部情报条 */
+  .hud-strip {
+    width: 100%; max-width: 740px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; border-radius: 8px;
+    background: #1b2620; border: 1.5px solid #3c5447;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.38);
+  }
+  .clue-banner {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 800; color: #f3dfb2;
+  }
+  .clue-tag {
+    padding: 2px 9px; border-radius: 5px;
+    background: #2b7a52; color: #f4fff8; font-size: 13px; font-weight: 900;
+    letter-spacing: 1px;
+  }
+  .hud-nums { display: flex; gap: 12px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: #bdd4c7; }
+
+  /* 5×5 牛皮纸词卡矩阵 */
+  .stage-wrap {
+    flex: 1; width: 100%; max-width: 740px; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .board-grid {
+    width: 100%; height: 100%; max-height: 520px;
+    display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr);
+    gap: 7px;
+  }
+  .card {
+    position: relative; border-radius: 9px;
+    background:
+      linear-gradient(180deg, rgba(246, 239, 224, 0.84) 0%, rgba(231, 218, 192, 0.88) 100%),
+      url("https://plugin.lifehub.local/art/redacted/paper_dossier.webp") center/cover no-repeat;
+    border: 1.5px solid #968160;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.42), inset 0 0 0 2.5px rgba(245, 235, 214, 0.72);
+    color: #261e16;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; padding: 4px;
+    transition: transform 0.1s;
+  }
+  .card:active { transform: scale(0.96); }
+  .card-word { font-size: 15px; font-weight: 900; letter-spacing: 0.5px; text-align: center; }
+  .card-stamp {
+    position: absolute; bottom: 4px; right: 5px;
+    font-size: 9px; font-weight: 900; opacity: 0.85;
+  }
+
+  /* 己方密钥角标（仅出题方/查看密钥时可见） */
+  .key-pip {
+    position: absolute; top: 5px; left: 5px;
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 1.5px solid rgba(0,0,0,0.28);
+  }
+  .key-pip.G { background: #22995d; box-shadow: 0 0 5px rgba(34,153,93,0.6); }
+  .key-pip.X { background: #b8252c; box-shadow: 0 0 5px rgba(184,37,44,0.6); }
+  .key-pip.N { background: #c9bea8; }
+
+  /* 已揭晓状态 */
+  .card.rev-G {
+    background: linear-gradient(180deg, #2b7d54 0%, #1b593a 100%);
+    border-color: #79d4a5; color: #f2fff8;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(121,212,165,0.28);
+  }
+  .card.rev-N {
+    background: linear-gradient(180deg, #8f8472 0%, #706656 100%);
+    border-color: #b5aa98; color: #ede7dc;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.28);
+    opacity: 0.78;
+  }
+  .card.rev-X {
+    background: linear-gradient(180deg, #8a2026 0%, #541014 100%);
+    border-color: #eb6a70; color: #ffe6e8;
+    box-shadow: 0 4px 14px rgba(138,32,38,0.65);
+  }
+
+  /* 出题输入区 */
+  .clue-bar {
+    width: 100%; max-width: 740px;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .clue-input {
+    flex: 1; min-width: 0; padding: 9px 11px; border-radius: 8px;
+    border: 1.5px solid #4c6b5a; background: #141d18; color: #f3ece0;
+    font-size: 14px; font-weight: 700; outline: none;
+  }
+  .clue-input:focus { border-color: #d9b56c; }
+  .cnt-btn {
+    width: 44px; padding: 9px 0; border-radius: 8px;
+    border: 1.5px solid #4c6b5a; background: #1f2e26; color: #f3dfb2;
+    font-size: 14px; font-weight: 900; cursor: pointer;
+  }
+
+  .action-bar {
+    width: 100%; max-width: 740px;
+    display: flex; gap: 7px; align-items: center;
+  }
+  .btn {
+    flex: 1; padding: 9px 8px; border-radius: 8px;
+    border: 1.5px solid #4a6657;
+    background: linear-gradient(180deg, #25362d 0%, #19261f 100%);
+    color: #e4f0e8; font-size: 13px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 3px 0 #0c1410;
+  }
+  .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #0c1410; }
+  .btn.gold {
+    background: linear-gradient(180deg, #e5c37a 0%, #c0913d 100%);
+    border-color: #f3db9e; color: #261908;
+    box-shadow: 0 3px 0 #5e4212;
+  }
+  .btn.green {
+    background: linear-gradient(180deg, #2e8a5c 0%, #1d613f 100%);
+    border-color: #70cf9e; color: #f2fff8;
+    box-shadow: 0 3px 0 #0e3622;
+  }
+  .btn.small { flex: 0 0 48px; }
+  .btn:disabled { opacity: 0.45; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="seal-icon">密</div>
+      <div class="title-wrap">
+        <div class="title">秘密代号 · 双人版</div>
+        <div class="subtitle" id="subText">5×5 合作词联推理 · 9 轮内找出全部 15 名特工</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-strip">
+    <div class="clue-banner" id="clueBanner">等待出题方发送线索</div>
+    <div class="hud-nums">
+      <span id="agentStat">特工 0/15</span>
+      <span id="roundStat">余 9 轮</span>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="board-grid" id="boardGrid"></div>
+  </div>
+
+  <!-- 出题区（CLUE 阶段且轮到己方出题时展示） -->
+  <div class="clue-bar" id="clueBar" style="display:none;">
+    <input class="clue-input" id="clueInput" type="text" maxlength="10" placeholder="输入 1 个联想词（如：海洋）">
+    <button class="cnt-btn" id="btnCount">×2</button>
+    <button class="btn green" id="btnSendClue" style="flex:0 0 92px;">发线索</button>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn gold" id="btnKeyToggle">查看密钥</button>
+    <button class="btn green" id="btnEndTurn" style="display:none;">结束本轮</button>
+    <button class="btn" id="btnRestart">新局</button>
+    <button class="btn" id="btnLobby">联机</button>
+    <button class="btn small" id="btnSound">声</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const WORDS = [
+    "灯塔","珊瑚","潜艇","鲸鱼","船锚","海盗","珍珠","潮汐","冰山","罗盘",
+    "流星","黑洞","飞船","月球","望远镜","星座","彗星","宇航员","极光","日食",
+    "抹茶","火锅","牛角包","咖啡","蜂蜜","寿司","辣椒","奶酪","烤鸭","冰淇淋",
+    "钢琴","油画","小提琴","歌剧","雕塑","芭蕾","黑胶","交响乐","水墨","电影",
+    "枫叶","瀑布","萤火虫","竹林","火山","沙漠","雪松","彩虹","溪流","蘑菇",
+    "密码","指纹","档案","电报","面具","放大镜","密室","脚印","邮票","钥匙",
+    "长城","青铜","凤凰","玉佩","折扇","兵马俑","灯笼","宝剑","古琴","丝绸",
+    "地铁","摩天轮","书店","桥梁","钟楼","火车","机场","红绿灯","邮筒","广场",
+    "熊猫","狐狸","猫头鹰","企鹅","变色龙","火烈鸟","猎豹","蜜蜂","海豚","孔雀",
+    "耳机","芯片","机器人","无人机","相机","沙漏","磁铁","齿轮","电池","卫星"
+  ];
+
+  let state = null;
+  let showKey = false;
+  let clueCount = 2;
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+
+  function playStampSound(kind) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = kind === 'bad' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(kind === 'good' ? 660 : kind === 'bad' ? 160 : 420, now);
+      osc.frequency.exponentialRampToValueAtTime(kind === 'good' ? 880 : 90, now + 0.12);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.15);
+    } catch (_) {}
+  }
+
+  function renderGrid() {
+    if (!state) return;
+    const grid = document.getElementById('boardGrid');
+    const frag = document.createDocumentFragment();
+    const canPeek = state.mode === 'LAN_2P' || (state.mode === 'LOCAL_2P' && state.phase === 'CLUE') || state.outcome >= 0;
+    const displayKey = (showKey && canPeek) || state.outcome >= 0;
+
+    for (let i = 0; i < 25; i++) {
+      const card = document.createElement('div');
+      const rev = state.rev[i];
+      const keyCh = state.key[i];
+      let cls = 'card';
+      if (rev === 'G') cls += ' rev-G';
+      else if (rev === 'N') cls += ' rev-N';
+      else if (rev === 'X') cls += ' rev-X';
+      else if (rev === 'a' || rev === 'b') cls += ' rev-N';
+      card.className = cls;
+      card.dataset.idx = i;
+
+      let inner = '';
+      const stillOpen = rev === '.' || rev === 'a' || rev === 'b';
+      if (displayKey && stillOpen && (keyCh === 'G' || keyCh === 'X' || keyCh === 'N')) {
+        inner += `<span class="key-pip ${keyCh}"></span>`;
+      }
+      inner += `<div class="card-word">${WORDS[state.words[i]] || '?'}</div>`;
+      if (rev === 'G') inner += `<div class="card-stamp">特工</div>`;
+      else if (rev === 'N') inner += `<div class="card-stamp">路人</div>`;
+      else if (rev === 'a') inner += `<div class="card-stamp">A路人</div>`;
+      else if (rev === 'b') inner += `<div class="card-stamp">B路人</div>`;
+      else if (rev === 'X') inner += `<div class="card-stamp">杀手</div>`;
+      card.innerHTML = inner;
+      frag.appendChild(card);
+    }
+    grid.innerHTML = '';
+    grid.appendChild(frag);
+  }
+
+  function renderData(data) {
+    if (!data) return;
+    const fv = data.fieldValues;
+    if (!fv || !fv.cn_meta || !fv.cn_words) return;
+    const m = fv.cn_meta.split(',');
+    const [cw, cc, gm] = (fv.cn_clue || '|0|0').split('|');
+    const next = {
+      clueGiver: Number(m[0]), localSide: Number(m[1]), mode: m[2] || 'SINGLE',
+      phase: m[3] || 'CLUE', roundsLeft: Number(m[4]),
+      found: Number(m[5]), total: Number(m[6]),
+      outcome: Number(m[7]), revision: Number(m[8]),
+      words: fv.cn_words.split(',').map(Number),
+      rev: fv.cn_rev || '.'.repeat(25),
+      key: fv.cn_key || '.'.repeat(25),
+      clueWord: cw || '', clueCount: Number(cc || 0), guessesMade: Number(gm || 0),
+      event: fv.cn_event || ''
+    };
+    if (lastRevision >= 0 && next.revision !== lastRevision) {
+      if (next.outcome === 1 || next.event.includes('杀手')) playStampSound('bad');
+      else if (next.event.includes('命中特工') || next.outcome === 0) playStampSound('good');
+      else playStampSound('neutral');
+      // 同屏双人进入猜词阶段自动收起密钥防偷看！
+      if (next.mode === 'LOCAL_2P' && next.phase === 'GUESS') showKey = false;
+    }
+    lastRevision = next.revision;
+    state = next;
+
+    if (state.event) document.getElementById('subText').textContent = state.event;
+    document.getElementById('agentStat').textContent = `特工 ${state.found}/${state.total}`;
+    document.getElementById('roundStat').textContent = `余 ${state.roundsLeft} 轮`;
+
+    const banner = document.getElementById('clueBanner');
+    if (state.outcome === 0) {
+      banner.innerHTML = `<span class="clue-tag">任务成功</span> 全部特工接头！`;
+    } else if (state.outcome === 1) {
+      banner.innerHTML = `<span class="clue-tag" style="background:#a62b31;">行动失败</span> 可点击新局重来`;
+    } else if (state.phase === 'GUESS' && state.clueWord) {
+      banner.innerHTML = `<span>当前线索</span><span class="clue-tag">${state.clueWord} · ${state.clueCount}</span>`;
+    } else {
+      const who = state.clueGiver === 0 ? '特工 A' : '特工 B';
+      banner.textContent = `等待 ${who} 查看密钥并出题`;
+    }
+
+    const canGiveClue = state.outcome < 0 && state.phase === 'CLUE' &&
+      (state.mode === 'LOCAL_2P' || (state.mode === 'LAN_2P' && state.clueGiver === state.localSide));
+    const canGuess = state.outcome < 0 && state.phase === 'GUESS' &&
+      (state.mode !== 'LAN_2P' || (1 - state.clueGiver) === state.localSide);
+
+    document.getElementById('clueBar').style.display = canGiveClue ? 'flex' : 'none';
+    document.getElementById('btnEndTurn').style.display = canGuess ? 'block' : 'none';
+
+    const keyBtn = document.getElementById('btnKeyToggle');
+    if (state.mode === 'SINGLE') {
+      keyBtn.style.display = 'none';
+    } else {
+      keyBtn.style.display = 'block';
+      keyBtn.disabled = state.mode === 'LOCAL_2P' && state.phase === 'GUESS';
+      keyBtn.textContent = showKey ? '隐藏密钥' : (state.mode === 'LOCAL_2P' ? '查看出题密钥' : '查看己方密钥');
+    }
+
+    renderGrid();
+  }
+
+  document.getElementById('boardGrid').addEventListener('click', (ev) => {
+    const card = ev.target.closest('.card');
+    if (!card || !state || state.outcome >= 0 || state.phase !== 'GUESS' || !window.LifeHub) return;
+    const idx = card.dataset.idx;
+    const rev = state.rev[Number(idx)];
+    const canPick = rev === '.' || (state.clueGiver === 0 && rev === 'b') || (state.clueGiver === 1 && rev === 'a');
+    if (!canPick) return;
+    window.LifeHub.haptic('light');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'codenames', kind: 'guess', idx: String(idx)
+    });
+  });
+
+  document.getElementById('btnCount').onclick = (e) => {
+    clueCount = clueCount >= 5 ? 1 : clueCount + 1;
+    e.currentTarget.textContent = `×${clueCount}`;
+  };
+  document.getElementById('btnSendClue').onclick = () => {
+    const input = document.getElementById('clueInput');
+    const w = input.value.trim();
+    if (!w || !window.LifeHub) return;
+    showKey = false;
+    input.value = '';
+    window.LifeHub.haptic('medium');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'codenames', kind: 'clue', word: w, count: String(clueCount)
+    });
+  };
+  document.getElementById('btnEndTurn').onclick = () => {
+    if (!window.LifeHub) return;
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'codenames', kind: 'end_turn'
+    });
+  };
+  document.getElementById('btnKeyToggle').onclick = () => {
+    showKey = !showKey;
+    document.getElementById('btnKeyToggle').textContent = showKey ? '隐藏密钥' : '查看密钥';
+    renderGrid();
+  };
+  document.getElementById('btnRestart').onclick = () => {
+    showKey = false;
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', { gameId: 'codenames' });
+  };
+  document.getElementById('btnLobby').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.open_lobby_host', { gameId: 'codenames' });
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

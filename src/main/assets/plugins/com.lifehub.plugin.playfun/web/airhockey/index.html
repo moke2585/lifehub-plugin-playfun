@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>桌上冰球</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    background:
+      radial-gradient(ellipse at 22% 14%, rgba(255, 250, 238, 0.42) 0%, rgba(255, 248, 232, 0.0) 56%),
+      linear-gradient(180deg, rgba(255, 250, 240, 0.14) 0%, rgba(120, 88, 52, 0.18) 100%),
+      url("https://plugin.lifehub.local/art/textures/airhockey_oak_desk.webp") center/cover no-repeat,
+      #d8c2a4;
+    color: #3a2a1c;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 14px 14px;
+    gap: 8px;
+  }
+
+  /* 轻量化实体桌面顶栏（与橡木桌面自然融合，避让宿主右上角胶囊） */
+  .topbar {
+    width: 100%; max-width: 740px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-right: 132px;
+    min-height: 36px;
+    gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-emblem {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(145deg, #ffffff 0%, #eae6de 100%);
+    border: 1.5px solid #c9bba6;
+    box-shadow: 0 2px 5px rgba(78, 52, 24, 0.2), inset 0 1px 0 rgba(255,255,255,0.95);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .title {
+    font-size: 17px; font-weight: 900; letter-spacing: 0.8px;
+    color: #362517;
+    text-shadow: 0 1px 0 rgba(255, 252, 244, 0.72);
+    white-space: nowrap;
+  }
+
+  /* 象牙白实体桌面控制胶囊（告别生硬深灰网页条） */
+  .ctrl-dock {
+    width: 100%; max-width: 740px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap;
+  }
+  .pill-group {
+    display: flex; align-items: center; gap: 3px;
+    padding: 3px;
+    border-radius: 12px;
+    background: rgba(252, 248, 240, 0.88);
+    border: 1.5px solid #cabaa2;
+    box-shadow:
+      0 2px 0 #baa68a,
+      0 5px 12px rgba(78, 52, 24, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .chip {
+    appearance: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #4b3826;
+    font-size: 12px; font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.08s, background 0.12s;
+  }
+  .chip:active { transform: translateY(1px); }
+  .chip.active {
+    background: linear-gradient(180deg, #2779d4 0%, #195da8 100%);
+    border-color: #154e8d;
+    color: #ffffff;
+    box-shadow: 0 1.5px 0 #103e73, inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .chip.ai-chip.active {
+    background: linear-gradient(180deg, #de464d 0%, #b82930 100%);
+    border-color: #961e24;
+    color: #ffffff;
+    box-shadow: 0 1.5px 0 #7a171c, inset 0 1px 0 rgba(255,255,255,0.32);
+  }
+  .chip.icon-btn {
+    padding: 5px 8px;
+    min-width: 32px;
+  }
+  .chip svg { width: 15px; height: 15px; display: block; flex-shrink: 0; }
+
+  /* 舞台区：冰球台主体 + 嵌入式双侧翻牌计分窗 */
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 2px 26px 4px;
+    position: relative;
+  }
+
+  /* 2.5D 象牙白烤漆实体冰球台外壳（外圆角 32 = 内边距 14 + 内圆角 18，严格同心） */
+  .table-shell {
+    position: relative;
+    width: 360px;
+    height: 580px;
+    flex-shrink: 0;
+    padding: 14px;
+    border-radius: 32px;
+    background: linear-gradient(160deg, #ffffff 0%, #f5f3ee 46%, #e4e0d8 100%);
+    border: 1.5px solid #d4cfc5;
+    border-top-color: #ffffff;
+    border-bottom: 10px solid #c6bfb3;
+    box-shadow:
+      0 26px 46px rgba(64, 42, 18, 0.34),
+      0 10px 18px rgba(64, 42, 18, 0.22),
+      0 2px 4px rgba(64, 42, 18, 0.16),
+      inset 0 2px 1px rgba(255, 255, 255, 0.96),
+      inset 0 -3px 5px rgba(154, 146, 134, 0.32);
+  }
+
+  /* 上下红蓝烤漆阵列饰条（精准标识双方半场） */
+  .trim-strip {
+    position: absolute;
+    width: 4px;
+    border-radius: 99px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .trim-strip.red-l { left: 5px; top: 38px; height: calc(50% - 62px); background: linear-gradient(180deg, #ef575e, #c82b33); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
+  .trim-strip.red-r { right: 5px; top: 38px; height: calc(50% - 62px); background: linear-gradient(180deg, #ef575e, #c82b33); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
+  .trim-strip.blue-l { left: 5px; bottom: 38px; height: calc(50% - 62px); background: linear-gradient(180deg, #2d86e3, #175aa8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
+  .trim-strip.blue-r { right: 5px; bottom: 38px; height: calc(50% - 62px); background: linear-gradient(180deg, #2d86e3, #175aa8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); }
+
+  /* 左右中线一体化嵌入式实体翻牌计分窗 */
+  .score-pod {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 34px;
+    padding: 5px 4px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #fbfaf7 0%, #e7e3db 100%);
+    border: 1.5px solid #cbc4b8;
+    border-bottom: 4px solid #b5ada0;
+    box-shadow:
+      0 6px 14px rgba(56, 38, 18, 0.24),
+      inset 0 1px 0 rgba(255,255,255,0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    z-index: 4;
+    pointer-events: none;
+    transition: transform 0.16s ease;
+  }
+  .score-pod.red-pod { left: -24px; }
+  .score-pod.blue-pod { right: -24px; }
+  .score-pod.pop { transform: translateY(-50%) scale(1.16); }
+
+  .pod-tag {
+    width: 14px; height: 4px; border-radius: 99px;
+  }
+  .red-pod .pod-tag { background: #dc353d; }
+  .blue-pod .pod-tag { background: #1e70cc; }
+
+  .pod-screen {
+    width: 24px; height: 28px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #1f2833 0%, #151c24 50%, #1b232d 100%);
+    border: 1px solid #0e1318;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.65), 0 1px 0 rgba(255,255,255,0.85);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  /* 机械翻牌中间细缝 */
+  .pod-screen::after {
+    content: "";
+    position: absolute; left: 2px; right: 2px; top: 50%; height: 1px;
+    background: rgba(0,0,0,0.55);
+  }
+  .pod-num {
+    font-size: 16px; font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    position: relative; z-index: 1;
+    transition: transform 0.18s;
+  }
+  .red-pod .pod-num { color: #ff7a80; }
+  .blue-pod .pod-num { color: #7cc4ff; }
+  .red-pod.rotated .pod-num { transform: rotate(180deg); }
+
+  /* 冰面内槽容器（严格同心圆角 18px） */
+  .rink-wrap {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 18px; overflow: hidden;
+    background:
+      url("https://plugin.lifehub.local/art/textures/airhockey_ice.webp") center/cover no-repeat,
+      #e8f4fb;
+    box-shadow:
+      inset 0 4px 10px rgba(24, 52, 78, 0.24),
+      inset 0 0 0 1.5px rgba(176, 194, 210, 0.72),
+      0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+    touch-action: none;
+  }
+
+  /* 结算弹层（暖象牙实体桌游卡片风） */
+  .overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(24, 38, 52, 0.56);
+    border-radius: 18px;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 286px;
+    background: linear-gradient(180deg, #ffffff 0%, #f5f0e6 100%);
+    color: #2e2217;
+    border: 2px solid #d0c3ae;
+    border-bottom: 6px solid #b5a68e;
+    border-radius: 18px;
+    padding: 20px 18px 18px;
+    text-align: center;
+    box-shadow: 0 20px 42px rgba(20, 32, 46, 0.42), inset 0 1px 0 rgba(255,255,255,0.95);
+  }
+  .modal-badge {
+    display: inline-block; font-size: 12px; font-weight: 800;
+    padding: 3px 11px; border-radius: 99px;
+    background: #eef4fa; color: #1b5c9e;
+    border: 1px solid #c5daf0;
+    margin-bottom: 8px;
+  }
+  .modal-title { font-size: 22px; font-weight: 900; margin-bottom: 6px; color: #2a1e14; }
+  .modal-score {
+    font-size: 34px; font-weight: 900; letter-spacing: 2px;
+    font-variant-numeric: tabular-nums; margin: 8px 0 16px;
+  }
+  .score-blue { color: #1a66ba; }
+  .score-red { color: #c82b33; }
+  .modal-btn {
+    width: 100%; padding: 11px 16px;
+    border-radius: 11px; border: 1.5px solid #144d8c;
+    background: linear-gradient(180deg, #2b82e0 0%, #195da8 100%);
+    color: #ffffff; font-size: 15px; font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #103e73, inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .modal-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #103e73; }
+
+  @media (max-width: 420px) {
+    .app { padding: 8px 10px 10px; gap: 6px; }
+    .stage-wrap { padding: 2px 22px 2px; }
+    .table-shell { padding: 11px; border-radius: 26px; border-bottom-width: 8px; }
+    .rink-wrap { border-radius: 15px; }
+    .overlay { border-radius: 15px; }
+    .score-pod { width: 30px; padding: 4px 3px; }
+    .score-pod.red-pod { left: -21px; }
+    .score-pod.blue-pod { right: -21px; }
+    .pod-screen { width: 22px; height: 26px; }
+    .pod-num { font-size: 14px; }
+    .chip { font-size: 11.5px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20">
+          <circle cx="12" cy="12" r="8.5" fill="#2172cc" stroke="#144c8a" stroke-width="1.5"/>
+          <circle cx="12" cy="12" r="5" fill="#5da6f5" opacity="0.45"/>
+          <circle cx="12" cy="11.2" r="3.2" fill="#f7fbff" stroke="#154f91" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="title">桌上冰球</div>
+    </div>
+  </div>
+
+  <div class="ctrl-dock">
+    <div class="pill-group">
+      <button class="chip active" id="btnLocal">同屏双人</button>
+      <button class="chip" id="btnSingle">单人 AI</button>
+    </div>
+    <div class="pill-group" id="aiSeg" style="display:none;">
+      <button class="chip ai-chip" data-ai="1">新手</button>
+      <button class="chip ai-chip active" data-ai="2">街机</button>
+      <button class="chip ai-chip" data-ai="3">大师</button>
+    </div>
+    <div class="pill-group">
+      <button class="chip" id="btnTarget">7 分制</button>
+      <button class="chip icon-btn" id="btnSound" aria-label="音效开关" title="音效开关"></button>
+      <button class="chip icon-btn" id="btnReset" aria-label="重新开始" title="重新开始">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="table-shell" id="tableShell">
+      <div class="trim-strip red-l"></div>
+      <div class="trim-strip red-r"></div>
+      <div class="trim-strip blue-l"></div>
+      <div class="trim-strip blue-r"></div>
+
+      <!-- 嵌入式双面实体翻牌计分窗 -->
+      <div class="score-pod red-pod rotated" id="podRed" aria-label="红方得分">
+        <div class="pod-tag"></div>
+        <div class="pod-screen"><span class="pod-num" id="scoreRedText">0</span></div>
+      </div>
+      <div class="score-pod blue-pod" id="podBlue" aria-label="蓝方得分">
+        <div class="pod-tag"></div>
+        <div class="pod-screen"><span class="pod-num" id="scoreBlueText">0</span></div>
+      </div>
+
+      <div class="rink-wrap">
+        <canvas id="rink"></canvas>
+        <div class="overlay" id="winOverlay">
+          <div class="modal-card">
+            <div class="modal-badge" id="winBadge">本局结束</div>
+            <div class="modal-title" id="winTitle">蓝方获胜！</div>
+            <div class="modal-score">
+              <span class="score-blue" id="winBlue">7</span>
+              <span style="color:#9e8e78;"> : </span>
+              <span class="score-red" id="winRed">4</span>
+            </div>
+            <button class="modal-btn" id="btnRematch">再来一局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('rink');
+  const ctx = canvas.getContext('2d');
+
+  // 逻辑坐标系：宽 360，高 580
+  const W = 360;
+  const H = 580;
+  const WALL = 6;
+  const CORNER_R = 46; // 实体圆弧防卡角导轨半径（大于击球器半径，冰球顺弧滑出不死角）
+  const GOAL_W = 128;
+  const GOAL_L = (W - GOAL_W) / 2;
+  const GOAL_R = GOAL_L + GOAL_W;
+  const MALLET_R = 26;
+  const PUCK_R = 16;
+  const MAX_SPEED = 1120;
+  const CORNERS = [
+    { cx: WALL + CORNER_R, cy: WALL + CORNER_R, sx: -1, sy: -1 },
+    { cx: W - WALL - CORNER_R, cy: WALL + CORNER_R, sx: 1, sy: -1 },
+    { cx: WALL + CORNER_R, cy: H - WALL - CORNER_R, sx: -1, sy: 1 },
+    { cx: W - WALL - CORNER_R, cy: H - WALL - CORNER_R, sx: 1, sy: 1 }
+  ];
+
+  const SVG_SOUND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.5a9 9 0 0 1 0 13"/></svg>';
+  const SVG_SOUND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+
+  let playMode = 'local_2p'; // 'local_2p' | 'single'
+  let targetScore = 7;
+  let aiLevel = 2; // 1 | 2 | 3
+  let soundOn = true;
+  let audioCtx = null;
+
+  let scoreBottom = 0; // 蓝方（玩家）
+  let scoreTop = 0;    // 红方（对手 / AI）
+  let matchOver = false;
+  let matchStartMs = Date.now();
+  let rallyHits = 0;
+  let goalPauseTimer = 0;
+  let serveTo = 'bottom'; // 失分方发球
+  let shakeTimer = 0;
+  let goalFlashSide = ''; // 'top' | 'bottom'
+  let goalFlashAlpha = 0;
+  let goalBannerText = '';
+  let goalBannerColor = '#1e70cc';
+  let cornerStallTimer = 0;
+  let wallSoundCooldown = 0;
+
+  const puck = { x: W / 2, y: H / 2, vx: 0, vy: 0, trail: [] };
+  const bottomMallet = { x: W / 2, y: H * 0.80, vx: 0, vy: 0, tx: W / 2, ty: H * 0.80 };
+  const topMallet = { x: W / 2, y: H * 0.20, vx: 0, vy: 0, tx: W / 2, ty: H * 0.20 };
+  const particles = [];
+  const ripples = [];
+  const activePointers = new Map(); // pointerId -> { side: 'top'|'bottom' }
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) { return null; }
+  }
+
+  function playHitSound(intensity, isWall) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    const clamped = Math.min(1, Math.max(0.18, intensity));
+    osc.type = isWall ? 'triangle' : 'sine';
+    const baseFreq = isWall ? 240 + clamped * 160 : 440 + clamped * 340;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(isWall ? 105 : 150, now + 0.062);
+    gain.gain.setValueAtTime(0.20 * clamped, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(now); osc.stop(now + 0.076);
+  }
+
+  function playGoalSound(isWin) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const notes = isWin ? [523.25, 659.25, 783.99, 1046.5] : [392.0, 523.25, 659.25];
+    notes.forEach((freq, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.075);
+      gain.gain.setValueAtTime(0.18, now + idx * 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.24);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(now + idx * 0.075); osc.stop(now + idx * 0.075 + 0.26);
+    });
+  }
+
+  function spawnSparks(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 75 + Math.random() * 230;
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        life: 0.24 + Math.random() * 0.16, maxLife: 0.40,
+        r: 1.6 + Math.random() * 2.2, color
+      });
+    }
+  }
+
+  function updateScorePods(popSide) {
+    const blueEl = document.getElementById('scoreBlueText');
+    const redEl = document.getElementById('scoreRedText');
+    const podBlue = document.getElementById('podBlue');
+    const podRed = document.getElementById('podRed');
+    if (blueEl) blueEl.textContent = String(scoreBottom);
+    if (redEl) redEl.textContent = String(scoreTop);
+    if (podRed && podRed.classList) podRed.classList.toggle('rotated', playMode === 'local_2p');
+    if (popSide === 'bottom' && podBlue && podBlue.classList) {
+      podBlue.classList.add('pop');
+      setTimeout(() => podBlue.classList.remove('pop'), 220);
+    } else if (popSide === 'top' && podRed && podRed.classList) {
+      podRed.classList.add('pop');
+      setTimeout(() => podRed.classList.remove('pop'), 220);
+    }
+  }
+
+  function resetPositions(toSide) {
+    puck.x = W / 2;
+    puck.y = toSide === 'top' ? H * 0.36 : toSide === 'bottom' ? H * 0.64 : H / 2;
+    puck.vx = 0; puck.vy = 0; puck.trail = [];
+    cornerStallTimer = 0;
+    bottomMallet.x = bottomMallet.tx = W / 2;
+    bottomMallet.y = bottomMallet.ty = H * 0.82;
+    bottomMallet.vx = bottomMallet.vy = 0;
+    topMallet.x = topMallet.tx = W / 2;
+    topMallet.y = topMallet.ty = H * 0.18;
+    topMallet.vx = topMallet.vy = 0;
+  }
+
+  function startMatch() {
+    scoreBottom = 0;
+    scoreTop = 0;
+    rallyHits = 0;
+    matchOver = false;
+    goalPauseTimer = 0;
+    goalBannerText = '';
+    matchStartMs = Date.now();
+    const overlay = document.getElementById('winOverlay');
+    if (overlay && overlay.classList) overlay.classList.remove('show');
+    updateScorePods('');
+    resetPositions('center');
+  }
+
+  function syncToolbar() {
+    const btnLocal = document.getElementById('btnLocal');
+    const btnSingle = document.getElementById('btnSingle');
+    const aiSeg = document.getElementById('aiSeg');
+    const btnTarget = document.getElementById('btnTarget');
+    const btnSound = document.getElementById('btnSound');
+    if (btnLocal && btnLocal.classList) btnLocal.classList.toggle('active', playMode === 'local_2p');
+    if (btnSingle && btnSingle.classList) btnSingle.classList.toggle('active', playMode === 'single');
+    if (aiSeg && aiSeg.style) aiSeg.style.display = playMode === 'single' ? 'flex' : 'none';
+    document.querySelectorAll('[data-ai]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.ai) === aiLevel);
+    });
+    if (btnTarget) btnTarget.textContent = targetScore + ' 分制';
+    if (btnSound) btnSound.innerHTML = soundOn ? SVG_SOUND_ON : SVG_SOUND_OFF;
+    updateScorePods('');
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(resizeCanvas);
+  }
+
+  function persistConfig() {
+    if (window.LifeHub) {
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.airhockey_config', {
+        playMode,
+        targetScore: String(targetScore),
+        aiLevel: String(aiLevel)
+      });
+    }
+  }
+
+  function resizeCanvas() {
+    const shell = document.getElementById('tableShell');
+    const stage = shell && shell.parentElement;
+    if (shell && stage && window.getComputedStyle) {
+      const stStyle = window.getComputedStyle(stage);
+      const shStyle = window.getComputedStyle(shell);
+      const availW = stage.clientWidth - parseFloat(stStyle.paddingLeft) - parseFloat(stStyle.paddingRight);
+      const availH = stage.clientHeight - parseFloat(stStyle.paddingTop) - parseFloat(stStyle.paddingBottom);
+      const extraW = parseFloat(shStyle.paddingLeft) + parseFloat(shStyle.paddingRight)
+        + parseFloat(shStyle.borderLeftWidth) + parseFloat(shStyle.borderRightWidth);
+      const extraH = parseFloat(shStyle.paddingTop) + parseFloat(shStyle.paddingBottom)
+        + parseFloat(shStyle.borderTopWidth) + parseFloat(shStyle.borderBottomWidth);
+      const maxInnerW = Math.max(120, Math.min(availW - extraW, 520));
+      const maxInnerH = Math.max(180, availH - extraH);
+      const innerW = Math.min(maxInnerW, maxInnerH * (W / H));
+      const innerH = innerW * (H / W);
+      shell.style.width = Math.round(innerW + extraW) + 'px';
+      shell.style.height = Math.round(innerH + extraH) + 'px';
+    }
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  }
+
+  function toLogical(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * W,
+      y: ((clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  function clampPointToCorners(x, y, radius) {
+    const maxD = CORNER_R - radius;
+    for (let i = 0; i < CORNERS.length; i++) {
+      const c = CORNERS[i];
+      const dx = x - c.cx;
+      const dy = y - c.cy;
+      if (dx * c.sx > 0 && dy * c.sy > 0) {
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxD && dist > 0.0001) {
+          x = c.cx + (dx / dist) * maxD;
+          y = c.cy + (dy / dist) * maxD;
+        }
+      }
+    }
+    return { x, y };
+  }
+
+  function clampMallet(m, isTop) {
+    m.tx = Math.max(WALL + MALLET_R, Math.min(W - WALL - MALLET_R, m.tx));
+    if (isTop) {
+      m.ty = Math.max(WALL + MALLET_R, Math.min(H / 2 - MALLET_R - 2, m.ty));
+    } else {
+      m.ty = Math.max(H / 2 + MALLET_R + 2, Math.min(H - WALL - MALLET_R, m.ty));
+    }
+    const clamped = clampPointToCorners(m.tx, m.ty, MALLET_R);
+    m.tx = clamped.x;
+    m.ty = clamped.y;
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    ensureAudio();
+    canvas.setPointerCapture(ev.pointerId);
+    const p = toLogical(ev.clientX, ev.clientY);
+    const side = (playMode === 'local_2p' && p.y < H / 2) ? 'top' : 'bottom';
+    activePointers.set(ev.pointerId, { side });
+    const m = side === 'top' ? topMallet : bottomMallet;
+    m.tx = p.x; m.ty = p.y;
+    clampMallet(m, side === 'top');
+  });
+
+  canvas.addEventListener('pointermove', (ev) => {
+    const info = activePointers.get(ev.pointerId);
+    if (!info) return;
+    ev.preventDefault();
+    const p = toLogical(ev.clientX, ev.clientY);
+    const m = info.side === 'top' ? topMallet : bottomMallet;
+    m.tx = p.x; m.ty = p.y;
+    clampMallet(m, info.side === 'top');
+  });
+
+  function releasePointer(ev) {
+    activePointers.delete(ev.pointerId);
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+
+  function updateAi(dt) {
+    const cfg = aiLevel === 1
+      ? { maxSpd: 280, reactY: H * 0.45, attackSpd: 340, error: 18 }
+      : aiLevel === 3
+        ? { maxSpd: 620, reactY: H * 0.62, attackSpd: 720, error: 3 }
+        : { maxSpd: 440, reactY: H * 0.54, attackSpd: 520, error: 9 };
+
+    let destX = W / 2;
+    let destY = H * 0.16;
+
+    if (puck.y < cfg.reactY || puck.vy < -40) {
+      let predX = puck.x + puck.vx * (aiLevel === 3 ? 0.14 : 0.07);
+      if (predX < PUCK_R) predX = PUCK_R + (PUCK_R - predX);
+      if (predX > W - PUCK_R) predX = (W - PUCK_R) - (predX - (W - PUCK_R));
+      destX = predX + Math.sin(Date.now() * 0.004) * cfg.error;
+
+      if (puck.y < 84 && (puck.x < 84 || puck.x > W - 84)) {
+        // 冰球落在上角导轨附近：从内侧偏上方斜扫出角，避免把球顶死在角里
+        const fromLeft = puck.x < W / 2;
+        destX = fromLeft ? Math.max(WALL + MALLET_R + 6, puck.x + 18) : Math.min(W - WALL - MALLET_R - 6, puck.x - 18);
+        destY = Math.max(WALL + MALLET_R + 6, puck.y - 10);
+      } else if (puck.y < H / 2 - 4 && puck.y > topMallet.y - 8) {
+        destY = Math.min(H / 2 - MALLET_R - 4, puck.y - 6);
+      } else if (puck.y < topMallet.y) {
+        destY = Math.max(WALL + MALLET_R + 8, puck.y - 26);
+        destX = puck.x < W / 2 ? puck.x + 36 : puck.x - 36;
+      } else {
+        destY = Math.min(H * 0.34, Math.max(WALL + MALLET_R + 14, puck.y * 0.55));
+      }
+    }
+
+    const dx = destX - topMallet.x;
+    const dy = destY - topMallet.y;
+    const dist = Math.hypot(dx, dy);
+    const spd = puck.y < H / 2 ? cfg.attackSpd : cfg.maxSpd;
+    const step = spd * dt;
+    if (dist > step && dist > 0.1) {
+      topMallet.tx = topMallet.x + (dx / dist) * step;
+      topMallet.ty = topMallet.y + (dy / dist) * step;
+    } else {
+      topMallet.tx = destX;
+      topMallet.ty = destY;
+    }
+    clampMallet(topMallet, true);
+  }
+
+  function maybeWallSound(speed) {
+    if (wallSoundCooldown <= 0 && speed > 45) {
+      playHitSound(speed / 700, true);
+      wallSoundCooldown = 0.045;
+    }
+  }
+
+  function constrainPuckToRink(allowGoal) {
+    let hitWall = false;
+    let wallNx = 0, wallNy = 0;
+
+    // 1. 四角圆弧导轨碰撞（物理防卡角核心）
+    const maxD = CORNER_R - PUCK_R;
+    for (let i = 0; i < CORNERS.length; i++) {
+      const c = CORNERS[i];
+      const dx = puck.x - c.cx;
+      const dy = puck.y - c.cy;
+      if (dx * c.sx > 0 && dy * c.sy > 0) {
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxD && dist > 0.0001) {
+          const ox = dx / dist;
+          const oy = dy / dist;
+          puck.x = c.cx + ox * maxD;
+          puck.y = c.cy + oy * maxD;
+          const vn = puck.vx * ox + puck.vy * oy;
+          if (vn > 0) {
+            puck.vx -= 1.92 * vn * ox;
+            puck.vy -= 1.92 * vn * oy;
+            maybeWallSound(vn);
+          }
+          hitWall = true;
+          wallNx -= ox;
+          wallNy -= oy;
+        }
+      }
+    }
+
+    // 2. 左右直墙反弹
+    if (puck.x - PUCK_R < WALL) {
+      puck.x = WALL + PUCK_R;
+      if (puck.vx < 0) {
+        puck.vx = Math.abs(puck.vx) * 0.92;
+        maybeWallSound(Math.abs(puck.vx));
+      }
+      hitWall = true;
+      wallNx += 1;
+    } else if (puck.x + PUCK_R > W - WALL) {
+      puck.x = W - WALL - PUCK_R;
+      if (puck.vx > 0) {
+        puck.vx = -Math.abs(puck.vx) * 0.92;
+        maybeWallSound(Math.abs(puck.vx));
+      }
+      hitWall = true;
+      wallNx -= 1;
+    }
+
+    // 3. 上下直墙与球门判定
+    const inGoalX = puck.x > GOAL_L + PUCK_R * 0.35 && puck.x < GOAL_R - PUCK_R * 0.35;
+    if (puck.y - PUCK_R < WALL) {
+      if (inGoalX) {
+        if (allowGoal && puck.y < -PUCK_R * 0.3) return 'bottom';
+      } else {
+        puck.y = WALL + PUCK_R;
+        if (puck.vy < 0) {
+          puck.vy = Math.abs(puck.vy) * 0.92;
+          maybeWallSound(Math.abs(puck.vy));
+        }
+        hitWall = true;
+        wallNy += 1;
+      }
+    } else if (puck.y + PUCK_R > H - WALL) {
+      if (inGoalX) {
+        if (allowGoal && puck.y > H + PUCK_R * 0.3) return 'top';
+      } else {
+        puck.y = H - WALL - PUCK_R;
+        if (puck.vy > 0) {
+          puck.vy = -Math.abs(puck.vy) * 0.92;
+          maybeWallSound(Math.abs(puck.vy));
+        }
+        hitWall = true;
+        wallNy -= 1;
+      }
+    }
+
+    // 4. 门柱圆角反弹
+    const posts = [[GOAL_L, WALL], [GOAL_R, WALL], [GOAL_L, H - WALL], [GOAL_R, H - WALL]];
+    for (let i = 0; i < posts.length; i++) {
+      const px = posts[i][0], py = posts[i][1];
+      const dx = puck.x - px, dy = puck.y - py;
+      const d = Math.hypot(dx, dy);
+      if (d < PUCK_R + 4 && d > 0.001) {
+        const nx = dx / d, ny = dy / d;
+        puck.x = px + nx * (PUCK_R + 4);
+        puck.y = py + ny * (PUCK_R + 4);
+        const vn = puck.vx * nx + puck.vy * ny;
+        if (vn < 0) {
+          puck.vx -= 1.85 * vn * nx;
+          puck.vy -= 1.85 * vn * ny;
+          maybeWallSound(-vn);
+        }
+        hitWall = true;
+        wallNx += nx;
+        wallNy += ny;
+      }
+    }
+
+    return hitWall ? { wallNx, wallNy } : null;
+  }
+
+  function collideMallet(m, isTop) {
+    const dx = puck.x - m.x;
+    const dy = puck.y - m.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = MALLET_R + PUCK_R;
+    if (dist < minDist && dist > 0.0001) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = minDist - dist + 0.5;
+      puck.x += nx * overlap;
+      puck.y += ny * overlap;
+
+      const rvx = puck.vx - m.vx;
+      const rvy = puck.vy - m.vy;
+      const velAlongNormal = rvx * nx + rvy * ny;
+      if (velAlongNormal < 0) {
+        const restitution = 0.88;
+        const j = -(1 + restitution) * velAlongNormal;
+        puck.vx += j * nx + m.vx * 0.32;
+        puck.vy += j * ny + m.vy * 0.32;
+      } else {
+        puck.vx += nx * 120 + m.vx * 0.45;
+        puck.vy += ny * 120 + m.vy * 0.45;
+      }
+
+      // 防夹死：若球被击球器压进墙壁/弯角，按物理挤出效应朝场内弹出并反推击球器
+      const wallHit = constrainPuckToRink(false);
+      if (wallHit && typeof wallHit === 'object') {
+        const postDx = puck.x - m.x;
+        const postDy = puck.y - m.y;
+        const postDist = Math.hypot(postDx, postDy);
+        if (postDist < minDist && postDist > 0.0001) {
+          const pushBack = minDist - postDist + 0.5;
+          m.x -= (postDx / postDist) * pushBack;
+          m.y -= (postDy / postDist) * pushBack;
+          const toCenterX = W / 2 - puck.x;
+          const toCenterY = (puck.y < H / 2 ? H * 0.30 : H * 0.70) - puck.y;
+          const tcLen = Math.hypot(toCenterX, toCenterY) || 1;
+          const squeezeSpeed = Math.max(210, Math.min(420, Math.hypot(m.vx, m.vy) * 0.45 + 180));
+          puck.vx = puck.vx * 0.35 + (toCenterX / tcLen) * squeezeSpeed;
+          puck.vy = puck.vy * 0.35 + (toCenterY / tcLen) * squeezeSpeed;
+        }
+      }
+
+      const spd = Math.hypot(puck.vx, puck.vy);
+      if (spd > MAX_SPEED) {
+        puck.vx = (puck.vx / spd) * MAX_SPEED;
+        puck.vy = (puck.vy / spd) * MAX_SPEED;
+      }
+      rallyHits++;
+      const intensity = Math.min(1, spd / 720);
+      playHitSound(intensity, false);
+      if (intensity > 0.42) {
+        const hx = puck.x - nx * PUCK_R;
+        const hy = puck.y - ny * PUCK_R;
+        spawnSparks(hx, hy, isTop ? '#ef575e' : '#3590f0', 6);
+        spawnSparks(hx, hy, '#ffffff', 4);
+        ripples.push({ x: hx, y: hy, r: 6, maxR: 34, alpha: 0.45, color: isTop ? '#e03c44' : '#1e72cc' });
+        if (window.LifeHub && intensity > 0.7) window.LifeHub.haptic('light');
+      }
+    }
+  }
+
+  function onGoal(scorer) {
+    if (scorer === 'bottom') {
+      scoreBottom++;
+      serveTo = 'top';
+      goalFlashSide = 'top';
+      goalBannerText = '蓝方 +1';
+      goalBannerColor = '#1c6dc4';
+    } else {
+      scoreTop++;
+      serveTo = 'bottom';
+      goalFlashSide = 'bottom';
+      goalBannerText = '红方 +1';
+      goalBannerColor = '#d1333b';
+    }
+    updateScorePods(scorer);
+    goalFlashAlpha = 0.95;
+    shakeTimer = 0.22;
+    ripples.push({ x: W / 2, y: scorer === 'bottom' ? 8 : H - 8, r: 10, maxR: 138, alpha: 0.85, color: scorer === 'bottom' ? '#247ad9' : '#db3941' });
+    spawnSparks(W / 2, scorer === 'bottom' ? 16 : H - 16, scorer === 'bottom' ? '#3d95eb' : '#ef575e', 18);
+    spawnSparks(W / 2, scorer === 'bottom' ? 16 : H - 16, '#ffffff', 8);
+    if (window.LifeHub) window.LifeHub.haptic('medium');
+
+    if (scoreBottom >= targetScore || scoreTop >= targetScore) {
+      matchOver = true;
+      goalBannerText = '';
+      playGoalSound(true);
+      const bottomWon = scoreBottom >= targetScore;
+      document.getElementById('winBadge').textContent = playMode === 'single' ? '单人 AI 对局结束' : '同屏双人对局结束';
+      document.getElementById('winTitle').textContent = playMode === 'single'
+        ? (bottomWon ? '恭喜你赢得胜利！' : 'AI 赢得本局')
+        : (bottomWon ? '蓝方获胜！' : '红方获胜！');
+      document.getElementById('winBlue').textContent = String(scoreBottom);
+      document.getElementById('winRed').textContent = String(scoreTop);
+      document.getElementById('winOverlay').classList.add('show');
+
+      const durationSec = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+      if (window.LifeHub) {
+        window.LifeHub.callAction('com.lifehub.plugin.playfun.play_finish_local', {
+          gameId: 'airhockey',
+          mode: playMode === 'single' ? 'single' : 'local_2p',
+          result: playMode === 'single' ? (bottomWon ? 'WIN' : 'LOSE') : 'FINISHED',
+          score: String(scoreBottom),
+          opponentScore: String(scoreTop),
+          steps: String(rallyHits),
+          durationSec: String(durationSec),
+          boardSize: String(targetScore),
+          note: playMode === 'single'
+            ? `单人 AI · ${scoreBottom}:${scoreTop}（${targetScore} 分制）`
+            : `同屏双人 · 蓝方 ${scoreBottom}:${scoreTop} 红方（${targetScore} 分制）`
+        });
+      }
+    } else {
+      playGoalSound(false);
+      goalPauseTimer = 0.85;
+      resetPositions(serveTo);
+    }
+  }
+
+  function stepPhysics(dt) {
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (goalFlashAlpha > 0) goalFlashAlpha = Math.max(0, goalFlashAlpha - dt * 2.0);
+    if (wallSoundCooldown > 0) wallSoundCooldown = Math.max(0, wallSoundCooldown - dt);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.94; p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.r += 240 * dt;
+      rp.alpha -= dt * 1.85;
+      if (rp.alpha <= 0) ripples.splice(i, 1);
+    }
+
+    if (matchOver) return;
+    if (goalPauseTimer > 0) {
+      goalPauseTimer = Math.max(0, goalPauseTimer - dt);
+      if (goalPauseTimer <= 0) goalBannerText = '';
+      return;
+    }
+
+    if (playMode === 'single') updateAi(dt);
+
+    const SUB = 4;
+    const sdt = dt / SUB;
+    for (let s = 0; s < SUB; s++) {
+      [bottomMallet, topMallet].forEach((m) => {
+        const prevX = m.x, prevY = m.y;
+        const follow = 0.65;
+        m.x += (m.tx - m.x) * follow;
+        m.y += (m.ty - m.y) * follow;
+        m.vx = (m.x - prevX) / sdt;
+        m.vy = (m.y - prevY) / sdt;
+      });
+
+      puck.x += puck.vx * sdt;
+      puck.y += puck.vy * sdt;
+
+      const friction = Math.pow(0.992, sdt * 60);
+      puck.vx *= friction;
+      puck.vy *= friction;
+
+      const goalRes = constrainPuckToRink(true);
+      if (goalRes === 'bottom' || goalRes === 'top') {
+        onGoal(goalRes);
+        return;
+      }
+
+      collideMallet(bottomMallet, false);
+      collideMallet(topMallet, true);
+    }
+
+    // 角落气孔防滞留兜底：若冰球在四角低速滞留超过 0.45 秒，底部气孔柔和吹出
+    const inCornerZone = (puck.x < WALL + CORNER_R + 22 || puck.x > W - WALL - CORNER_R - 22)
+      && (puck.y < WALL + CORNER_R + 22 || puck.y > H - WALL - CORNER_R - 22);
+    const spdNow = Math.hypot(puck.vx, puck.vy);
+    if (inCornerZone && spdNow < 65) {
+      cornerStallTimer += dt;
+      if (cornerStallTimer > 0.45) {
+        const tx = W / 2 - puck.x;
+        const ty = (puck.y < H / 2 ? H * 0.28 : H * 0.72) - puck.y;
+        const tLen = Math.hypot(tx, ty) || 1;
+        puck.vx = (tx / tLen) * 210;
+        puck.vy = (ty / tLen) * 210;
+        cornerStallTimer = 0;
+        ripples.push({ x: puck.x, y: puck.y, r: 8, maxR: 48, alpha: 0.55, color: '#3b9be0' });
+      }
+    } else {
+      cornerStallTimer = 0;
+    }
+
+    const spd = Math.hypot(puck.vx, puck.vy);
+    if (spd > 280) {
+      puck.trail.push({ x: puck.x, y: puck.y });
+      if (puck.trail.length > 7) puck.trail.shift();
+    } else if (puck.trail.length > 0) {
+      puck.trail.shift();
+    }
+  }
+
+  function drawRinkMarkings() {
+    ctx.save();
+
+    // 1. 双进攻蓝线（专业室内冰球场比例）
+    const blueLine1 = Math.round(H * 0.34);
+    const blueLine2 = Math.round(H * 0.66);
+    ctx.strokeStyle = 'rgba(34, 118, 204, 0.26)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(WALL, blueLine1); ctx.lineTo(W - WALL, blueLine1);
+    ctx.moveTo(WALL, blueLine2); ctx.lineTo(W - WALL, blueLine2);
+    ctx.stroke();
+
+    // 2. 四角对称争球圈 + 争球点
+    const faceoffs = [
+      [88, 126], [W - 88, 126],
+      [88, H - 126], [W - 88, H - 126]
+    ];
+    faceoffs.forEach(([fx, fy]) => {
+      const isTopHalf = fy < H / 2;
+      ctx.strokeStyle = isTopHalf ? 'rgba(220, 62, 72, 0.22)' : 'rgba(34, 118, 204, 0.22)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(fx, fy, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = isTopHalf ? 'rgba(220, 62, 72, 0.36)' : 'rgba(34, 118, 204, 0.36)';
+      ctx.beginPath(); ctx.arc(fx, fy, 3.6, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 3. 中场红线 + 中心开球大圈与冰场徽章水印
+    ctx.strokeStyle = 'rgba(220, 62, 72, 0.42)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(WALL, H / 2); ctx.lineTo(W - WALL, H / 2); ctx.stroke();
+    // 红线上的白色间隔装饰点（真实 NHL/桌游台细节）
+    ctx.save();
+    ctx.setLineDash([7, 9]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(WALL + 10, H / 2); ctx.lineTo(W - WALL - 10, H / 2); ctx.stroke();
+    ctx.restore();
+
+    // 中圈柔和冰蓝填充 + 双环
+    ctx.fillStyle = 'rgba(130, 194, 240, 0.11)';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 54, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(34, 118, 204, 0.36)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 54, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(34, 118, 204, 0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 46, 0, Math.PI * 2); ctx.stroke();
+
+    // 中心八角冰晶徽章水印（低对比印刷感）
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.strokeStyle = 'rgba(54, 134, 210, 0.14)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(22, 0); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 中心开球红点
+    ctx.fillStyle = 'rgba(220, 62, 72, 0.56)';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 2.2, 0, Math.PI * 2); ctx.fill();
+
+    // 4. 上下球门半圆禁区（冰蓝浅填 + 清晰红蓝弧线）
+    const creaseR = GOAL_W * 0.55;
+    ctx.fillStyle = 'rgba(224, 72, 82, 0.08)';
+    ctx.beginPath(); ctx.arc(W / 2, WALL, creaseR, 0, Math.PI); ctx.fill();
+    ctx.strokeStyle = 'rgba(214, 58, 68, 0.42)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(W / 2, WALL, creaseR, 0, Math.PI); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(38, 128, 220, 0.09)';
+    ctx.beginPath(); ctx.arc(W / 2, H - WALL, creaseR, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(30, 114, 204, 0.42)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(W / 2, H - WALL, creaseR, Math.PI, Math.PI * 2); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawRecessedCabinetWalls() {
+    ctx.save();
+
+    // 1. 柔和凹陷内壁投影（让冰面真实凹陷在象牙白台壳内部）
+    const shadowW = 11;
+    const gL = ctx.createLinearGradient(WALL, 0, WALL + shadowW, 0);
+    gL.addColorStop(0, 'rgba(34, 62, 92, 0.22)');
+    gL.addColorStop(1, 'rgba(34, 62, 92, 0)');
+    ctx.fillStyle = gL;
+    ctx.fillRect(WALL, WALL + CORNER_R * 0.5, shadowW, H - 2 * WALL - CORNER_R);
+
+    const gR = ctx.createLinearGradient(W - WALL, 0, W - WALL - shadowW, 0);
+    gR.addColorStop(0, 'rgba(34, 62, 92, 0.16)');
+    gR.addColorStop(1, 'rgba(34, 62, 92, 0)');
+    ctx.fillStyle = gR;
+    ctx.fillRect(W - WALL - shadowW, WALL + CORNER_R * 0.5, shadowW, H - 2 * WALL - CORNER_R);
+
+    const gT = ctx.createLinearGradient(0, WALL, 0, WALL + shadowW);
+    gT.addColorStop(0, 'rgba(34, 62, 92, 0.24)');
+    gT.addColorStop(1, 'rgba(34, 62, 92, 0)');
+    ctx.fillStyle = gT;
+    ctx.fillRect(WALL + CORNER_R * 0.5, WALL, W - 2 * WALL - CORNER_R, shadowW);
+
+    const gB = ctx.createLinearGradient(0, H - WALL, 0, H - WALL - shadowW);
+    gB.addColorStop(0, 'rgba(34, 62, 92, 0.14)');
+    gB.addColorStop(1, 'rgba(34, 62, 92, 0)');
+    ctx.fillStyle = gB;
+    ctx.fillRect(WALL + CORNER_R * 0.5, H - WALL - shadowW, W - 2 * WALL - CORNER_R, shadowW);
+
+    // 2. 四边 6px 缎面浅灰银/象牙白内围栏（避开球门开口）
+    ctx.fillStyle = '#e3e7ec';
+    ctx.fillRect(0, WALL + CORNER_R, WALL, H - 2 * (WALL + CORNER_R));
+    ctx.fillRect(W - WALL, WALL + CORNER_R, WALL, H - 2 * (WALL + CORNER_R));
+    ctx.fillRect(WALL + CORNER_R, 0, GOAL_L - (WALL + CORNER_R), WALL);
+    ctx.fillRect(GOAL_R, 0, (W - WALL - CORNER_R) - GOAL_R, WALL);
+    ctx.fillRect(WALL + CORNER_R, H - WALL, GOAL_L - (WALL + CORNER_R), WALL);
+    ctx.fillRect(GOAL_R, H - WALL, (W - WALL - CORNER_R) - GOAL_R, WALL);
+
+    // 围栏内壁立体边缘双线（暗底线 + 金属高光线）
+    ctx.strokeStyle = '#9db0c2';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(WALL, WALL + CORNER_R); ctx.lineTo(WALL, H - WALL - CORNER_R);
+    ctx.moveTo(W - WALL, WALL + CORNER_R); ctx.lineTo(W - WALL, H - WALL - CORNER_R);
+    ctx.moveTo(WALL + CORNER_R, WALL); ctx.lineTo(GOAL_L, WALL);
+    ctx.moveTo(GOAL_R, WALL); ctx.lineTo(W - WALL - CORNER_R, WALL);
+    ctx.moveTo(WALL + CORNER_R, H - WALL); ctx.lineTo(GOAL_L, H - WALL);
+    ctx.moveTo(GOAL_R, H - WALL); ctx.lineTo(W - WALL - CORNER_R, H - WALL);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(WALL - 1.8, WALL + CORNER_R); ctx.lineTo(WALL - 1.8, H - WALL - CORNER_R);
+    ctx.moveTo(W - WALL + 1.8, WALL + CORNER_R); ctx.lineTo(W - WALL + 1.8, H - WALL - CORNER_R);
+    ctx.stroke();
+
+    // 3. 四角一体成型缎面象牙白+拉丝银圆弧防卡角护角（与物理 CORNER_R 严丝合缝）
+    const specs = [
+      { ox: 0, oy: 0, cx: WALL + CORNER_R, cy: WALL + CORNER_R, a1: -Math.PI / 2, a2: Math.PI, ccw: true, sx: WALL + CORNER_R, sy: 0, ex: 0, ey: WALL + CORNER_R, team: 'red' },
+      { ox: W, oy: 0, cx: W - WALL - CORNER_R, cy: WALL + CORNER_R, a1: -Math.PI / 2, a2: 0, ccw: false, sx: W - WALL - CORNER_R, sy: 0, ex: W, ey: WALL + CORNER_R, team: 'red' },
+      { ox: W, oy: H, cx: W - WALL - CORNER_R, cy: H - WALL - CORNER_R, a1: 0, a2: Math.PI / 2, ccw: false, sx: W, sy: H - WALL - CORNER_R, ex: W - WALL - CORNER_R, ey: H, team: 'blue' },
+      { ox: 0, oy: H, cx: WALL + CORNER_R, cy: H - WALL - CORNER_R, a1: Math.PI / 2, a2: Math.PI, ccw: false, sx: WALL + CORNER_R, sy: H, ex: 0, ey: H - WALL - CORNER_R, team: 'blue' }
+    ];
+    specs.forEach(s => {
+      ctx.save();
+      // 先在冰面上投射柔和弧形阴影
+      ctx.beginPath();
+      ctx.arc(s.cx, s.cy, CORNER_R - 4, s.a1, s.a2, s.ccw);
+      ctx.strokeStyle = 'rgba(34, 62, 92, 0.16)';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+
+      // 护角实体填充（一体化冷白缎面烤漆）
+      ctx.beginPath();
+      ctx.moveTo(s.ox, s.oy);
+      ctx.lineTo(s.sx, s.sy);
+      ctx.arc(s.cx, s.cy, CORNER_R, s.a1, s.a2, s.ccw);
+      ctx.lineTo(s.ex, s.ey);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(s.ox, s.oy, s.cx, s.cy);
+      grad.addColorStop(0, '#cfd6de');
+      grad.addColorStop(0.55, '#e8ecf1');
+      grad.addColorStop(1, '#f7f9fb');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 内弧防撞弹力饰条（上方珊瑚红点缀 / 下方钴蓝点缀，精致工艺感）
+      ctx.beginPath();
+      ctx.arc(s.cx, s.cy, CORNER_R + 2.5, s.a1, s.a2, s.ccw);
+      ctx.strokeStyle = s.team === 'red' ? 'rgba(222, 64, 72, 0.52)' : 'rgba(34, 118, 208, 0.52)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // 内弧金属导轨高光 + 清晰轮廓边
+      ctx.beginPath();
+      ctx.arc(s.cx, s.cy, CORNER_R, s.a1, s.a2, s.ccw);
+      ctx.strokeStyle = '#97abbe';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(s.cx, s.cy, CORNER_R + 0.9, s.a1, s.a2, s.ccw);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 4. 上下深邃立体球门槽 + 不锈钢门柱 + 进球进度指示灯珠
+    drawGoalPocket(true);
+    drawGoalPocket(false);
+
+    ctx.restore();
+  }
+
+  function drawGoalPocket(isTop) {
+    const y0 = isTop ? 0 : H - 12;
+    const g = ctx.createLinearGradient(0, isTop ? 0 : H, 0, isTop ? 12 : H - 12);
+    g.addColorStop(0, '#0f1720');
+    g.addColorStop(0.55, '#1d2b3a');
+    g.addColorStop(1, '#374c62');
+    ctx.fillStyle = g;
+    ctx.fillRect(GOAL_L, y0, GOAL_W, 12);
+
+    // 球门底槽细金属格栅光条
+    ctx.fillStyle = isTop ? 'rgba(235, 78, 86, 0.55)' : 'rgba(48, 142, 238, 0.55)';
+    ctx.fillRect(GOAL_L + 6, isTop ? 2 : H - 4, GOAL_W - 12, 2);
+
+    // 球门两侧不锈钢门柱（带高光点）
+    const py = isTop ? WALL + 1 : H - WALL - 1;
+    [GOAL_L, GOAL_R].forEach(px => {
+      const pg = ctx.createRadialGradient(px - 1.5, py - 1.5, 1, px, py, 6);
+      pg.addColorStop(0, '#ffffff');
+      pg.addColorStop(0.5, '#b8c5d2');
+      pg.addColorStop(1, '#586a7c');
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(28, 42, 56, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    // 目标得分进度灯珠（紧贴球门左/右横边，直观看到还差几球获胜）
+    const score = isTop ? scoreTop : scoreBottom;
+    const pipColor = isTop ? '#e3424a' : '#227ae0';
+    const pipCount = targetScore;
+    const maxPerSide = Math.min(pipCount, 11);
+    const spacing = Math.min(9, (GOAL_W - 22) / Math.max(1, maxPerSide - 1));
+    const startX = W / 2 - ((maxPerSide - 1) * spacing) / 2;
+    const pipY = isTop ? 8.5 : H - 8.5;
+    for (let i = 0; i < maxPerSide; i++) {
+      const lit = i < score;
+      ctx.beginPath();
+      ctx.arc(startX + i * spacing, pipY, lit ? 2.4 : 1.9, 0, Math.PI * 2);
+      ctx.fillStyle = lit ? pipColor : 'rgba(255, 255, 255, 0.24)';
+      ctx.fill();
+      if (lit) {
+        ctx.beginPath();
+        ctx.arc(startX + i * spacing - 0.6, pipY - 0.6, 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawPuck() {
+    // 1. 高速运动干净残影
+    puck.trail.forEach((pt, idx) => {
+      const ratio = (idx + 1) / puck.trail.length;
+      ctx.fillStyle = `rgba(235, 92, 34, ${ratio * 0.22})`;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, PUCK_R * (0.58 + ratio * 0.34), 0, Math.PI * 2); ctx.fill();
+    });
+
+    const x = puck.x, y = puck.y;
+    // 2. 柔和冰面接地投影
+    ctx.fillStyle = 'rgba(20, 48, 76, 0.22)';
+    ctx.beginPath(); ctx.ellipse(x + 2, y + 4.5, PUCK_R * 1.02, PUCK_R * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 3. 冰球 2.5D 厚度侧壁（下沿 2.5px 暗朱红厚边）
+    ctx.fillStyle = '#7e1e08';
+    ctx.beginPath(); ctx.arc(x, y + 2.2, PUCK_R, 0, Math.PI * 2); ctx.fill();
+
+    // 4. 冰球顶面（高对比锦标赛橘红重质圆饼，浅冰蓝上极醒目）
+    const pGrad = ctx.createRadialGradient(x - 5, y - 6, 2, x, y, PUCK_R);
+    pGrad.addColorStop(0, '#ff9d5c');
+    pGrad.addColorStop(0.32, '#f45b24');
+    pGrad.addColorStop(0.78, '#c73110');
+    pGrad.addColorStop(1, '#8c1e07');
+    ctx.fillStyle = pGrad;
+    ctx.beginPath(); ctx.arc(x, y, PUCK_R, 0, Math.PI * 2); ctx.fill();
+
+    // 5. 车削同心防滑凹槽与顶面月牙高光
+    ctx.strokeStyle = 'rgba(72, 16, 4, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, PUCK_R - 0.7, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 224, 194, 0.48)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, PUCK_R - 4.5, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(110, 24, 6, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, PUCK_R - 6.2, 0, Math.PI * 2); ctx.stroke();
+
+    // 左上镜面反光弧
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y, PUCK_R - 2.8, -Math.PI * 0.82, -Math.PI * 0.34);
+    ctx.stroke();
+  }
+
+  function drawMallet(m, palette) {
+    const x = m.x, y = m.y;
+
+    // 1. 底部柔和冰面投影 + 深色防滑毛毡底座边
+    ctx.fillStyle = 'rgba(18, 46, 74, 0.24)';
+    ctx.beginPath(); ctx.ellipse(x + 2.5, y + 6, MALLET_R * 1.03, MALLET_R * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 2.5D 外壳下沿厚度环
+    ctx.fillStyle = palette.baseEdge;
+    ctx.beginPath(); ctx.arc(x, y + 3, MALLET_R, 0, Math.PI * 2); ctx.fill();
+
+    // 2. 外盘烤漆斜坡顶面
+    const skirtG = ctx.createRadialGradient(x - 8, y - 9, 3, x, y, MALLET_R);
+    skirtG.addColorStop(0, palette.light);
+    skirtG.addColorStop(0.38, palette.main);
+    skirtG.addColorStop(0.84, palette.dark);
+    skirtG.addColorStop(1, palette.baseEdge);
+    ctx.fillStyle = skirtG;
+    ctx.beginPath(); ctx.arc(x, y, MALLET_R, 0, Math.PI * 2); ctx.fill();
+
+    // 外边缘清晰倒角描边 + 左上月牙镜面高光
+    ctx.strokeStyle = palette.outline;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y, MALLET_R - 2.6, -Math.PI * 0.85, -Math.PI * 0.25);
+    ctx.stroke();
+
+    // 3. 中间内凹抛光槽（上暗下亮制造真实凹陷立体感）
+    const dishR = MALLET_R * 0.66;
+    const dishG = ctx.createLinearGradient(x, y - dishR, x, y + dishR);
+    dishG.addColorStop(0, palette.dishDark);
+    dishG.addColorStop(0.55, palette.dishMid);
+    dishG.addColorStop(1, palette.dishLight);
+    ctx.fillStyle = dishG;
+    ctx.beginPath(); ctx.arc(x, y, dishR, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, dishR, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+    // 4. 2.5D 凸起立体握柄柱（带轻微透视偏移与柱体投影）
+    const knobOx = Math.max(-2.6, Math.min(2.6, (x - W / 2) * 0.012 + m.vx * 0.0025));
+    const knobOy = -3.2 + Math.max(-2.0, Math.min(2.0, (y - H / 2) * 0.006 + m.vy * 0.002));
+    const knobR = MALLET_R * 0.36;
+
+    // 握柄投在凹槽里的影子
+    ctx.fillStyle = 'rgba(12, 24, 38, 0.32)';
+    ctx.beginPath(); ctx.arc(x + 2, y + 3.2, knobR * 1.05, 0, Math.PI * 2); ctx.fill();
+
+    // 握柄圆柱侧身
+    ctx.fillStyle = palette.knobSide;
+    ctx.beginPath(); ctx.arc(x + knobOx * 0.45, y + knobOy * 0.35 + 1.5, knobR, 0, Math.PI * 2); ctx.fill();
+
+    // 握柄顶部圆润帽盖
+    const kx = x + knobOx, ky = y + knobOy;
+    const knobG = ctx.createRadialGradient(kx - 3.2, ky - 3.5, 1, kx, ky, knobR);
+    knobG.addColorStop(0, '#ffffff');
+    knobG.addColorStop(0.28, palette.light);
+    knobG.addColorStop(0.76, palette.main);
+    knobG.addColorStop(1, palette.dark);
+    ctx.fillStyle = knobG;
+    ctx.beginPath(); ctx.arc(kx, ky, knobR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  const RED_PALETTE = {
+    light: '#ff8a90',
+    main: '#e53942',
+    dark: '#b41e26',
+    baseEdge: '#7d1218',
+    outline: 'rgba(110, 16, 22, 0.55)',
+    dishDark: '#8e161d',
+    dishMid: '#c4262e',
+    dishLight: '#f05b62',
+    knobSide: '#8c151c'
+  };
+
+  const BLUE_PALETTE = {
+    light: '#86c6ff',
+    main: '#217ae0',
+    dark: '#1453a0',
+    baseEdge: '#0c376e',
+    outline: 'rgba(12, 48, 96, 0.55)',
+    dishDark: '#0f4182',
+    dishMid: '#1a64bd',
+    dishLight: '#4fa2f7',
+    knobSide: '#104485'
+  };
+
+  function drawRink() {
+    const scaleX = canvas.width / W;
+    const scaleY = canvas.height / H;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.scale(scaleX, scaleY);
+
+    if (shakeTimer > 0) {
+      const mag = shakeTimer * 16;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // 1. 冰球场地专业标线
+    drawRinkMarkings();
+
+    // 2. 凹陷围栏投影 + 一体化象牙白/拉丝银圆弧护角 + 立体球门
+    drawRecessedCabinetWalls();
+
+    // 3. 进球闪光
+    if (goalFlashAlpha > 0) {
+      const y = goalFlashSide === 'top' ? 0 : H - 96;
+      const g = ctx.createLinearGradient(0, goalFlashSide === 'top' ? 0 : H, 0, goalFlashSide === 'top' ? 96 : H - 96);
+      g.addColorStop(0, goalFlashSide === 'top' ? `rgba(34,122,224,${goalFlashAlpha * 0.48})` : `rgba(224,58,66,${goalFlashAlpha * 0.48})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y, W, 96);
+    }
+
+    // 4. 撞击与气孔波纹
+    ripples.forEach(rp => {
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = Math.max(0, rp.alpha);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+
+    // 5. 冰球 + 2.5D 立体模具击球器
+    drawPuck();
+    drawMallet(topMallet, RED_PALETTE);
+    drawMallet(bottomMallet, BLUE_PALETTE);
+
+    // 6. 冰屑与撞击火花
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // 7. 进球瞬间清爽中场浮标（不遮挡视线，0.85s 自动淡出）
+    if (goalPauseTimer > 0 && goalBannerText) {
+      const alpha = Math.min(1, goalPauseTimer * 2.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const bw = 118, bh = 36;
+      const bx = (W - bw) / 2, by = H / 2 - bh / 2;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.strokeStyle = goalBannerColor;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = goalBannerColor;
+      ctx.font = '900 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(goalBannerText, W / 2, H / 2 + 0.5);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 主循环
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.035, (now - lastTime) / 1000);
+    lastTime = now;
+    stepPhysics(dt);
+    drawRink();
+    requestAnimationFrame(loop);
+  }
+
+  // 按钮绑定
+  document.getElementById('btnLocal').onclick = () => {
+    playMode = 'local_2p';
+    syncToolbar(); startMatch(); persistConfig();
+  };
+  document.getElementById('btnSingle').onclick = () => {
+    playMode = 'single';
+    syncToolbar(); startMatch(); persistConfig();
+  };
+  document.querySelectorAll('[data-ai]').forEach(btn => {
+    btn.onclick = () => {
+      aiLevel = Number(btn.dataset.ai);
+      syncToolbar(); startMatch(); persistConfig();
+    };
+  });
+  document.getElementById('btnTarget').onclick = () => {
+    targetScore = targetScore === 5 ? 7 : targetScore === 7 ? 11 : 5;
+    syncToolbar(); startMatch(); persistConfig();
+  };
+  document.getElementById('btnSound').onclick = () => {
+    soundOn = !soundOn;
+    syncToolbar();
+  };
+  document.getElementById('btnReset').onclick = startMatch;
+  document.getElementById('btnRematch').onclick = startMatch;
+
+  let initializedFromHost = false;
+  function renderData(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.airhockeyState) return;
+    if (initializedFromHost) return;
+    try {
+      const st = JSON.parse(data.fieldValues.airhockeyState);
+      if (st.playMode === 'single' || st.playMode === 'local_2p') playMode = st.playMode;
+      if ([5, 7, 11].includes(st.targetScore)) targetScore = st.targetScore;
+      if ([1, 2, 3].includes(st.aiLevel)) aiLevel = st.aiLevel;
+      initializedFromHost = true;
+      syncToolbar();
+      startMatch();
+    } catch (_) {}
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+  syncToolbar();
+  resizeCanvas();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

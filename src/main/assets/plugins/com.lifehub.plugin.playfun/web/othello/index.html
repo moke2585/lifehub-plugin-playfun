@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>黑白棋</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #f3efe6;
+    background:
+      linear-gradient(180deg, rgba(16, 12, 10, 0.44) 0%, rgba(10, 8, 6, 0.62) 100%),
+      url("https://plugin.lifehub.local/art/bg/table_rosewood.webp") center/cover no-repeat,
+      #14100d;
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 10px 14px 14px;
+    gap: 8px;
+  }
+  .topbar {
+    width: 100%; max-width: 620px;
+    display: flex; align-items: center; padding-right: 132px; min-height: 40px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; }
+  .disc-emblem {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, #272b30 48%, #f2eee6 52%);
+    border: 2px solid #b8985a;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.48);
+  }
+  .title-wrap { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .title { font-size: 18px; font-weight: 800; letter-spacing: 1.5px; }
+  .subtitle { font-size: 12px; color: #9db8aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 顶部双色记分牌 */
+  .score-bar {
+    width: 100%; max-width: 620px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 14px; border-radius: 10px;
+    background: linear-gradient(180deg, #1b3629 0%, #12261d 100%);
+    border: 1.5px solid #355e4a;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .side-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 10px; border-radius: 8px;
+    border: 1.5px solid transparent;
+    transition: all 0.2s;
+  }
+  .side-pill.active {
+    background: rgba(235, 198, 114, 0.16);
+    border-color: #dfba6a;
+  }
+  .mini-disc {
+    width: 18px; height: 18px; border-radius: 50%;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.45);
+  }
+  .mini-disc.b { background: radial-gradient(circle at 35% 30%, #5b6068, #14171a 65%, #070809); border: 1px solid #444a52; }
+  .mini-disc.w { background: radial-gradient(circle at 35% 30%, #ffffff, #e6dfd1 65%, #b5ab98); border: 1px solid #9e937f; }
+  .side-num { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .center-status { font-size: 14px; font-weight: 800; color: #edd193; letter-spacing: 1px; }
+
+  /* 红木边框 + 墨绿绒布 8×8 棋盘 */
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .board-frame {
+    position: relative;
+    width: min(calc(100vw - 28px), calc(100vh - 230px), 560px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    padding: 13px;
+    border-radius: 18px;
+    background:
+      linear-gradient(180deg, rgba(114, 66, 38, 0.72) 0%, rgba(74, 38, 20, 0.84) 58%, rgba(46, 22, 10, 0.92) 100%),
+      url("https://plugin.lifehub.local/art/textures/quoridor_walnut.webp") center/cover no-repeat;
+    border-top: 2px solid #b57952;
+    border-bottom: 8px solid #1f0d05;
+    box-shadow:
+      0 24px 44px rgba(0,0,0,0.72),
+      inset 0 2px 3px rgba(255,220,188,0.28),
+      inset 0 -3px 6px rgba(15,6,2,0.7);
+  }
+  .felt-grid {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 8px; overflow: hidden;
+    display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    background:
+      radial-gradient(circle at 25% 25%, rgba(235, 204, 130, 0.7) 0 3px, transparent 3.6px),
+      radial-gradient(circle at 75% 25%, rgba(235, 204, 130, 0.7) 0 3px, transparent 3.6px),
+      radial-gradient(circle at 25% 75%, rgba(235, 204, 130, 0.7) 0 3px, transparent 3.6px),
+      radial-gradient(circle at 75% 75%, rgba(235, 204, 130, 0.7) 0 3px, transparent 3.6px),
+      radial-gradient(circle at 50% 45%, rgba(42, 138, 92, 0.34) 0%, rgba(12, 54, 35, 0.54) 75%),
+      url("https://plugin.lifehub.local/art/bg/table_casino_felt.webp") center/135% 135% no-repeat,
+      #144d34;
+    border: 2px solid #0b2b1d;
+    box-shadow: inset 0 4px 14px rgba(0,0,0,0.52);
+  }
+  .cell {
+    position: relative;
+    border-right: 1px solid rgba(7, 29, 19, 0.55);
+    border-bottom: 1px solid rgba(7, 29, 19, 0.55);
+    display: grid; place-items: center;
+    cursor: pointer;
+  }
+  .cell:nth-child(8n) { border-right: none; }
+  .cell:nth-last-child(-n+8) { border-bottom: none; }
+
+  .valid-dot {
+    width: 30%; height: 30%; border-radius: 50%;
+    border: 2.5px solid rgba(240, 206, 125, 0.85);
+    background: rgba(240, 206, 125, 0.22);
+    pointer-events: none;
+  }
+
+  .disc {
+    width: 80%; height: 80%; border-radius: 50%;
+    position: relative; pointer-events: none;
+    box-shadow: 0 4px 7px rgba(0, 0, 0, 0.48);
+  }
+  .disc.B {
+    background: radial-gradient(circle at 33% 28%, #636973 0%, #202429 45%, #0a0c0e 100%);
+    border: 1.5px solid #3c424a;
+  }
+  .disc.W {
+    background: radial-gradient(circle at 33% 28%, #ffffff 0%, #f0eadc 52%, #bfb5a1 100%);
+    border: 1.5px solid #dfd6c3;
+  }
+  .disc.last::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 24%; height: 24%; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: #e8b34a;
+    box-shadow: 0 0 6px rgba(232,179,74,0.85);
+  }
+  @keyframes flipWave {
+    0% { transform: scaleX(1) scaleY(1); }
+    45% { transform: scaleX(0.08) scaleY(1.12); }
+    100% { transform: scaleX(1) scaleY(1); }
+  }
+  .disc.flipping {
+    animation: flipWave 0.34s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.45); opacity: 0.3; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .disc.placed {
+    animation: popIn 0.18s ease-out both;
+  }
+
+  .action-bar {
+    width: 100%; max-width: 620px;
+    display: flex; gap: 8px; align-items: center; justify-content: center;
+  }
+  .btn {
+    flex: 1; padding: 10px 10px; border-radius: 8px;
+    border: 1.5px solid #3b634f;
+    background: linear-gradient(180deg, #e7cca0 0%, #cca468 100%);
+    color: #291a08; font-size: 13px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 3px 0 #593b16;
+  }
+  .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #593b16; }
+  .btn.small { flex: 0 0 54px; }
+  .btn:disabled { opacity: 0.45; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="disc-emblem"></div>
+      <div class="title-wrap">
+        <div class="title">黑白棋</div>
+        <div class="subtitle" id="subText">8×8 墨绿绒布翻转棋 · 夹击翻面一键逆转</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="score-bar">
+    <div class="side-pill active" id="pillB">
+      <span class="mini-disc b"></span>
+      <span class="side-num" id="cntB">2</span>
+    </div>
+    <div class="center-status" id="statusText">黑方先行</div>
+    <div class="side-pill" id="pillW">
+      <span class="side-num" id="cntW">2</span>
+      <span class="mini-disc w"></span>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="board-frame">
+      <div class="felt-grid" id="grid"></div>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn" id="btnUndo">悔棋</button>
+    <button class="btn" id="btnRestart">新局</button>
+    <button class="btn" id="btnLobby">联机</button>
+    <button class="btn small" id="btnSound">声</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const gridEl = document.getElementById('grid');
+  let state = null;
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+
+  function playClack(flipCount) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const bursts = Math.min(4, Math.max(1, flipCount));
+      for (let i = 0; i < bursts; i++) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520 + i * 70, now + i * 0.045);
+        osc.frequency.exponentialRampToValueAtTime(180, now + i * 0.045 + 0.05);
+        gain.gain.setValueAtTime(0.18, now + i * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.055);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.045); osc.stop(now + i * 0.045 + 0.06);
+      }
+    } catch (_) {}
+  }
+
+  function renderBoard(animate) {
+    if (!state) return;
+    const validSet = new Set(state.valid.map(([r, c]) => `${r},${c}`));
+    const flippedSet = new Set(animate ? state.flipped.map(([r, c]) => `${r},${c}`) : []);
+    const [lr, lc] = state.last;
+    const frag = document.createDocumentFragment();
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        const ch = state.grid[r * 8 + c];
+        if (ch === 'B' || ch === 'W') {
+          const disc = document.createElement('div');
+          const isLast = r === lr && c === lc;
+          const isFlip = flippedSet.has(`${r},${c}`);
+          disc.className = `disc ${ch}` + (isLast ? ' last' : '') + (animate && isLast ? ' placed' : '') + (isFlip ? ' flipping' : '');
+          if (isFlip && lr >= 0) {
+            const dist = Math.max(Math.abs(r - lr), Math.abs(c - lc));
+            disc.style.animationDelay = `${Math.min(6, dist) * 55}ms`;
+          }
+          cell.appendChild(disc);
+        } else if (validSet.has(`${r},${c}`)) {
+          const dot = document.createElement('div');
+          dot.className = 'valid-dot';
+          cell.appendChild(dot);
+        }
+        frag.appendChild(cell);
+      }
+    }
+    gridEl.innerHTML = '';
+    gridEl.appendChild(frag);
+  }
+
+  gridEl.addEventListener('click', (ev) => {
+    const cell = ev.target.closest('.cell');
+    if (!cell || !state || state.outcome >= 0 || !window.LifeHub) return;
+    const r = cell.dataset.r, c = cell.dataset.c;
+    window.LifeHub.haptic('light');
+    window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'othello', row: String(r), col: String(c)
+    });
+  });
+
+  function renderData(data) {
+    if (!data) return;
+    if (data.motionBoard && data.motionBoard.subtitle) {
+      document.getElementById('subText').textContent = data.motionBoard.subtitle;
+    }
+    const metrics = data.metrics || [];
+    if (metrics[0]) document.getElementById('statusText').textContent = metrics[0].value || '对局中';
+
+    const fv = data.fieldValues;
+    if (!fv || !fv.ot_meta || !fv.ot_grid) return;
+    const m = fv.ot_meta.split(',');
+    const next = {
+      turn: Number(m[0]),
+      localSide: Number(m[1]),
+      mode: m[2] || 'SINGLE',
+      outcome: Number(m[3]),
+      revision: Number(m[4]),
+      bCnt: Number(m[5]),
+      wCnt: Number(m[6]),
+      canUndo: m[7] === '1',
+      grid: fv.ot_grid,
+      valid: (fv.ot_valid || '').split(';').filter(Boolean).map(p => p.split(',').map(Number)),
+      flipped: (fv.ot_flipped || '').split(';').filter(Boolean).map(p => p.split(',').map(Number)),
+      last: fv.ot_last ? fv.ot_last.split(',').map(Number) : [-1, -1]
+    };
+    const animate = lastRevision >= 0 && next.revision !== lastRevision;
+    if (animate) playClack(next.flipped.length);
+    lastRevision = next.revision;
+    state = next;
+
+    document.getElementById('cntB').textContent = String(state.bCnt);
+    document.getElementById('cntW').textContent = String(state.wCnt);
+    document.getElementById('pillB').classList.toggle('active', state.outcome < 0 && state.turn === 0);
+    document.getElementById('pillW').classList.toggle('active', state.outcome < 0 && state.turn === 1);
+    document.getElementById('btnUndo').disabled = !state.canUndo;
+    renderBoard(animate);
+  }
+
+  document.getElementById('btnUndo').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', { gameId: 'othello' });
+  document.getElementById('btnRestart').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', { gameId: 'othello' });
+  document.getElementById('btnLobby').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.open_lobby_host', { gameId: 'othello' });
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

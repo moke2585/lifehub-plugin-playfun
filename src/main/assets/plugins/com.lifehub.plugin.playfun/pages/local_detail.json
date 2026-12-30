@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "pageId": "local_detail",
+  "title": "游戏详情",
+  "nodes": [
+    {
+      "type": "metrics",
+      "sourceId": "game_detail"
+    },
+    {
+      "type": "recordList",
+      "sourceId": "game_detail",
+      "emptyTitle": "未找到游戏",
+      "emptyMessage": "请返回大厅重新选择游戏。"
+    },
+    {
+      "type": "section",
+      "title": "开始游戏",
+      "children": [
+        {
+          "type": "button",
+          "label": "同屏双人对战（面对面）",
+          "emphasis": "primary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.game_start",
+            "params": {
+              "playMode": "local_2p"
+            }
+          }
+        },
+        {
+          "type": "button",
+          "label": "单人挑战 AI",
+          "emphasis": "secondary",
+          "action": {
+            "type": "host",
+            "actionId": "com.lifehub.plugin.playfun.game_start",
+            "params": {
+              "playMode": "single"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>步步为营</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Songti SC", "Noto Serif SC", system-ui, sans-serif;
+    color: #f6ede0;
+    background:
+      linear-gradient(180deg, rgba(22, 14, 10, 0.36) 0%, rgba(14, 9, 6, 0.56) 100%),
+      url("https://plugin.lifehub.local/art/bg/table_rosewood.webp") center/cover no-repeat,
+      #1c140e;
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 10px 14px 14px;
+    gap: 8px;
+  }
+  .topbar {
+    width: 100%; max-width: 640px;
+    display: flex; align-items: center; padding-right: 132px; min-height: 40px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; }
+  .pawn-emblem {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #e4d3b3 62%, #a68c64 100%);
+    border: 2px solid #593e22;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.48);
+  }
+  .title-wrap { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+  .title { font-size: 18px; font-weight: 800; letter-spacing: 1.5px; }
+  .subtitle {
+    font-size: 12px; color: #c7b59e; font-family: system-ui, sans-serif;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* 顶部纸签状态栏 */
+  .hud-strip {
+    width: 100%; max-width: 640px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; border-radius: 7px;
+    background: linear-gradient(180deg, #f5eee0 0%, #e8dcc4 100%);
+    border: 1.5px solid #6b4e30;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.38), inset 0 0 0 2.5px #efe4cf;
+    color: #2f2216;
+  }
+  .turn-pill { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; }
+  .turn-dot {
+    width: 15px; height: 15px; border-radius: 50%;
+    border: 1.5px solid #5b432a;
+    box-shadow: 1px 2px 3px rgba(0,0,0,0.28);
+  }
+  .turn-dot.p0 { background: radial-gradient(circle at 35% 30%, #fffdf8, #d8c39e); }
+  .turn-dot.p1 { background: radial-gradient(circle at 35% 30%, #4b9c8e, #194d46); border-color: #11332e; }
+  .turn-dot.win { background: #267a48; border-color: #154a2a; }
+  .stats-row { display: flex; align-items: center; gap: 14px; font-family: system-ui, sans-serif; }
+  .stat { display: flex; align-items: baseline; gap: 4px; }
+  .stat-k { font-size: 11px; color: #755f46; font-weight: 700; }
+  .stat-v { font-size: 15px; font-weight: 800; color: #2f2216; font-variant-numeric: tabular-nums; }
+
+  /* 余板槽 */
+  .wall-rack {
+    width: 100%; max-width: 560px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 10px;
+    font-family: system-ui, sans-serif; font-size: 12px; color: #d4c3aa;
+  }
+  .rack-label { display: flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+  .rack-pegs { display: flex; gap: 4px; align-items: center; }
+  .peg {
+    width: 12px; height: 6px; border-radius: 2px;
+    background: linear-gradient(180deg, #deb168, #a46e2b);
+    border: 1px solid #593810;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.45);
+  }
+  .peg.used { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.1); box-shadow: none; }
+
+  /* 3D 实木棋盘 */
+  .stage-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .board-frame {
+    position: relative;
+    width: min(calc(100vw - 28px), 540px);
+    max-height: calc(100% - 56px);
+    aspect-ratio: 1 / 1;
+    padding: 12px;
+    border-radius: 16px;
+    background:
+      linear-gradient(180deg, rgba(124, 82, 46, 0.68) 0%, rgba(84, 52, 26, 0.80) 55%, rgba(56, 33, 14, 0.90) 100%),
+      url("https://plugin.lifehub.local/art/textures/quoridor_walnut.webp") center/cover no-repeat;
+    border-top: 2px solid #b58452;
+    border-left: 1.5px solid #6b4626;
+    border-right: 1.5px solid #3c230f;
+    border-bottom: 8px solid #231307;
+    box-shadow:
+      0 22px 42px rgba(0,0,0,0.72),
+      inset 0 2px 3px rgba(255,232,196,0.32),
+      inset 0 -2px 5px rgba(18,10,4,0.65);
+  }
+  .board-surface {
+    position: relative; width: 100%; height: 100%;
+    border-radius: 7px;
+    background:
+      linear-gradient(180deg, rgba(34, 20, 10, 0.34), rgba(24, 14, 7, 0.48)),
+      url("https://plugin.lifehub.local/art/textures/quoridor_walnut.webp") center/cover no-repeat,
+      #2f1d10;
+    padding: 4px;
+    box-shadow: inset 0 4px 10px rgba(0,0,0,0.66);
+  }
+  .grid-svg {
+    width: 100%; height: 100%; display: block;
+    touch-action: manipulation;
+  }
+
+  /* 工具条：模式切换 + 辅助按钮 */
+  .mode-bar {
+    width: 100%; max-width: 640px;
+    display: flex; gap: 6px; align-items: center; justify-content: center;
+    font-family: system-ui, sans-serif;
+  }
+  .mode-btn {
+    flex: 1; padding: 9px 8px; border-radius: 8px;
+    border: 1.5px solid #6d4f32;
+    background: linear-gradient(180deg, #3c2b1e 0%, #2a1d14 100%);
+    color: #e4d4be; font-size: 13px; font-weight: 800;
+    cursor: pointer; text-align: center;
+    box-shadow: 0 3px 0 #180f09;
+  }
+  .mode-btn.active {
+    background: linear-gradient(180deg, #ebd09d 0%, #c9974c 100%);
+    border-color: #f6e1b8; color: #2a1a08;
+    box-shadow: 0 3px 0 #6e4a16;
+  }
+  .mode-btn:active { transform: translateY(1px); }
+
+  .action-bar {
+    width: 100%; max-width: 640px;
+    display: flex; gap: 8px; align-items: center; justify-content: center;
+    font-family: system-ui, sans-serif;
+  }
+  .act-btn {
+    flex: 1; padding: 9px 10px; border-radius: 8px;
+    border: 1.5px solid #593e24;
+    background: linear-gradient(180deg, #e7cca0 0%, #cfa86e 100%);
+    color: #2b1b0a; font-size: 13px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 3px 0 #593b16;
+  }
+  .act-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #593b16; }
+  .act-btn.small { flex: 0 0 54px; }
+  .act-btn:disabled { opacity: 0.45; }
+
+  .hint-pill {
+    font-family: system-ui, sans-serif; font-size: 11px; color: #d8c29e;
+    min-height: 16px; text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="pawn-emblem"></div>
+      <div class="title-wrap">
+        <div class="title">步步为营</div>
+        <div class="subtitle" id="subText">9×9 实木迷宫棋 · 先抵对方底线获胜</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-strip">
+    <div class="turn-pill">
+      <span class="turn-dot p0" id="turnDot"></span>
+      <span id="statusText">轮到你</span>
+    </div>
+    <div class="stats-row">
+      <div class="stat"><span class="stat-k">步数</span><span class="stat-v" id="stepsVal">0</span></div>
+      <div class="stat"><span class="stat-k" id="thirdKey">战绩</span><span class="stat-v" id="thirdVal">-</span></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="wall-rack">
+      <div class="rack-label"><span class="turn-dot p1" id="topDot"></span><span id="topLabel">墨玉青</span></div>
+      <div class="rack-pegs" id="topPegs"></div>
+    </div>
+
+    <div class="board-frame">
+      <div class="board-surface">
+        <svg class="grid-svg" id="boardSvg" viewBox="0 0 900 900"></svg>
+      </div>
+    </div>
+
+    <div class="wall-rack">
+      <div class="rack-label"><span class="turn-dot p0" id="botDot"></span><span id="botLabel">象牙白</span></div>
+      <div class="rack-pegs" id="botPegs"></div>
+    </div>
+    <div class="hint-pill" id="hintText">点击高亮格移动棋子，或切换横/竖板在格缝设障</div>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn active" id="modeMove">走子</button>
+    <button class="mode-btn" id="modeWallH">放横板 ━</button>
+    <button class="mode-btn" id="modeWallV">放竖板 ┃</button>
+  </div>
+
+  <div class="action-bar">
+    <button class="act-btn" id="btnUndo">悔棋</button>
+    <button class="act-btn" id="btnRestart">新局</button>
+    <button class="act-btn" id="btnLobby">联机</button>
+    <button class="act-btn small" id="btnSound">声</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const N = 9;
+  const CELL = 84;
+  const GAP = 16;
+  const PAD = 8;
+  // 9*84 + 8*16 + 2*8 = 756 + 128 + 16 = 900
+  const svg = document.getElementById('boardSvg');
+
+  let state = null;
+  let tool = 'move'; // 'move' | 'wallH' | 'wallV'
+  let previewWall = null; // { r, c, o }
+  let soundOn = true;
+  let audioCtx = null;
+  let lastRevision = -1;
+
+  function playWoodSound(isWall) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = isWall ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(isWall ? 310 : 540, now);
+      osc.frequency.exponentialRampToValueAtTime(isWall ? 110 : 185, now + (isWall ? 0.08 : 0.055));
+      gain.gain.setValueAtTime(isWall ? 0.28 : 0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isWall ? 0.095 : 0.065));
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    } catch (_) {}
+  }
+
+  function isFlipped() {
+    return state && state.mode === 'LAN_2P' && state.localSide === 1;
+  }
+
+  function toDispCell(r, c) {
+    return isFlipped() ? [N - 1 - r, N - 1 - c] : [r, c];
+  }
+
+  function toDispWall(r, c) {
+    return isFlipped() ? [N - 2 - r, N - 2 - c] : [r, c];
+  }
+
+  function cellXY(dr, dc) {
+    return [PAD + dc * (CELL + GAP), PAD + dr * (CELL + GAP)];
+  }
+
+  function renderPegs(elId, count) {
+    const el = document.getElementById(elId);
+    let html = '';
+    for (let i = 0; i < 10; i++) {
+      html += `<span class="peg${i >= count ? ' used' : ''}"></span>`;
+    }
+    el.innerHTML = html;
+  }
+
+  function canClientPlaceWall(w) {
+    if (!state) return false;
+    const rem = state.turn === 0 ? state.p0Walls : state.p1Walls;
+    if (rem <= 0) return false;
+    if (w.r < 0 || w.r > N - 2 || w.c < 0 || w.c > N - 2) return false;
+    for (const ex of state.walls) {
+      if (ex.r === w.r && ex.c === w.c) return false;
+      if (ex.o === w.o) {
+        if (ex.o === 'H' && ex.r === w.r && Math.abs(ex.c - w.c) <= 1) return false;
+        if (ex.o === 'V' && ex.c === w.c && Math.abs(ex.r - w.r) <= 1) return false;
+      }
+    }
+    return true;
+  }
+
+  function drawBoard() {
+    if (!state) return;
+    const flipped = isFlipped();
+    const parts = [];
+
+    // 定义渐变
+    parts.push(`
+      <defs>
+        <linearGradient id="tileGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e7cda0"/>
+          <stop offset="100%" stop-color="#cfa972"/>
+        </linearGradient>
+        <linearGradient id="goalTop" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#eed8af"/>
+          <stop offset="100%" stop-color="#d8b67f"/>
+        </linearGradient>
+        <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f0c778"/>
+          <stop offset="55%" stop-color="#c38433"/>
+          <stop offset="100%" stop-color="#8b5518"/>
+        </linearGradient>
+        <radialGradient id="pawn0" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="55%" stop-color="#ede0c6"/>
+          <stop offset="100%" stop-color="#a89069"/>
+        </radialGradient>
+        <radialGradient id="pawn1" cx="35%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#69c4b4"/>
+          <stop offset="55%" stop-color="#267368"/>
+          <stop offset="100%" stop-color="#113833"/>
+        </radialGradient>
+      </defs>
+    `);
+
+    const validSet = new Set((state.validMoves || []).map(([r, c]) => `${r},${c}`));
+    const canInteract = state.outcome < 0 && (
+      state.mode === 'LOCAL_2P' ||
+      (state.mode === 'SINGLE' && state.turn === 0) ||
+      (state.mode === 'LAN_2P' && state.turn === state.localSide)
+    );
+
+    // 1. 9x9 枫木格子
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const [dr, dc] = toDispCell(r, c);
+        const [x, y] = cellXY(dr, dc);
+        const isGoal = (dr === 0 || dr === N - 1);
+        const isValid = canInteract && tool === 'move' && validSet.has(`${r},${c}`);
+        parts.push(
+          `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" rx="6" ` +
+          `fill="${isGoal ? 'url(#goalTop)' : 'url(#tileGrad)'}" ` +
+          `stroke="${isGoal ? '#b48a4f' : '#a8814d'}" stroke-width="1.5" ` +
+          `data-cell="${r},${c}"/>`
+        );
+        if (dr === 0) {
+          parts.push(`<rect x="${x+18}" y="${y+5}" width="${CELL-36}" height="4" rx="2" fill="rgba(255,255,255,0.45)" pointer-events="none"/>`);
+        } else if (dr === N - 1) {
+          parts.push(`<rect x="${x+18}" y="${y+CELL-9}" width="${CELL-36}" height="4" rx="2" fill="rgba(38,115,104,0.35)" pointer-events="none"/>`);
+        }
+        if (isValid) {
+          const ringColor = state.turn === 0 ? '#9c6014' : '#1d6b5f';
+          parts.push(
+            `<circle cx="${x + CELL/2}" cy="${y + CELL/2}" r="16" fill="${ringColor}" fill-opacity="0.22" ` +
+            `stroke="${ringColor}" stroke-width="3.5" pointer-events="none"/>`
+          );
+        }
+      }
+    }
+
+    // 2. 已放置的实木挡板
+    (state.walls || []).forEach(w => {
+      const [dr, dc] = toDispWall(w.r, w.c);
+      const [x0, y0] = cellXY(dr, dc);
+      if (w.o === 'H') {
+        const wx = x0;
+        const wy = y0 + CELL + 2;
+        const ww = CELL * 2 + GAP;
+        const wh = GAP - 4;
+        parts.push(`<rect x="${wx+2}" y="${wy+3}" width="${ww}" height="${wh}" rx="4" fill="rgba(0,0,0,0.45)"/>`);
+        parts.push(`<rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" rx="4" fill="url(#wallGrad)" stroke="#5c360c" stroke-width="1.5"/>`);
+      } else {
+        const wx = x0 + CELL + 2;
+        const wy = y0;
+        const ww = GAP - 4;
+        const wh = CELL * 2 + GAP;
+        parts.push(`<rect x="${wx+3}" y="${wy+2}" width="${ww}" height="${wh}" rx="4" fill="rgba(0,0,0,0.45)"/>`);
+        parts.push(`<rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" rx="4" fill="url(#wallGrad)" stroke="#5c360c" stroke-width="1.5"/>`);
+      }
+    });
+
+    // 3. 放板模式：格缝交叉点热区 + 预览虚影
+    if (canInteract && (tool === 'wallH' || tool === 'wallV')) {
+      const o = tool === 'wallH' ? 'H' : 'V';
+      for (let r = 0; r < N - 1; r++) {
+        for (let c = 0; c < N - 1; c++) {
+          const ok = canClientPlaceWall({ r, c, o });
+          if (!ok) continue;
+          const [dr, dc] = toDispWall(r, c);
+          const [x0, y0] = cellXY(dr, dc);
+          const cx = x0 + CELL + GAP / 2;
+          const cy = y0 + CELL + GAP / 2;
+          const isPrev = previewWall && previewWall.r === r && previewWall.c === c && previewWall.o === o;
+          parts.push(
+            `<circle cx="${cx}" cy="${cy}" r="${isPrev ? 11 : 6.5}" ` +
+            `fill="${isPrev ? '#f5cf7a' : 'rgba(245, 207, 122, 0.45)'}" ` +
+            `stroke="#472a0b" stroke-width="1.5" pointer-events="none"/>`
+          );
+          // 扩大触控命中热区（48x48）
+          parts.push(
+            `<rect x="${cx - 24}" y="${cy - 24}" width="48" height="48" fill="transparent" data-wall="${r},${c},${o}"/>`
+          );
+        }
+      }
+      if (previewWall && previewWall.o === o) {
+        const [dr, dc] = toDispWall(previewWall.r, previewWall.c);
+        const [x0, y0] = cellXY(dr, dc);
+        if (o === 'H') {
+          parts.push(
+            `<rect x="${x0}" y="${y0 + CELL + 1}" width="${CELL * 2 + GAP}" height="${GAP - 2}" rx="4" ` +
+            `fill="rgba(255, 224, 130, 0.78)" stroke="#fff4cc" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>`
+          );
+        } else {
+          parts.push(
+            `<rect x="${x0 + CELL + 1}" y="${y0}" width="${GAP - 2}" height="${CELL * 2 + GAP}" rx="4" ` +
+            `fill="rgba(255, 224, 130, 0.78)" stroke="#fff4cc" stroke-width="2.5" stroke-dasharray="6 4" pointer-events="none"/>`
+          );
+        }
+      }
+    }
+
+    // 4. 双方木雕棋子
+    const pawns = [
+      { r: state.p0Row, c: state.p0Col, grad: 'url(#pawn0)', stroke: '#6b5332', active: state.turn === 0 && state.outcome < 0 },
+      { r: state.p1Row, c: state.p1Col, grad: 'url(#pawn1)', stroke: '#0c2925', active: state.turn === 1 && state.outcome < 0 }
+    ];
+    pawns.forEach(p => {
+      const [dr, dc] = toDispCell(p.r, p.c);
+      const [x, y] = cellXY(dr, dc);
+      const cx = x + CELL / 2;
+      const cy = y + CELL / 2;
+      if (p.active) {
+        parts.push(`<circle cx="${cx}" cy="${cy}" r="33" fill="none" stroke="#fff3cf" stroke-width="3" opacity="0.75" pointer-events="none"/>`);
+      }
+      parts.push(`<circle cx="${cx + 3}" cy="${cy + 5}" r="26" fill="rgba(0,0,0,0.38)" pointer-events="none"/>`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="26" fill="${p.grad}" stroke="${p.stroke}" stroke-width="2.5" pointer-events="none"/>`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="14" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="2" pointer-events="none"/>`);
+    });
+
+    svg.innerHTML = parts.join('');
+  }
+
+  function updateToolUI() {
+    document.getElementById('modeMove').classList.toggle('active', tool === 'move');
+    document.getElementById('modeWallH').classList.toggle('active', tool === 'wallH');
+    document.getElementById('modeWallV').classList.toggle('active', tool === 'wallV');
+    const hint = document.getElementById('hintText');
+    if (tool === 'move') {
+      hint.textContent = '点击高亮格移动棋子（面对面可直接越过对手）';
+    } else if (previewWall) {
+      hint.textContent = '再次轻触该交叉点确认落板，或点其他交叉点微调';
+    } else {
+      hint.textContent = '轻触格缝交叉点预览挡板位置（绝不可完全封死通路）';
+    }
+    drawBoard();
+  }
+
+  svg.addEventListener('click', (ev) => {
+    if (!state || !window.LifeHub || state.outcome >= 0) return;
+    const target = ev.target;
+    if (tool === 'move') {
+      const cellAttr = target.getAttribute('data-cell');
+      if (!cellAttr) return;
+      const [r, c] = cellAttr.split(',');
+      window.LifeHub.haptic('light');
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+        gameId: 'quoridor', kind: 'move', row: r, col: c
+      });
+    } else {
+      const wallAttr = target.getAttribute('data-wall');
+      if (!wallAttr) return;
+      const [rStr, cStr, o] = wallAttr.split(',');
+      const r = Number(rStr), c = Number(cStr);
+      if (previewWall && previewWall.r === r && previewWall.c === c && previewWall.o === o) {
+        previewWall = null;
+        window.LifeHub.haptic('medium');
+        window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+          gameId: 'quoridor', kind: 'wall', row: rStr, col: cStr, o
+        });
+      } else {
+        previewWall = { r, c, o };
+        window.LifeHub.haptic('light');
+        updateToolUI();
+      }
+    }
+  });
+
+  function renderData(data) {
+    if (!data) return;
+    const metrics = data.metrics || [];
+    if (metrics[0]) document.getElementById('statusText').textContent = metrics[0].value || '对局中';
+    if (metrics[1]) document.getElementById('stepsVal').textContent = metrics[1].value || '0';
+    if (metrics[2]) {
+      document.getElementById('thirdKey').textContent = metrics[2].label || '战绩';
+      document.getElementById('thirdVal').textContent = metrics[2].value || '-';
+    }
+    if (data.motionBoard && data.motionBoard.subtitle) {
+      document.getElementById('subText').textContent = data.motionBoard.subtitle;
+    }
+
+    const fv = data.fieldValues;
+    if (!fv || !fv.qr_meta) return;
+    try {
+      const m = fv.qr_meta.split(',');
+      const walls = (fv.qr_walls || '').split(';').filter(Boolean).map(w => {
+        const o = w[0];
+        const [r, c] = w.slice(1).split(',');
+        return { o, r: Number(r), c: Number(c) };
+      });
+      const validMoves = (fv.qr_moves || '').split(';').filter(Boolean).map(p => {
+        const [r, c] = p.split(',');
+        return [Number(r), Number(c)];
+      });
+      const next = {
+        p0Row: Number(m[0]), p0Col: Number(m[1]),
+        p1Row: Number(m[2]), p1Col: Number(m[3]),
+        p0Walls: Number(m[4]), p1Walls: Number(m[5]),
+        turn: Number(m[6]), localSide: Number(m[7]),
+        mode: m[8] || 'SINGLE', outcome: Number(m[9]),
+        revision: Number(m[10]), canUndo: m[11] === '1',
+        walls, validMoves, lastToken: fv.qr_last || ''
+      };
+      if (lastRevision >= 0 && next.revision !== lastRevision) {
+        playWoodSound(next.lastToken && next.lastToken.startsWith('w:'));
+        previewWall = null;
+        // 放完板后自动切回走子，操作更顺手
+        if (next.lastToken && next.lastToken.startsWith('w:')) tool = 'move';
+      }
+      lastRevision = next.revision;
+      state = next;
+
+      const dot = document.getElementById('turnDot');
+      dot.className = 'turn-dot ' + (state.outcome >= 0 ? 'win' : state.turn === 0 ? 'p0' : 'p1');
+
+      const flipped = isFlipped();
+      const topSide = flipped ? 0 : 1;
+      const botSide = flipped ? 1 : 0;
+      document.getElementById('topDot').className = 'turn-dot ' + (topSide === 0 ? 'p0' : 'p1');
+      document.getElementById('botDot').className = 'turn-dot ' + (botSide === 0 ? 'p0' : 'p1');
+      document.getElementById('topLabel').textContent = topSide === 0
+        ? `象牙白 · 余 ${state.p0Walls} 板` : `墨玉青 · 余 ${state.p1Walls} 板`;
+      document.getElementById('botLabel').textContent = botSide === 0
+        ? `象牙白 · 余 ${state.p0Walls} 板` : `墨玉青 · 余 ${state.p1Walls} 板`;
+      renderPegs('topPegs', topSide === 0 ? state.p0Walls : state.p1Walls);
+      renderPegs('botPegs', botSide === 0 ? state.p0Walls : state.p1Walls);
+
+      document.getElementById('btnUndo').disabled = !state.canUndo;
+      updateToolUI();
+    } catch (_) {}
+  }
+
+  document.getElementById('modeMove').onclick = () => { tool = 'move'; previewWall = null; updateToolUI(); };
+  document.getElementById('modeWallH').onclick = () => { tool = 'wallH'; previewWall = null; updateToolUI(); };
+  document.getElementById('modeWallV').onclick = () => { tool = 'wallV'; previewWall = null; updateToolUI(); };
+  document.getElementById('btnUndo').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', { gameId: 'quoridor' });
+  document.getElementById('btnRestart').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', { gameId: 'quoridor' });
+  document.getElementById('btnLobby').onclick = () => window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.open_lobby_host', { gameId: 'quoridor' });
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>

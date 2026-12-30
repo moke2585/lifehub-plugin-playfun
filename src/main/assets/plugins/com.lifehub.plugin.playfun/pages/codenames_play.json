@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "pageId": "codenames_play",
+  "title": "秘密代号",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "codenames"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/codenames/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

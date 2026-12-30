@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>双人微操合集</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #f4ece0;
+    background:
+      linear-gradient(180deg, rgba(22, 16, 12, 0.48) 0%, rgba(16, 11, 8, 0.62) 100%),
+      url("https://plugin.lifehub.local/art/bg/table_tatami_wood.webp") center/cover no-repeat,
+      #191512;
+  }
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 12px 10px;
+    gap: 7px;
+  }
+  .topbar {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; padding-right: 132px; min-height: 36px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .bolt-icon {
+    width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+    background: linear-gradient(135deg, #e8b64c, #b57418);
+    border: 2px solid #4d2e08; display: grid; place-items: center;
+    color: #241404;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.42);
+  }
+  .bolt-icon svg { width: 16px; height: 16px; display: block; }
+  .title { font-size: 17px; font-weight: 900; letter-spacing: 1px; }
+
+  .ctrl-strip {
+    width: 100%; max-width: 680px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 5px; flex-wrap: wrap;
+    background: #26201c; border: 1.5px solid #473c34;
+    border-radius: 9px; padding: 5px 7px;
+  }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+  .chip {
+    appearance: none; border: 1.5px solid #52453b;
+    background: #332b25; color: #d4c8bc;
+    font-size: 11px; font-weight: 800;
+    padding: 5px 8px; border-radius: 6px; cursor: pointer;
+  }
+  .chip.active {
+    background: linear-gradient(180deg, #ebb959 0%, #c48826 100%);
+    border-color: #f6d893; color: #261604;
+  }
+
+  /* 复古木框双人对决台 */
+  .cabinet {
+    flex: 1; width: 100%; max-width: 620px; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 10px; border-radius: 20px;
+    background: linear-gradient(180deg, #754e2c 0%, #52341b 55%, #3a2310 100%);
+    border-top: 2px solid #b58554; border-bottom: 7px solid #241307;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.68);
+    gap: 8px;
+  }
+  .pad {
+    height: 82px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 18px; cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.06s;
+  }
+  .pad:active { transform: scale(0.985); }
+  .pad.red {
+    background: linear-gradient(180deg, #cf4642 0%, #992522 100%);
+    border: 2px solid #f08986; box-shadow: 0 4px 0 #59110f;
+  }
+  .pad.red.flipped { transform: rotate(180deg); }
+  .pad.red.flipped:active { transform: rotate(180deg) scale(0.985); }
+  .pad.blue {
+    background: linear-gradient(180deg, #327cc4 0%, #1d518a 100%);
+    border: 2px solid #82bef2; box-shadow: 0 4px 0 #0e2e52;
+  }
+  .pad-label { font-size: 20px; font-weight: 900; letter-spacing: 2px; text-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+  .stars { font-size: 18px; letter-spacing: 3px; color: #ffe082; }
+
+  .arena-wrap {
+    flex: 1; width: 100%; min-height: 0;
+    position: relative; border-radius: 12px; overflow: hidden;
+    background:
+      url("https://plugin.lifehub.local/art/textures/duelarena_oak.webp") center/cover no-repeat,
+      #b58652;
+    border: 2px solid #3c220e;
+    box-shadow: inset 0 4px 14px rgba(24, 12, 4, 0.52);
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .round-banner {
+    position: absolute; inset: 0; z-index: 5;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    background: rgba(20, 14, 10, 0.88);
+    padding: 20px; text-align: center;
+  }
+  .round-banner.show { display: flex; }
+  .rb-card {
+    width: 100%; max-width: 300px;
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    padding: 18px 16px; border-radius: 12px;
+    background:
+      linear-gradient(180deg, rgba(44, 30, 18, 0.94) 0%, rgba(28, 19, 12, 0.97) 100%),
+      url("https://plugin.lifehub.local/art/textures/quoridor_walnut.webp") center/cover no-repeat;
+    border: 2px solid #9e7540;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 228, 178, 0.22);
+  }
+  .rb-tag {
+    padding: 3px 12px; border-radius: 99px;
+    background: #d99d38; color: #261604; font-size: 12px; font-weight: 900;
+  }
+  .rb-title { font-size: 26px; font-weight: 900; color: #fff6e5; }
+  .rb-sub { font-size: 13px; color: #d4c4ae; max-width: 280px; }
+  .rb-btn {
+    margin-top: 4px; padding: 11px 28px; border-radius: 9px;
+    border: 1.5px solid #f2d28c;
+    background: linear-gradient(180deg, #ebb959 0%, #c48826 100%);
+    color: #241504; font-size: 15px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 3px 0 #66420c;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="bolt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4.5 13.5H11L10 22l9.5-11.5H13L13 2z"/></svg></div>
+      <div class="title">双人微操合集</div>
+    </div>
+  </div>
+
+  <div class="ctrl-strip">
+    <div class="seg">
+      <button class="chip active" data-g="tourney">五局三胜</button>
+      <button class="chip" data-g="reaction">枪手</button>
+      <button class="chip" data-g="tug">拔河</button>
+      <button class="chip" data-g="tank">坦克</button>
+      <button class="chip" data-g="grab">拍手</button>
+    </div>
+    <div class="seg">
+      <button class="chip active" id="btnMode">同屏双人</button>
+      <button class="chip" id="btnSound">声</button>
+    </div>
+  </div>
+
+  <div class="cabinet">
+    <div class="pad red flipped" id="padTop">
+      <div class="stars" id="starsTop">☆☆☆</div>
+      <div class="pad-label" id="labelTop">红方开火</div>
+    </div>
+
+    <div class="arena-wrap">
+      <canvas id="arena"></canvas>
+      <div class="round-banner show" id="banner">
+        <div class="rb-card">
+          <div class="rb-tag" id="rbTag">五局三胜 · 第 1 局</div>
+          <div class="rb-title" id="rbTitle">西部枪手</div>
+          <div class="rb-sub" id="rbSub">等待信号灯变绿响铃后抢先按下！红灯抢跑直接判负</div>
+          <button class="rb-btn" id="rbBtn">开始本局</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="pad blue" id="padBot">
+      <div class="pad-label" id="labelBot">蓝方开火</div>
+      <div class="stars" id="starsBot">☆☆☆</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('arena');
+  const ctx = canvas.getContext('2d');
+  const W = 400, H = 440;
+
+  const GAMES = [
+    { id: 'reaction', name: '西部枪手', btn: '开火！', desc: '等待信号灯变绿响铃后抢先按下！红灯抢跑直接判负' },
+    { id: 'tug', name: '极速拔河', btn: '用力拉！', desc: '疯狂连点己方按钮，把麻绳红结拉过己方白线即胜' },
+    { id: 'tank', name: '坦克弹射', btn: '发射炮弹', desc: '炮塔自动摆动，看准反弹弹道开火击中对方坦克！' },
+    { id: 'grab', name: '抢分拍手', btn: '抢拍！', desc: '出现金奖章时抢先拍下 +1 分，误拍红炸弹 -1 分，先到 5 分胜' }
+  ];
+
+  let playMode = 'local_2p'; // 'local_2p' | 'single'
+  let selection = 'tourney'; // 'tourney' | 'reaction' | 'tug' | 'tank' | 'grab'
+  let curGameIdx = 0;
+  let scoreTop = 0, scoreBot = 0;
+  let roundNum = 1;
+  let running = false;
+  let matchOver = false;
+  let matchStartMs = Date.now();
+  let soundOn = true;
+  let audioCtx = null;
+
+  // 各小局状态
+  let rx = { state: 'wait', timer: 0, goAt: 0, aiTimer: 0 };
+  let tug = { pos: 0, vel: 0, aiTimer: 0 }; // pos: -100(top win) .. +100(bot win)
+  let tank = { aTop: Math.PI / 2, aBot: -Math.PI / 2, bullets: [], cdTop: 0, cdBot: 0, aiTimer: 0 };
+  let grab = { item: null, timer: 0.7, pTop: 0, pBot: 0, aiTimer: 0 };
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) { return null; }
+  }
+
+  function beep(freq, dur, type = 'triangle', vol = 0.2) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.45), now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  }
+
+  function starsStr(n) {
+    return '★'.repeat(Math.min(3, n)) + '☆'.repeat(Math.max(0, 3 - n));
+  }
+
+  function currentGame() {
+    if (selection === 'tourney') return GAMES[curGameIdx % GAMES.length];
+    return GAMES.find(g => g.id === selection) || GAMES[0];
+  }
+
+  function syncChrome() {
+    const g = currentGame();
+    document.getElementById('starsTop').textContent = starsStr(scoreTop);
+    document.getElementById('starsBot').textContent = starsStr(scoreBot);
+    document.getElementById('labelTop').textContent = (playMode === 'single' ? 'AI · ' : '红方 · ') + g.btn;
+    document.getElementById('labelBot').textContent = '蓝方 · ' + g.btn;
+    document.getElementById('padTop').classList.toggle('flipped', playMode === 'local_2p');
+    document.getElementById('btnMode').textContent = playMode === 'local_2p' ? '同屏双人' : '单人 AI';
+    document.getElementById('btnSound').textContent = soundOn ? '声' : '静';
+    document.querySelectorAll('[data-g]').forEach(el => {
+      el.classList.toggle('active', el.dataset.g === selection);
+    });
+  }
+
+  function showPreRound(subOverride) {
+    running = false;
+    const g = currentGame();
+    document.getElementById('rbTag').textContent = matchOver
+      ? '本场结算'
+      : (selection === 'tourney' ? `五局三胜 · 第 ${roundNum} 局` : `自由对决 · ${g.name}`);
+    document.getElementById('rbTitle').textContent = matchOver
+      ? (scoreBot >= 3 ? (playMode === 'single' ? '你赢得冠军！' : '蓝方夺冠！') : (playMode === 'single' ? 'AI 赢得冠军' : '红方夺冠！'))
+      : g.name;
+    document.getElementById('rbSub').textContent = subOverride || g.desc;
+    document.getElementById('rbBtn').textContent = matchOver ? '再来一场' : '开始本局';
+    document.getElementById('banner').classList.add('show');
+    syncChrome();
+  }
+
+  function startRound() {
+    if (matchOver) {
+      scoreTop = 0; scoreBot = 0; roundNum = 1; curGameIdx = 0; matchOver = false;
+      matchStartMs = Date.now();
+    }
+    const g = currentGame();
+    document.getElementById('banner').classList.remove('show');
+    running = true;
+    beep(540, 0.1);
+
+    if (g.id === 'reaction') {
+      rx = { state: 'wait', timer: 1.5 + Math.random() * 2.4, goAt: 0, aiTimer: 0.24 + Math.random() * 0.22 };
+    } else if (g.id === 'tug') {
+      tug = { pos: 0, vel: 0, aiTimer: 0.16 };
+    } else if (g.id === 'tank') {
+      tank = { aTop: Math.PI / 2, aBot: -Math.PI / 2, bullets: [], cdTop: 0, cdBot: 0, aiTimer: 0.7 };
+    } else if (g.id === 'grab') {
+      grab = { item: null, timer: 0.6, pTop: 0, pBot: 0, aiTimer: 0.35 };
+    }
+    syncChrome();
+  }
+
+  function winRound(winner, reason) {
+    if (!running) return;
+    running = false;
+    if (winner === 'bot') scoreBot++; else scoreTop++;
+    beep(winner === 'bot' ? 780 : 420, 0.22, 'triangle', 0.24);
+    if (window.LifeHub) window.LifeHub.haptic('medium');
+
+    if (scoreBot >= 3 || scoreTop >= 3) {
+      matchOver = true;
+      const dur = Math.max(1, Math.round((Date.now() - matchStartMs) / 1000));
+      if (window.LifeHub) {
+        window.LifeHub.callAction('com.lifehub.plugin.playfun.play_finish_local', {
+          gameId: 'duelarena',
+          mode: playMode === 'single' ? 'single' : 'local_2p',
+          result: playMode === 'single' ? (scoreBot >= 3 ? 'WIN' : 'LOSE') : 'FINISHED',
+          score: String(scoreBot),
+          opponentScore: String(scoreTop),
+          steps: String(roundNum),
+          durationSec: String(dur),
+          note: `${reason} · 总分 ${scoreBot}:${scoreTop}`
+        });
+      }
+      showPreRound(`最终比分 蓝 ${scoreBot} : 红 ${scoreTop}（${reason}）`);
+    } else {
+      roundNum++;
+      if (selection === 'tourney') curGameIdx++;
+      showPreRound(`${reason} · 当前比分 蓝 ${scoreBot} : 红 ${scoreTop}`);
+    }
+  }
+
+  function onPadPress(side) {
+    if (!running) return;
+    if (side === 'top' && playMode === 'single') return;
+    triggerAction(side);
+  }
+
+  function triggerAction(side) {
+    const g = currentGame();
+    if (g.id === 'reaction') {
+      if (rx.state === 'wait') {
+        beep(150, 0.25, 'sawtooth');
+        winRound(side === 'bot' ? 'top' : 'bot', `${side === 'bot' ? '蓝方' : '红方'}抢跑犯规！`);
+      } else if (rx.state === 'go') {
+        const ms = Math.round(performance.now() - rx.goAt);
+        beep(880, 0.14);
+        winRound(side, `${side === 'bot' ? '蓝方' : '红方'}极速命中（${ms} ms）！`);
+      }
+    } else if (g.id === 'tug') {
+      tug.vel += (side === 'bot' ? 1 : -1) * 58;
+      beep(side === 'bot' ? 460 : 390, 0.04, 'sine', 0.12);
+    } else if (g.id === 'tank') {
+      const cd = side === 'bot' ? tank.cdBot : tank.cdTop;
+      if (cd > 0) return;
+      const sx = W / 2, sy = side === 'bot' ? H - 46 : 46;
+      const ang = side === 'bot' ? tank.aBot : tank.aTop;
+      tank.bullets.push({
+        owner: side, x: sx + Math.cos(ang) * 26, y: sy + Math.sin(ang) * 26,
+        vx: Math.cos(ang) * 320, vy: Math.sin(ang) * 320, bounces: 2
+      });
+      if (side === 'bot') tank.cdBot = 0.55; else tank.cdTop = 0.55;
+      beep(300, 0.08, 'square', 0.15);
+    } else if (g.id === 'grab') {
+      if (!grab.item) return;
+      const isGood = grab.item.type === 'gold';
+      if (side === 'bot') grab.pBot = Math.max(0, grab.pBot + (isGood ? 1 : -1));
+      else grab.pTop = Math.max(0, grab.pTop + (isGood ? 1 : -1));
+      beep(isGood ? 760 : 180, 0.1, isGood ? 'triangle' : 'sawtooth');
+      grab.item = null;
+      grab.timer = 0.55 + Math.random() * 0.45;
+      if (grab.pBot >= 5) winRound('bot', '蓝方率先拍满 5 分！');
+      else if (grab.pTop >= 5) winRound('top', '红方率先拍满 5 分！');
+    }
+  }
+
+  function update(dt) {
+    if (!running) return;
+    const g = currentGame();
+    if (g.id === 'reaction') {
+      if (rx.state === 'wait') {
+        rx.timer -= dt;
+        if (rx.timer <= 0) {
+          rx.state = 'go';
+          rx.goAt = performance.now();
+          beep(980, 0.16, 'sine', 0.28);
+        }
+      } else if (rx.state === 'go' && playMode === 'single') {
+        rx.aiTimer -= dt;
+        if (rx.aiTimer <= 0) triggerAction('top');
+      }
+    } else if (g.id === 'tug') {
+      tug.pos += tug.vel * dt;
+      tug.vel *= Math.pow(0.84, dt * 60);
+      if (playMode === 'single') {
+        tug.aiTimer -= dt;
+        if (tug.aiTimer <= 0) {
+          tug.aiTimer = 0.13 + Math.random() * 0.06;
+          triggerAction('top');
+        }
+      }
+      if (tug.pos >= 100) winRound('bot', '蓝方大力拔河获胜！');
+      else if (tug.pos <= -100) winRound('top', '红方大力拔河获胜！');
+    } else if (g.id === 'tank') {
+      const t = performance.now() * 0.0018;
+      tank.aTop = Math.PI / 2 + Math.sin(t) * 1.15;
+      tank.aBot = -Math.PI / 2 + Math.sin(t + 1.3) * 1.15;
+      tank.cdTop = Math.max(0, tank.cdTop - dt);
+      tank.cdBot = Math.max(0, tank.cdBot - dt);
+      if (playMode === 'single') {
+        tank.aiTimer -= dt;
+        if (tank.aiTimer <= 0) {
+          tank.aiTimer = 0.75 + Math.random() * 0.5;
+          triggerAction('top');
+        }
+      }
+      const blocks = [{ x: 75, y: H/2 - 14, w: 80, h: 28 }, { x: W - 155, y: H/2 - 14, w: 80, h: 28 }];
+      for (let i = tank.bullets.length - 1; i >= 0; i--) {
+        const b = tank.bullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        let hitWall = false;
+        if (b.x < 8 || b.x > W - 8) { b.vx = -b.vx; b.x = Math.max(8, Math.min(W - 8, b.x)); hitWall = true; }
+        if (b.y < 8 || b.y > H - 8) { b.vy = -b.vy; b.y = Math.max(8, Math.min(H - 8, b.y)); hitWall = true; }
+        for (const blk of blocks) {
+          if (b.x > blk.x && b.x < blk.x + blk.w && b.y > blk.y && b.y < blk.y + blk.h) {
+            b.vy = -b.vy;
+            b.y = b.vy > 0 ? blk.y + blk.h + 2 : blk.y - 2;
+            hitWall = true;
+          }
+        }
+        if (hitWall) {
+          b.bounces--;
+          if (b.bounces < 0) { tank.bullets.splice(i, 1); continue; }
+          beep(240, 0.04, 'triangle', 0.1);
+        }
+        // 命中判定
+        if (b.owner !== 'top' && Math.hypot(b.x - W / 2, b.y - 46) < 26) {
+          winRound('bot', '蓝方炮弹精准击毁红方坦克！'); return;
+        }
+        if (b.owner !== 'bot' && Math.hypot(b.x - W / 2, b.y - (H - 46)) < 26) {
+          winRound('top', '红方炮弹精准击毁蓝方坦克！'); return;
+        }
+      }
+    } else if (g.id === 'grab') {
+      grab.timer -= dt;
+      if (!grab.item && grab.timer <= 0) {
+        const isGold = Math.random() < 0.72;
+        grab.item = { type: isGold ? 'gold' : 'bomb', ttl: isGold ? 1.35 : 1.05 };
+        grab.aiTimer = isGold ? (0.30 + Math.random() * 0.25) : 9.9;
+        beep(isGold ? 620 : 220, 0.06);
+      } else if (grab.item) {
+        grab.item.ttl -= dt;
+        if (playMode === 'single') {
+          grab.aiTimer -= dt;
+          if (grab.aiTimer <= 0) triggerAction('top');
+        }
+        if (grab.item && grab.item.ttl <= 0) {
+          grab.item = null;
+          grab.timer = 0.45 + Math.random() * 0.45;
+        }
+      }
+    }
+  }
+
+  function draw() {
+    const cw = canvas.width, ch = canvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.save();
+
+    // 严格等比缩放至逻辑竞技场 W×H 并居中，透明底让真实橡木桌台纹理透出
+    const scale = Math.min(cw / W, ch / H);
+    const ox = (cw - W * scale) / 2;
+    const oy = (ch - H * scale) / 2;
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    // 逻辑竞技场柔和浅羊皮纸叠层与边界线（与坦克反弹墙严格对齐，同时保留橡木纹质感）
+    ctx.fillStyle = 'rgba(246, 236, 214, 0.42)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(66, 40, 18, 0.48)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    ctx.strokeStyle = 'rgba(66, 40, 18, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+
+    const g = currentGame();
+    if (g.id === 'reaction') {
+      const isGo = rx.state === 'go';
+      ctx.fillStyle = isGo ? '#248f54' : '#b8322c';
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 74, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3d2814'; ctx.lineWidth = 6; ctx.stroke();
+      ctx.fillStyle = '#fff9eb';
+      ctx.font = '900 28px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(isGo ? '开火！' : '稳住...', W / 2, H / 2);
+    } else if (g.id === 'tug') {
+      // 上下胜利线
+      ctx.strokeStyle = '#c43a35'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(40, 72); ctx.lineTo(W - 40, 72); ctx.stroke();
+      ctx.strokeStyle = '#256bb0';
+      ctx.beginPath(); ctx.moveTo(40, H - 72); ctx.lineTo(W - 40, H - 72); ctx.stroke();
+      // 麻绳
+      const ky = H / 2 + (tug.pos / 100) * (H / 2 - 72);
+      ctx.strokeStyle = '#9c713c'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(W / 2, 24); ctx.lineTo(W / 2, H - 24); ctx.stroke();
+      // 红丝带结
+      ctx.fillStyle = '#d6332e';
+      ctx.beginPath(); ctx.arc(W / 2, ky, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff5e0'; ctx.lineWidth = 3; ctx.stroke();
+    } else if (g.id === 'tank') {
+      // 掩体石块
+      ctx.fillStyle = '#7d6245'; ctx.strokeStyle = '#47331e'; ctx.lineWidth = 3;
+      [{ x: 75, y: H/2 - 14, w: 80, h: 28 }, { x: W - 155, y: H/2 - 14, w: 80, h: 28 }].forEach(b => {
+        ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeRect(b.x, b.y, b.w, b.h);
+      });
+      // 红蓝坦克 + 瞄准虚线
+      drawTank(W / 2, 46, tank.aTop, '#c93a35', '#781a17');
+      drawTank(W / 2, H - 46, tank.aBot, '#256fb8', '#113c69');
+      tank.bullets.forEach(b => {
+        ctx.fillStyle = b.owner === 'bot' ? '#1c63ad' : '#c4322d';
+        ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (g.id === 'grab') {
+      ctx.fillStyle = '#4a3520'; ctx.font = '900 22px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`红 ${grab.pTop} / 5`, W / 2, 42);
+      ctx.fillText(`蓝 ${grab.pBot} / 5`, W / 2, H - 28);
+      if (grab.item) {
+        const isGold = grab.item.type === 'gold';
+        ctx.fillStyle = isGold ? '#ebb338' : '#b82a2a';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isGold ? '#8c5c0c' : '#590d0d'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.fillStyle = '#fff9eb'; ctx.font = '900 30px system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isGold ? '★ +1' : '✕ -1', W / 2, H / 2);
+      } else {
+        ctx.fillStyle = 'rgba(100,76,48,0.35)'; ctx.font = '700 16px system-ui, sans-serif';
+        ctx.fillText('盯紧桌面中央…', W / 2, H / 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTank(x, y, ang, fill, dark) {
+    ctx.save(); ctx.translate(x, y);
+    // 虚线准星
+    ctx.strokeStyle = 'rgba(80,55,30,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * 95, Math.sin(ang) * 95); ctx.stroke();
+    ctx.setLineDash([]);
+    // 车体
+    ctx.fillStyle = fill; ctx.strokeStyle = dark; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 炮管
+    ctx.rotate(ang);
+    ctx.fillStyle = dark; ctx.fillRect(0, -5, 28, 10);
+    ctx.restore();
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.04, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  document.getElementById('padTop').addEventListener('pointerdown', (e) => { e.preventDefault(); onPadPress('top'); });
+  document.getElementById('padBot').addEventListener('pointerdown', (e) => { e.preventDefault(); onPadPress('bot'); });
+  document.getElementById('rbBtn').onclick = startRound;
+  document.querySelectorAll('[data-g]').forEach(btn => {
+    btn.onclick = () => {
+      selection = btn.dataset.g;
+      scoreTop = 0; scoreBot = 0; roundNum = 1; curGameIdx = 0; matchOver = false;
+      showPreRound();
+    };
+  });
+  document.getElementById('btnMode').onclick = () => {
+    playMode = playMode === 'local_2p' ? 'single' : 'local_2p';
+    scoreTop = 0; scoreBot = 0; roundNum = 1; matchOver = false;
+    showPreRound();
+  };
+  document.getElementById('btnSound').onclick = () => { soundOn = !soundOn; syncChrome(); };
+
+  let inited = false;
+  function renderData(data) {
+    if (inited || !data || !data.fieldValues || !data.fieldValues.duel_mode) return;
+    playMode = data.fieldValues.duel_mode === 'single' ? 'single' : 'local_2p';
+    inited = true;
+    showPreRound();
+  }
+
+  window.addEventListener('resize', resize);
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    new ResizeObserver(resize).observe(canvas.parentElement);
+  }
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+  resize();
+  showPreRound();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

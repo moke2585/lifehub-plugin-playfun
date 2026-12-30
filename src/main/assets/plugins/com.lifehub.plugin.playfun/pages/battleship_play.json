@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "pageId": "battleship_play",
+  "title": "铁甲海战",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "battleship"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/battleship/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

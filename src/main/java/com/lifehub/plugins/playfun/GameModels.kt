@@ -18,9 +18,9 @@ internal val playFunJson: Json = Json {
     encodeDefaults = true
 }
 
-enum class GameMode { SINGLE, LAN_2P }
+enum class GameMode { SINGLE, LOCAL_2P, LAN_2P }
 
-enum class GameCategory { PUZZLE, DEDUCTION, BOARD, CARD }
+enum class GameCategory { PUZZLE, DEDUCTION, BOARD, CARD, ARCADE }
 
 /**
  * 一款游戏的目录定义。
@@ -41,9 +41,16 @@ data class GameDefinition(
 ) {
     val supportsSingle: Boolean get() = GameMode.SINGLE in modes
 
+    val supportsLocal2P: Boolean get() = GameMode.LOCAL_2P in modes
+
     val supportsLan: Boolean get() = GameMode.LAN_2P in modes
 
-    val defaultMode: GameMode get() = if (supportsSingle) GameMode.SINGLE else GameMode.LAN_2P
+    val defaultMode: GameMode
+        get() = when {
+            supportsSingle -> GameMode.SINGLE
+            supportsLocal2P -> GameMode.LOCAL_2P
+            else -> GameMode.LAN_2P
+        }
 
     /** 大厅徽标用的人数描述，例如 `1 人`、`1–2 人`。 */
     val playerBadge: String get() = if (minPlayers == maxPlayers) "${minPlayers} 人" else "$minPlayers–$maxPlayers 人"
@@ -257,6 +264,9 @@ interface PlayFunGameEngine {
 
     /** 该游戏在指定规格（[statsKey]）下的专属统计。 */
     fun statsFor(records: List<HistoryRecord>, statsKey: String): List<PlayFunStat>
+
+    /** 供 WebStage 消费的结构化扩展字段（如步步为营墙面、海战棋舰队雷达等）。 */
+    fun extraFieldValues(state: GameStateEnvelope, mode: GameMode): Map<String, String> = emptyMap()
 }
 
 @Serializable

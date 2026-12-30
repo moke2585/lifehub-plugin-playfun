@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "pageId": "duelarena_play",
+  "title": "双人微操合集",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/duelarena/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}
