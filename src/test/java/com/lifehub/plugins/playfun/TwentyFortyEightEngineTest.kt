@@ -16,7 +16,7 @@ class TwentyFortyEightEngineTest {
 
     @Test
     fun catalogExposesGamesSupportingBothModes() {
-        assertEquals(6, GameCatalog.definitions.size)
+        assertEquals(20, GameCatalog.definitions.size)
         assertEquals(
             listOf(
                 GameCatalog.ID_2048,
@@ -25,6 +25,20 @@ class TwentyFortyEightEngineTest {
                 GameCatalog.ID_MINESWEEPER,
                 GameCatalog.ID_SPIDER,
                 GameCatalog.ID_REDACTED,
+                GameCatalog.ID_AIRHOCKEY,
+                GameCatalog.ID_QUORIDOR,
+                GameCatalog.ID_BATTLESHIP,
+                GameCatalog.ID_OTHELLO,
+                GameCatalog.ID_PATCHWORK,
+                GameCatalog.ID_CODENAMES,
+                GameCatalog.ID_DUELARENA,
+                GameCatalog.ID_COOPLABYRINTH,
+                GameCatalog.ID_BILLIARDS,
+                GameCatalog.ID_BATTLELINE,
+                GameCatalog.ID_GLAZETILE,
+                GameCatalog.ID_ARTILLERY,
+                GameCatalog.ID_LIGHTCYCLE,
+                GameCatalog.ID_DOTSANDBOXES,
             ),
             GameCatalog.definitions.map { it.id },
         )
@@ -33,11 +47,24 @@ class TwentyFortyEightEngineTest {
             GameCatalog.ID_XIANGQI,
             GameCatalog.ID_GOMOKU,
             GameCatalog.ID_REDACTED,
+            GameCatalog.ID_QUORIDOR,
+            GameCatalog.ID_BATTLESHIP,
+            GameCatalog.ID_OTHELLO,
+            GameCatalog.ID_PATCHWORK,
+            GameCatalog.ID_CODENAMES,
+            GameCatalog.ID_BILLIARDS,
+            GameCatalog.ID_BATTLELINE,
+            GameCatalog.ID_GLAZETILE,
+            GameCatalog.ID_ARTILLERY,
+            GameCatalog.ID_DOTSANDBOXES,
         )
         GameCatalog.definitions.forEach { definition ->
             assertTrue(definition.supportsSingle)
             if (definition.id in dualModeIds) {
                 assertTrue(definition.supportsLan)
+                assertEquals("1–2 人", definition.playerBadge)
+            } else if (definition.supportsLocal2P) {
+                assertFalse(definition.supportsLan)
                 assertEquals("1–2 人", definition.playerBadge)
             } else {
                 assertFalse(definition.supportsLan)

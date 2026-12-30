@@ -76,6 +76,8 @@ object PlayFunPlugin : PluginModule {
     const val ACTION_PLAY_TOGGLE_FLAG = PREFIX + "play_toggle_flag"
     const val ACTION_PLAY_DEAL = PREFIX + "play_deal"
     const val ACTION_REDACTED_CASE = PREFIX + "redacted_case"
+    const val ACTION_PLAY_FINISH_LOCAL = PREFIX + "play_finish_local"
+    const val ACTION_AIRHOCKEY_CONFIG = PREFIX + "airhockey_config"
     const val ACTION_PLAY_UNDO = PREFIX + "play_undo"
     const val ACTION_PLAY_RESTART = PREFIX + "play_restart"
     const val ACTION_PLAY_END = PREFIX + "play_end"
@@ -115,6 +117,8 @@ object PlayFunPlugin : PluginModule {
         ACTION_PLAY_TOGGLE_FLAG to PluginActionHandler(::playToggleFlag),
         ACTION_PLAY_DEAL to PluginActionHandler(::playDeal),
         ACTION_REDACTED_CASE to PluginActionHandler(::redactedSelectCase),
+        ACTION_PLAY_FINISH_LOCAL to PluginActionHandler(::playFinishLocal),
+        ACTION_AIRHOCKEY_CONFIG to PluginActionHandler(::airHockeyConfig),
         ACTION_PLAY_UNDO to PluginActionHandler(::playUndo),
         ACTION_PLAY_RESTART to PluginActionHandler(::playRestart),
         ACTION_PLAY_END to PluginActionHandler(::playEnd),
@@ -199,28 +203,31 @@ object PlayFunPlugin : PluginModule {
 
     private fun modeLabel(mode: GameMode): String = when (mode) {
         GameMode.SINGLE -> "单人"
+        GameMode.LOCAL_2P -> "同屏双人"
         GameMode.LAN_2P -> "双人热点"
     }
 
     private fun modeBadge(mode: GameMode): String = when (mode) {
         GameMode.SINGLE -> "单人"
-        GameMode.LAN_2P -> "双人"
+        GameMode.LOCAL_2P -> "同屏双人"
+        GameMode.LAN_2P -> "双人热点"
     }
 
-    private fun definitionModeLabel(definition: GameDefinition): String = when {
-        definition.supportsSingle && definition.supportsLan -> {
+    private fun definitionModeLabel(definition: GameDefinition): String = buildList {
+        if (definition.supportsSingle) {
             val fixedBoard = GameCatalog.engine(definition.id)?.hasBoardSizeOption == false
-            if (fixedBoard) "人机对战 / 双人热点" else "单人 / 双人热点"
+            add(if (fixedBoard && (definition.supportsLan || definition.supportsLocal2P)) "人机对战" else "单人")
         }
-        definition.supportsSingle -> "单人"
-        else -> "双人热点"
-    }
+        if (definition.supportsLocal2P) add("同屏双人")
+        if (definition.supportsLan) add("双人热点")
+    }.joinToString(" / ")
 
     private fun categoryLabel(category: GameCategory): String = when (category) {
         GameCategory.PUZZLE -> "益智"
         GameCategory.DEDUCTION -> "推理"
         GameCategory.BOARD -> "棋盘"
         GameCategory.CARD -> "卡牌"
+        GameCategory.ARCADE -> "竞技"
     }
 
     private fun categoryValue(category: GameCategory): String = when (category) {
@@ -228,6 +235,7 @@ object PlayFunPlugin : PluginModule {
         GameCategory.DEDUCTION -> "deduction"
         GameCategory.BOARD -> "board"
         GameCategory.CARD -> "card"
+        GameCategory.ARCADE -> "arcade"
     }
 
     private fun resultText(result: HistoryResult?): String = when (result) {
@@ -243,17 +251,31 @@ object PlayFunPlugin : PluginModule {
 
     private fun boardSizeValue(side: Int): String = "${side}x${side}"
 
-    /** 对局页路由：2048 使用滑动舞台页，棋盘/扫雷/纸牌使用对应专属舞台页。 */
+    /** 对局页路由：2048 使用滑动舞台页，棋盘/扫雷/纸牌/新双人游戏使用对应专属舞台页。 */
     private fun playPageId(gameId: String): String = when (gameId) {
         GameCatalog.ID_XIANGQI -> "xiangqi_play"
         GameCatalog.ID_GOMOKU -> "gomoku_play"
         GameCatalog.ID_MINESWEEPER -> "minesweeper_play"
         GameCatalog.ID_SPIDER -> "spider_play"
         GameCatalog.ID_REDACTED -> "redacted_play"
+        GameCatalog.ID_AIRHOCKEY -> "airhockey_play"
+        GameCatalog.ID_QUORIDOR -> "quoridor_play"
+        GameCatalog.ID_BATTLESHIP -> "battleship_play"
+        GameCatalog.ID_OTHELLO -> "othello_play"
+        GameCatalog.ID_PATCHWORK -> "patchwork_play"
+        GameCatalog.ID_CODENAMES -> "codenames_play"
+        GameCatalog.ID_DUELARENA -> "duelarena_play"
+        GameCatalog.ID_COOPLABYRINTH -> "cooplabyrinth_play"
+        GameCatalog.ID_BILLIARDS -> "billiards_play"
+        GameCatalog.ID_BATTLELINE -> "battleline_play"
+        GameCatalog.ID_GLAZETILE -> "glazetile_play"
+        GameCatalog.ID_ARTILLERY -> "artillery_play"
+        GameCatalog.ID_LIGHTCYCLE -> "lightcycle_play"
+        GameCatalog.ID_DOTSANDBOXES -> "dotsandboxes_play"
         else -> "play"
     }
 
-    private fun playRefreshSources(gameId: String): Array<String> =
+    internal fun playRefreshSources(gameId: String): Array<String> =
         if (gameId == GameCatalog.ID_REDACTED) {
             arrayOf(
                 SOURCE_PLAY,
@@ -268,11 +290,16 @@ object PlayFunPlugin : PluginModule {
             arrayOf(SOURCE_PLAY)
         }
 
-    /** 游戏详情页路由：2048 保留规格页，纯单人游戏用精简单人详情页，双人棋盘共用详情页。 */
-    private fun detailPageId(gameId: String): String = when {
-        gameId == GameCatalog.ID_2048 -> "game_detail"
-        GameCatalog.find(gameId)?.supportsLan == false -> "single_detail"
-        else -> "board_detail"
+    /** 游戏详情页路由：按支持的模式组合分发对应详情页。 */
+    private fun detailPageId(gameId: String): String {
+        val def = GameCatalog.find(gameId)
+        return when {
+            gameId == GameCatalog.ID_2048 -> "game_detail"
+            def != null && def.supportsLocal2P && def.supportsLan -> "tri_detail"
+            def != null && def.supportsLocal2P && !def.supportsLan -> "local_detail"
+            def?.supportsLan == false -> "single_detail"
+            else -> "board_detail"
+        }
     }
 
     private fun boardLabelOf(gameId: String, side: Int): String =
@@ -344,9 +371,9 @@ object PlayFunPlugin : PluginModule {
         val params = context.request.params
         val current = PlayFunStore.loadSettings(storage)
         val players = params["filter_players"].orEmpty()
-            .takeIf { it in setOf("all", "single", "lan") } ?: current.hubPlayers
+            .takeIf { it in setOf("all", "single", "local", "lan") } ?: current.hubPlayers
         val category = params["filter_category"].orEmpty()
-            .takeIf { it in setOf("all", "puzzle", "deduction", "board", "card") } ?: current.hubCategory
+            .takeIf { it in setOf("all", "puzzle", "deduction", "board", "card", "arcade") } ?: current.hubCategory
         PlayFunStore.saveSettings(storage, current.copy(hubPlayers = players, hubCategory = category))
         return okRefresh(SOURCE_HUB)
     }
@@ -430,6 +457,7 @@ object PlayFunPlugin : PluginModule {
         val filtered = GameCatalog.definitions.filter { definition ->
             val playersMatch = when (settings.hubPlayers) {
                 "single" -> definition.supportsSingle
+                "local" -> definition.supportsLocal2P
                 "lan" -> definition.supportsLan
                 else -> true
             }
@@ -517,8 +545,12 @@ object PlayFunPlugin : PluginModule {
         val params = context.request.params
         val gameId = resolveGameId(storage, params)
         val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (!definition.supportsSingle) {
-            return failure("该游戏仅支持双人热点，请创建或加入房间")
+        val wantLocal2P = params["playMode"] == "local_2p" && definition.supportsLocal2P
+        val targetMode = when {
+            wantLocal2P -> GameMode.LOCAL_2P
+            definition.supportsSingle -> GameMode.SINGLE
+            definition.supportsLocal2P -> GameMode.LOCAL_2P
+            else -> return failure("该游戏仅支持双人热点，请创建或加入房间")
         }
         val engine = GameCatalog.engine(gameId) ?: return failure("玩法引擎不可用")
         val settings = PlayFunStore.loadSettings(storage)
@@ -537,17 +569,17 @@ object PlayFunPlugin : PluginModule {
         rememberGame(storage, gameId)
         val key = engine.singleActiveKey(side)
         val existing = loadSingleFor(engine, storage, side)
-        if (existing == null || existing.finished) {
+        if (existing == null || existing.finished || existing.mode != targetMode) {
             val state = engine.startNew(
                 PlayFunRuntime.seedGenerator(),
                 now(),
-                playFunOptions(GameMode.SINGLE, side, localSide = 0),
+                playFunOptions(targetMode, side, localSide = 0),
             )
             PlayFunStore.saveActive(storage, key, state)
         }
         val navigateParams = buildMap {
             put("gameId", gameId)
-            put("mode", "single")
+            put("mode", if (targetMode == GameMode.LOCAL_2P) "local" else "single")
             if (engine.hasBoardSizeOption) put("side", side.toString())
         }
         return Navigate(playPageId(gameId), navigateParams)
@@ -1145,7 +1177,10 @@ object PlayFunPlugin : PluginModule {
         val gameId = GameCatalog.normalizeId(params["gameId"].orEmpty())
             .ifBlank { settings.lastGameId }
             .ifBlank { GameCatalog.ID_2048 }
-            .takeIf { GameCatalog.find(it)?.supportsSingle == true }
+            .takeIf {
+                val def = GameCatalog.find(it)
+                def != null && (def.supportsSingle || def.supportsLocal2P)
+            }
             ?: GameCatalog.ID_2048
         val engine = GameCatalog.engine(gameId) ?: return null
         val side = if (engine.hasBoardSizeOption) {
@@ -1158,7 +1193,7 @@ object PlayFunPlugin : PluginModule {
             engine.sanitizeBoardSize(0)
         }
         val state = loadSingleFor(engine, storage, side) ?: return null
-        return PlayContext(gameId, GameMode.SINGLE, state, null)
+        return PlayContext(gameId, state.mode, state, null)
     }
 
     private fun playSwipe(context: PluginActionContext): PluginActionResult {
@@ -1172,7 +1207,7 @@ object PlayFunPlugin : PluginModule {
         if (engine.lanSyncMode != LanSyncMode.RACE) return PluginActionResult.Success
         val now = now()
         return when (ctx.mode) {
-            GameMode.SINGLE -> singleSwipe(storage, ctx.gameId, engine, ctx.state, direction, now)
+            GameMode.SINGLE, GameMode.LOCAL_2P -> singleSwipe(storage, ctx.gameId, engine, ctx.state, direction, now)
             GameMode.LAN_2P -> lanSwipe(storage, ctx, engine, direction, now)
         }
     }
@@ -1275,7 +1310,7 @@ object PlayFunPlugin : PluginModule {
         val engine = GameCatalog.engine(ctx.gameId) ?: return failure("玩法引擎不可用")
         if (engine.lanSyncMode != LanSyncMode.TURN_BASED) return PluginActionResult.Success
         val now = now()
-        return if (ctx.mode == GameMode.SINGLE) {
+        return if (ctx.mode != GameMode.LAN_2P) {
             singleTap(storage, ctx, engine, params, now)
         } else {
             lanTap(storage, ctx, engine, params, now)
@@ -1455,10 +1490,75 @@ object PlayFunPlugin : PluginModule {
         val state = engine.startNew(
             PlayFunRuntime.seedGenerator(),
             now(),
-            playFunOptions(GameMode.SINGLE, side, localSide = 0),
+            playFunOptions(ctx.mode, side, localSide = 0),
         )
         PlayFunStore.saveActive(storage, engine.singleActiveKey(side), state)
         return okRefresh(*playRefreshSources(ctx.gameId), message = "已重新开始（${engine.boardLabel(side)}）")
+    }
+
+    /** 实时 Canvas 类游戏（如桌上冰球）对局结束后上报结算并写入历史记录。 */
+    private fun playFinishLocal(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val params = context.request.params
+        val gameId = GameCatalog.normalizeId(params["gameId"].orEmpty()).ifBlank { resolveGameId(storage, params) }
+        val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
+        val engine = GameCatalog.engine(gameId) ?: return failure("玩法引擎不可用")
+        val mode = when (params["mode"].orEmpty()) {
+            "local", "local_2p", GameMode.LOCAL_2P.name -> GameMode.LOCAL_2P
+            else -> GameMode.SINGLE
+        }
+        val result = when (params["result"].orEmpty().uppercase()) {
+            "WIN" -> HistoryResult.WIN
+            "LOSE" -> HistoryResult.LOSE
+            else -> HistoryResult.FINISHED
+        }
+        val score = params["score"]?.toIntOrNull() ?: 0
+        val opponentScore = params["opponentScore"]?.toIntOrNull()
+        val steps = params["steps"]?.toIntOrNull() ?: 0
+        val durationSec = params["durationSec"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val note = params["note"].orEmpty()
+        val boardSize = params["boardSize"]?.toIntOrNull() ?: engine.sanitizeBoardSize(0)
+        val draft = HistoryDraft(
+            gameId = definition.id,
+            mode = mode,
+            category = definition.category,
+            result = result,
+            score = score,
+            maxTile = opponentScore ?: 0,
+            steps = steps,
+            durationSec = durationSec,
+            note = note,
+            boardSize = boardSize,
+            statsKey = engine.detailStatsKey(boardSize),
+        )
+        PlayFunStore.addHistory(
+            storage = storage,
+            draft = draft,
+            playedAt = now(),
+            result = result,
+            opponentName = if (mode == GameMode.LOCAL_2P) "同屏对手" else "AI",
+            opponentScore = opponentScore,
+            durationSec = durationSec,
+            note = note,
+        )
+        return okRefresh(SOURCE_PLAY, SOURCE_HISTORY)
+    }
+
+    /** 桌上冰球：在舞台内切换同屏双人/单人 AI、赛制分数与 AI 难度。 */
+    private fun airHockeyConfig(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val params = context.request.params
+        val engine = GameCatalog.engine(GameCatalog.ID_AIRHOCKEY) ?: return failure("玩法引擎不可用")
+        val key = engine.singleActiveKey(0)
+        val current = PlayFunStore.loadActive(storage, key) ?: engine.startNew(
+            PlayFunRuntime.seedGenerator(),
+            now(),
+            playFunOptions(GameMode.LOCAL_2P, AirHockeyEngine.DEFAULT_TARGET_SCORE, 0),
+        )
+        val step = engine.handleAction(current, AirHockeyEngine.ACTION_CONFIG, params, now())
+        if (!step.changed) return PluginActionResult.Success
+        PlayFunStore.saveActive(storage, key, step.state)
+        return okRefresh(SOURCE_PLAY)
     }
 
     /** 《涂黑档案》：单人模式下切换案件卷宗并开始新侦查。 */
@@ -1607,27 +1707,46 @@ object PlayFunPlugin : PluginModule {
         }
         caseData.clues.forEach { clue ->
             val revealed = clue.id in revealedSet || ctx.state.finished
+            val viewable = engine.canViewClueContent(ctx.state, board, clue)
+            val faxShared = clue.id in board.sharedClueIds
             val canReveal = !ctx.state.finished && !revealed &&
                 (ctx.mode == GameMode.SINGLE || clue.ownerSide == ctx.state.localSide)
             val ownerLabel = if (clue.ownerSide == 0) "探员 A" else "探员 B"
             val status = when {
-                revealed -> "revealed"
+                viewable -> "revealed"
+                revealed -> "partner_revealed"
                 canReveal -> "sealed"
                 else -> "locked"
             }
             items += PluginDataItem(
                 id = "clue:${clue.id}",
-                title = "${clue.code}|${clue.source}",
-                subtitle = if (revealed) clue.text else clue.redactedHint,
+                title = "${clue.code}|${clue.source}|${clue.ownerSide}|${if (faxShared) "1" else "0"}",
+                subtitle = when {
+                    viewable -> clue.text
+                    revealed -> "【双盲加密】$ownerLabel 已拆封检视，请口头比对细节，或由搭档加密传真共享。"
+                    else -> clue.redactedHint
+                },
                 badge = status,
                 leadingText = if (clue.isEvidence) "evidence" else "testimony",
-                footer = if (revealed) {
-                    board.filedBy[clue.id]?.let { "由 $it 拆封" } ?: "公开档案"
-                } else if (canReveal) {
-                    "轻触拆封黑条"
-                } else {
-                    "仅限 $ownerLabel 拆封"
+                footer = when {
+                    viewable && faxShared -> "📠 已加密传真共享"
+                    viewable -> board.filedBy[clue.id]?.let { "由 $it 拆封" } ?: "公开档案"
+                    revealed -> "🔒 $ownerLabel 已阅 · 口头核对"
+                    canReveal -> "轻触拆封黑条"
+                    else -> "仅限 $ownerLabel 拆封"
                 },
+            )
+        }
+        caseData.methodOptions.forEach { opt ->
+            items += PluginDataItem(
+                id = "method:${opt.id}",
+                title = opt.label,
+            )
+        }
+        caseData.motiveOptions.forEach { opt ->
+            items += PluginDataItem(
+                id = "motive:${opt.id}",
+                title = opt.label,
             )
         }
         caseData.contradictions.forEach { c ->
@@ -1662,7 +1781,16 @@ object PlayFunPlugin : PluginModule {
                 "grade" to engine.detectiveGrade(ctx.state, board),
                 "culpritId" to if (ctx.state.finished) caseData.culpritId else "",
                 "accusedSuspectId" to (board.accusedSuspectId ?: ""),
+                "accusedMethodId" to (board.accusedMethodId ?: ""),
+                "accusedMotiveId" to (board.accusedMotiveId ?: ""),
+                "correctMethodId" to if (ctx.state.finished) caseData.correctMethodId else "",
+                "correctMotiveId" to if (ctx.state.finished) caseData.correctMotiveId else "",
                 "selectedClueId" to (board.selectedClueId ?: ""),
+                "pingedClueId" to (board.pingedClueId ?: ""),
+                "pingedBySide" to (board.pingedBySide?.toString() ?: ""),
+                "faxUsed" to board.sharedClueIds.size.toString(),
+                "faxLimit" to RedactedBoardState.MAX_FAX_SHARES.toString(),
+                "sharedClueIds" to board.sharedClueIds.joinToString(","),
                 "lastConfrontation" to board.lastConfrontation,
                 "truthSummary" to if (ctx.state.finished) caseData.truthSummary else "",
                 "revealedCount" to board.revealedIds.size.toString(),
@@ -1792,6 +1920,7 @@ object PlayFunPlugin : PluginModule {
 
         val items = caseData.clues.map { clue ->
             val revealed = clue.id in revealedSet || ctx.state.finished
+            val viewable = engine.canViewClueContent(ctx.state, board, clue)
             val isBusted = clue.id in bustedClueIds
             val isSelected = !ctx.state.finished && board.selectedClueId == clue.id
             val canReveal = !ctx.state.finished && !revealed &&
@@ -1802,16 +1931,25 @@ object PlayFunPlugin : PluginModule {
                 PluginDataItem(
                     id = clue.id,
                     title = "${clue.code} · ${clue.source}",
-                    subtitle = clue.text,
+                    subtitle = if (viewable) {
+                        clue.text
+                    } else {
+                        "【双盲加密】$ownerLabel 已拆封检视，请通过口头比对细节，或由搭档加密传真共享。"
+                    },
                     leadingArtAsset = if (isBusted) RedactedCaseLibrary.ART_STAMP_BUSTED else RedactedCaseLibrary.ART_STAMP_SECRET,
                     badge = when {
                         isSelected -> "已锁定"
                         isBusted -> "红线击破"
+                        !viewable -> "搭档已阅"
                         else -> "已拆封"
                     },
                     footer = buildString {
-                        if (filer != null) append("由「$filer」拆封归档") else append("结案公开档案")
-                        if (!ctx.state.finished) append(" · 点击可参与红线举证")
+                        if (!viewable) {
+                            append("🔒 双盲隔离 · 可点击参与跨探员红线举证")
+                        } else {
+                            if (filer != null) append("由「$filer」拆封归档") else append("结案公开档案")
+                            if (!ctx.state.finished) append(" · 点击可参与红线举证")
+                        }
                     },
                     tone = if (isBusted) PluginDataTone.NEGATIVE else PluginDataTone.NEUTRAL,
                     titleMaxLines = 2,
@@ -2096,6 +2234,7 @@ object PlayFunPlugin : PluginModule {
             metrics = metrics,
             motionBoard = board,
             items = items,
+            fieldValues = engine.extraFieldValues(state, ctx.mode),
             emptyTitle = "暂无对局",
             emptyMessage = "请从游戏详情或联机房间开始一局。",
         )
@@ -2324,7 +2463,7 @@ object PlayFunPlugin : PluginModule {
         val params = context.request.params
         val current = PlayFunStore.loadSettings(storage)
         val mode = params["filter_history_mode"].orEmpty()
-            .takeIf { it in setOf("all", "single", "lan") } ?: current.historyMode
+            .takeIf { it in setOf("all", "single", "local", "lan") } ?: current.historyMode
         val gameRaw = params["filter_history_game"].orEmpty()
         val game = when {
             gameRaw == "all" -> "all"
@@ -2361,15 +2500,17 @@ object PlayFunPlugin : PluginModule {
             PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
         }
         rememberGame(storage, gameId)
+        val wantLocal = mode == GameMode.LOCAL_2P.name && definition.supportsLocal2P
+        val replayMode = if (wantLocal) GameMode.LOCAL_2P else GameMode.SINGLE
         val state = engine.startNew(
             PlayFunRuntime.seedGenerator(),
             now(),
-            playFunOptions(GameMode.SINGLE, side, localSide = 0),
+            playFunOptions(replayMode, side, localSide = 0),
         )
         PlayFunStore.saveActive(storage, engine.singleActiveKey(side), state)
         val navParams = buildMap {
             put("gameId", gameId)
-            put("mode", "single")
+            put("mode", if (replayMode == GameMode.LOCAL_2P) "local" else "single")
             if (engine.hasBoardSizeOption) put("side", side.toString())
         }
         return Navigate(playPageId(gameId), navParams)
@@ -2392,7 +2533,11 @@ object PlayFunPlugin : PluginModule {
         val race = record.gameId == GameCatalog.ID_2048
         val side = engine?.sanitizeBoardSize(record.boardSize) ?: record.boardSize
         val boardText = engine?.boardLabel(side) ?: boardSizeLabel(side)
-        val mode = if (record.mode == GameMode.LAN_2P) "双人" else "单人"
+        val mode = when (record.mode) {
+            GameMode.LAN_2P -> "双人热点"
+            GameMode.LOCAL_2P -> "同屏双人"
+            GameMode.SINGLE -> "单人"
+        }
         val resultLabel = resultText(record.result)
         val meta = if (race) {
             val scoreLine = if (record.mode == GameMode.LAN_2P) {
@@ -2510,6 +2655,7 @@ object PlayFunPlugin : PluginModule {
         val filtered = all.filter { record ->
             val modeMatch = when (settings.historyMode) {
                 "single" -> record.mode == GameMode.SINGLE
+                "local" -> record.mode == GameMode.LOCAL_2P
                 "lan" -> record.mode == GameMode.LAN_2P
                 else -> true
             }

@@ -43,6 +43,10 @@
               "value": "single"
             },
             {
+              "label": "同屏双人",
+              "value": "local"
+            },
+            {
               "label": "双人热点",
               "value": "lan"
             }
@@ -77,6 +81,10 @@
             {
               "label": "卡牌",
               "value": "card"
+            },
+            {
+              "label": "竞技",
+              "value": "arcade"
             }
           ],
           "defaultValue": "all",

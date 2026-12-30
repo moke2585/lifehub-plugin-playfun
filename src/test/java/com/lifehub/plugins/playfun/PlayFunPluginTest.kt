@@ -64,7 +64,28 @@ class PlayFunPluginTest {
         assertEquals(listOf("玩过", "总场次", "最近玩"), result.metrics.map { it.label })
         assertEquals(listOf("0 款", "0 局", "-"), result.metrics.map { it.value })
         assertEquals(
-            listOf("game_2048", "game_xiangqi", "game_gomoku", "game_minesweeper", "game_spider", "game_redacted"),
+            listOf(
+                "game_2048",
+                "game_xiangqi",
+                "game_gomoku",
+                "game_minesweeper",
+                "game_spider",
+                "game_redacted",
+                "game_airhockey",
+                "game_quoridor",
+                "game_battleship",
+                "game_othello",
+                "game_patchwork",
+                "game_codenames",
+                "game_duelarena",
+                "game_cooplabyrinth",
+                "game_billiards",
+                "game_battleline",
+                "game_glazetile",
+                "game_artillery",
+                "game_lightcycle",
+                "game_dotsandboxes",
+            ),
             result.items.map { it.id },
         )
         val card = result.items.first()
@@ -100,7 +121,28 @@ class PlayFunPluginTest {
         )
         assertRefresh(single, PlayFunPlugin.SOURCE_HUB)
         assertEquals(
-            listOf("game_2048", "game_xiangqi", "game_gomoku", "game_minesweeper", "game_spider", "game_redacted"),
+            listOf(
+                "game_2048",
+                "game_xiangqi",
+                "game_gomoku",
+                "game_minesweeper",
+                "game_spider",
+                "game_redacted",
+                "game_airhockey",
+                "game_quoridor",
+                "game_battleship",
+                "game_othello",
+                "game_patchwork",
+                "game_codenames",
+                "game_duelarena",
+                "game_cooplabyrinth",
+                "game_billiards",
+                "game_battleline",
+                "game_glazetile",
+                "game_artillery",
+                "game_lightcycle",
+                "game_dotsandboxes",
+            ),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
 
@@ -117,7 +159,7 @@ class PlayFunPluginTest {
         )
         assertRefresh(board, PlayFunPlugin.SOURCE_HUB)
         assertEquals(
-            listOf("game_xiangqi", "game_gomoku"),
+            listOf("game_xiangqi", "game_gomoku", "game_quoridor", "game_othello", "game_patchwork", "game_glazetile", "game_dotsandboxes"),
             data(PlayFunPlugin.SOURCE_HUB).items.map { it.id },
         )
 
@@ -126,11 +168,11 @@ class PlayFunPluginTest {
             mapOf("filter_players" to "all", "filter_category" to "card"),
         )
         val cards = data(PlayFunPlugin.SOURCE_HUB)
-        assertEquals(listOf("game_spider"), cards.items.map { it.id })
+        assertEquals(listOf("game_spider", "game_battleline"), cards.items.map { it.id })
 
         val reset = action(PlayFunPlugin.ACTION_HUB_RESET_FILTERS)
         assertRefresh(reset, PlayFunPlugin.SOURCE_HUB)
-        assertEquals(6, data(PlayFunPlugin.SOURCE_HUB).items.size)
+        assertEquals(20, data(PlayFunPlugin.SOURCE_HUB).items.size)
 
         // 同一款游戏的单人与双人记录都汇总到同一张卡片与通用指标上
         PlayFunStore.addHistory(

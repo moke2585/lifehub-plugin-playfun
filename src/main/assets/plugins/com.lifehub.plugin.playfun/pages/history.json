@@ -30,6 +30,10 @@
               "value": "single"
             },
             {
+              "label": "同屏双人",
+              "value": "local"
+            },
+            {
               "label": "双人热点",
               "value": "lan"
             }
@@ -73,6 +77,38 @@
             {
               "label": "涂黑档案",
               "value": "redacted"
+            },
+            {
+              "label": "桌上冰球",
+              "value": "airhockey"
+            },
+            {
+              "label": "步步为营",
+              "value": "quoridor"
+            },
+            {
+              "label": "铁甲海战",
+              "value": "battleship"
+            },
+            {
+              "label": "黑白棋",
+              "value": "othello"
+            },
+            {
+              "label": "拼布对决",
+              "value": "patchwork"
+            },
+            {
+              "label": "秘密代号",
+              "value": "codenames"
+            },
+            {
+              "label": "双人微操合集",
+              "value": "duelarena"
+            },
+            {
+              "label": "冰火双子迷宫",
+              "value": "cooplabyrinth"
             }
           ],
           "defaultValue": "all",

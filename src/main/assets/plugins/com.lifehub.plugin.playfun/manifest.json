@@ -2,7 +2,7 @@
   "pluginId": "com.lifehub.plugin.playfun",
   "name": "玩趣",
   "version": "1.2.0",
-  "description": "轻松小游戏合集：2048、中国象棋、五子棋、扫雷、蜘蛛纸牌、涂黑档案；支持单人挑战与双人热点对战/合作、扫码加房，按游戏独立记录战绩。",
+  "description": "轻松小游戏合集：2048、象棋、五子棋、扫雷、蜘蛛纸牌、涂黑档案、桌上冰球、步步为营、铁甲海战、黑白棋、拼布对决、秘密代号、双人微操合集、冰火双子迷宫、复古桌球、九线奇兵、琉璃花砖、风向炮台、光轨竞速、手绘点格棋；支持单人、同屏双人与双人热点联机。",
   "publisher": "LifeHub",
   "icon": "plugin",
   "art": {
@@ -51,6 +51,16 @@
       "file": "pages/single_detail.json"
     },
     {
+      "id": "local_detail",
+      "title": "游戏详情",
+      "file": "pages/local_detail.json"
+    },
+    {
+      "id": "tri_detail",
+      "title": "游戏详情",
+      "file": "pages/tri_detail.json"
+    },
+    {
       "id": "lobby",
       "title": "联机房间",
       "file": "pages/lobby.json"
@@ -94,6 +104,76 @@
       "id": "redacted_dossier",
       "title": "涂黑档案 · 3D 机密卷宗",
       "file": "pages/redacted_dossier.json"
+    },
+    {
+      "id": "airhockey_play",
+      "title": "桌上冰球",
+      "file": "pages/airhockey_play.json"
+    },
+    {
+      "id": "quoridor_play",
+      "title": "步步为营",
+      "file": "pages/quoridor_play.json"
+    },
+    {
+      "id": "battleship_play",
+      "title": "铁甲海战",
+      "file": "pages/battleship_play.json"
+    },
+    {
+      "id": "othello_play",
+      "title": "黑白棋",
+      "file": "pages/othello_play.json"
+    },
+    {
+      "id": "patchwork_play",
+      "title": "拼布对决",
+      "file": "pages/patchwork_play.json"
+    },
+    {
+      "id": "codenames_play",
+      "title": "秘密代号",
+      "file": "pages/codenames_play.json"
+    },
+    {
+      "id": "duelarena_play",
+      "title": "双人微操合集",
+      "file": "pages/duelarena_play.json"
+    },
+    {
+      "id": "cooplabyrinth_play",
+      "title": "冰火双子迷宫",
+      "file": "pages/cooplabyrinth_play.json"
+    },
+    {
+      "id": "billiards_play",
+      "title": "复古桌球",
+      "file": "pages/billiards_play.json"
+    },
+    {
+      "id": "battleline_play",
+      "title": "九线奇兵",
+      "file": "pages/battleline_play.json"
+    },
+    {
+      "id": "glazetile_play",
+      "title": "琉璃花砖",
+      "file": "pages/glazetile_play.json"
+    },
+    {
+      "id": "artillery_play",
+      "title": "风向炮台",
+      "file": "pages/artillery_play.json"
+    },
+    {
+      "id": "lightcycle_play",
+      "title": "光轨竞速",
+      "file": "pages/lightcycle_play.json"
+    },
+    {
+      "id": "dotsandboxes_play",
+      "title": "手绘点格棋",
+      "file": "pages/dotsandboxes_play.json"
     },
     {
       "id": "play_options",
