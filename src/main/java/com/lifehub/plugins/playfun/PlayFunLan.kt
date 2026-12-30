@@ -257,6 +257,7 @@ object PlayFunLan {
         val step = engine.applyRemoteMove(state, message.move, nowMillis)
         if (!step.changed) return PluginLanEventResponse()
         PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, step.state)
+        val refreshIds = PlayFunPlugin.playRefreshSources(session.gameId).toList()
         if (step.state.finished) {
             finalizeTurnBasedMatch(
                 storage = storage,
@@ -267,10 +268,10 @@ object PlayFunLan {
                 nowMillis = nowMillis,
             )
             return PluginLanEventResponse(
-                refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY, PlayFunPlugin.SOURCE_PLAY),
+                refreshSourceIds = listOf(PlayFunPlugin.SOURCE_LOBBY) + refreshIds,
             )
         }
-        return PluginLanEventResponse(refreshSourceIds = listOf(PlayFunPlugin.SOURCE_PLAY))
+        return PluginLanEventResponse(refreshSourceIds = refreshIds)
     }
 
     /** 回合制棋盘联机结算：按本机视角写入历史、结束房间状态；双方各自根据同一局面的本地结果落库。 */

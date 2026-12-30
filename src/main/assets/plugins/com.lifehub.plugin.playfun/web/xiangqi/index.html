@@ -45,19 +45,19 @@
     gap: 10px;
   }
   .brand {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%;
   }
   .seal {
-    width: 34px; height: 34px; border-radius: 9px;
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
     background: linear-gradient(145deg, #c62d23, #871711);
     border: 1px solid rgba(255, 224, 178, 0.45);
     display: grid; place-items: center;
     font-size: 18px; font-weight: 700; color: #fff4df;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
   }
-  .title-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .title-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .title { font-size: 19px; font-weight: 700; letter-spacing: 2px; color: var(--text-main); line-height: 1.1; }
-  .subtitle { font-size: 12px; color: var(--text-sub); font-family: system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+  .subtitle { font-size: 12px; color: var(--text-sub); font-family: system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* 顶部宣纸卷轴横匾（实色实体材质，彻底摒弃黑玻璃金线风） */
   .hud-strip {
@@ -97,7 +97,7 @@
   .stat {
     display: flex; align-items: baseline; gap: 5px; line-height: 1.1;
   }
-  .stat-k { font-size: 12px; color: #7a583b; font-weight: 600; }
+  .stat-k { font-size: 12px; color: #543720; font-weight: 700; }
   .stat-v { font-size: 16px; font-weight: 800; color: #3a2011; font-variant-numeric: tabular-nums; }
 
   /* 棋盘居中区：严格同心圆角 + 上下左右完全对称装裱 */

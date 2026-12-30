@@ -58,6 +58,11 @@ internal data class RedactedContradiction(
     val implicatesSuspectId: String,
 )
 
+internal data class RedactedChoice(
+    val id: String,
+    val label: String,
+)
+
 internal data class RedactedCase(
     val id: String,
     val code: String,
@@ -70,6 +75,10 @@ internal data class RedactedCase(
     val clues: List<RedactedClue>,
     val contradictions: List<RedactedContradiction>,
     val culpritId: String,
+    val methodOptions: List<RedactedChoice>,
+    val correctMethodId: String,
+    val motiveOptions: List<RedactedChoice>,
+    val correctMotiveId: String,
     val truthSummary: String,
 )
 
@@ -79,6 +88,12 @@ internal data class RedactedBoardState(
     val revealedIds: List<String> = emptyList(),
     /** 已归档线索的归档者映射：clueId -> "A" / "B" / "单人"。 */
     val filedBy: Map<String, String> = emptyMap(),
+    /** 双人真双盲模式下，通过限量「加密传真」共享给搭档查看的线索 ID 列表（每案最多 1 份）。 */
+    val sharedClueIds: List<String> = emptyList(),
+    /** 搭档信号灯：正在口头讨论并高亮提示的线索 ID。 */
+    val pingedClueId: String? = null,
+    /** 发出信号灯的探员方：0 = 探员 A，1 = 探员 B。 */
+    val pingedBySide: Int? = null,
     /** 玩家亲手通过红线举证击破的矛盾 ID 列表。 */
     val provenContradictionIds: List<String> = emptyList(),
     /** 当前在证据墙上选中的线索 ID（用于阅读全文或与第二张卡拉红线举证）。 */
@@ -90,11 +105,14 @@ internal data class RedactedBoardState(
     /** 最近一次红线举证或质证的戏剧反馈。 */
     val lastConfrontation: String = "",
     val accusedSuspectId: String? = null,
+    val accusedMethodId: String? = null,
+    val accusedMotiveId: String? = null,
     val lastMoveToken: String? = null,
     val revision: Int = 0,
 ) {
     companion object {
         const val MAX_CREDITS = 3
+        const val MAX_FAX_SHARES = 1
     }
 }
 
@@ -212,6 +230,18 @@ internal object RedactedCaseLibrary {
                 ),
             ),
             culpritId = "s_shen",
+            methodOptions = listOf(
+                RedactedChoice("ct_m1", "21:20 停电后持 12cm 铜钥走 D-3 暗门下毒并反锁"),
+                RedactedChoice("ct_m2", "21:15 在送往顶层的安神茶壶里提前投放毒剂"),
+                RedactedChoice("ct_m3", "21:31 冒雨翻窗潜入齿轮室并以针剂注射毒杀"),
+            ),
+            correctMethodId = "ct_m1",
+            motiveOptions = listOf(
+                RedactedChoice("ct_v1", "私当古董机芯暴露，即将被取消钟楼继承权"),
+                RedactedChoice("ct_v2", "因医疗事故纠纷被沈伯威胁吊销行医执照"),
+                RedactedChoice("ct_v3", "遗嘱佣金分歧，企图私吞慈善基金托管权"),
+            ),
+            correctMotiveId = "ct_v1",
             truthSummary = "真凶是【沈砚】。得知沈伯要取消自己的继承权后，他趁 21:20 暴雨停电，带着沾有显影液的手指与检修通道铜钥匙潜入齿轮室下毒，再从暗门锁回伪造密室，并编造了「暗房蓄电池」的虚假不在场证明。",
         ),
         RedactedCase(
@@ -308,6 +338,18 @@ internal object RedactedCaseLibrary {
                 ),
             ),
             culpritId = "s_bai",
+            methodOptions = listOf(
+                RedactedChoice("ex_m1", "蜡模拓钥 + 22:55 配电柜定时断电，趁熄灯三分钟盗钻"),
+                RedactedChoice("ex_m2", "吧台调包玻璃罩，借擦杯掩护用备用总钥开柜"),
+                RedactedChoice("ex_m3", "闪光灯强光致盲后暴力撬断展柜双道机械锁"),
+            ),
+            correctMethodId = "ex_m1",
+            motiveOptions = listOf(
+                RedactedChoice("ex_v1", "剧院投资巨亏，庄园面临本周五强制拍卖"),
+                RedactedChoice("ex_v2", "伪造保险索赔，监守自盗骗取高额保金"),
+                RedactedChoice("ex_v3", "报复古董商当年压价收购家族遗物"),
+            ),
+            correctMotiveId = "ex_v1",
             truthSummary = "真凶是【白夫人】。身负巨债的她先借整理大衣拓印了展柜钥匙，22:55 潜至配电柜设定定时断电并遗落珍珠发夹，趁隧道熄灯三分钟悄然盗走蓝钻，却被闪光底片与丝绒纤维暴露行踪。",
         ),
         RedactedCase(
@@ -404,6 +446,18 @@ internal object RedactedCaseLibrary {
                 ),
             ),
             culpritId = "s_tang",
+            methodOptions = listOf(
+                RedactedChoice("th_m1", "19:45 切自动巡航溜上天桥，用 M-04 液压剪割索并设热熔蜡线"),
+                RedactedChoice("th_m2", "开演前在后台化妆间替换吊灯配重铁块使其超载坠落"),
+                RedactedChoice("th_m3", "在二楼包厢用遥控电磁铁在谢幕时直接拉断钢索"),
+            ),
+            correctMethodId = "th_m1",
+            motiveOptions = listOf(
+                RedactedChoice("th_v1", "替三年前遭陆鸣甩锅开除并背负巨债的妹妹复仇"),
+                RedactedChoice("th_v2", "急于接替首席男主角位置，抢夺告别演出头条"),
+                RedactedChoice("th_v3", "剧院票房惨淡，制造事故骗取巨额演出责任险"),
+            ),
+            correctMotiveId = "th_v1",
             truthSummary = "真凶是【唐场务】。为了替三年前遭陆鸣诬陷的妹妹讨回公道，他在 19:45 切入灯光自动巡航，悄悄溜上天桥用专属 M-04 液压剪剪损钢索并布设热熔蜡线，精准借谢幕追光灯制造了致命坠落。",
         ),
         RedactedCase(
@@ -500,6 +554,18 @@ internal object RedactedCaseLibrary {
                 ),
             ),
             culpritId = "s_wu",
+            methodOptions = listOf(
+                RedactedChoice("mn_m1", "假装服药，穿 41 码皮靴走雪地露台用偷记密码开箱并焚信"),
+                RedactedChoice("mn_m2", "22:40 用台球杆撬开书房门锁并强行破拆保险箱"),
+                RedactedChoice("mn_m3", "从门房烟囱垂降进入书房，顺手点燃壁炉销毁痕迹"),
+            ),
+            correctMethodId = "mn_m1",
+            motiveOptions = listOf(
+                RedactedChoice("mn_v1", "受竞争药企三百万顾问协议收买，窃取新药配方原稿"),
+                RedactedChoice("mn_v2", "因遗产分配不均，企图抢走庄园地契抵债"),
+                RedactedChoice("mn_v3", "发现实验数据造假，潜入书房销毁原始评审记录"),
+            ),
+            correctMotiveId = "mn_v1",
             truthSummary = "真凶是【吴教授】。受竞争药企重金收买，他假装服安眠药入睡，实则踩着 41 码防滑皮靴绕行雪地露台潜入书房盗取配方，并匆忙在壁炉焚烧匿名信以混淆视听，却被完好的药板、雪地脚印与烟灰手帕彻底出卖。",
         ),
     )
@@ -579,16 +645,38 @@ internal class RedactedGameEngine(
         provenIds: Set<String>,
     ): List<RedactedContradiction> = caseData.contradictions.filter { it.id in provenIds }
 
+    /**
+     * 真正双盲可见性判定：
+     * - 单人模式或已结案：只要已拆封（或结案）即可查看完整图表与正文；
+     * - 双人联机未结案：仅可查看「己方已拆封」或「搭档通过限量加密传真共享」的档案；
+     *   搭档已拆封但未传真的档案，本机绝对看不到具体内容，必须口头沟通核对！
+     */
+    internal fun canViewClueContent(
+        state: GameStateEnvelope,
+        board: RedactedBoardState,
+        clue: RedactedClue,
+    ): Boolean {
+        if (state.finished) return true
+        if (clue.id !in board.revealedIds) return false
+        if (state.mode == GameMode.SINGLE) return true
+        return clue.ownerSide == state.localSide || clue.id in board.sharedClueIds
+    }
+
     internal fun detectiveGrade(
         state: GameStateEnvelope,
         board: RedactedBoardState,
     ): String {
         if (!state.finished) return "侦查中"
         if (state.result != HistoryResult.WIN) return "C 级 · 悬案未决"
+        val caseData = RedactedCaseLibrary.find(board.caseId)
         val proven = board.provenContradictionIds.size
+        val methodOk = board.accusedMethodId == caseData.correctMethodId
+        val motiveOk = board.accusedMotiveId == caseData.correctMotiveId
+        val fullIndictment = methodOk && motiveOk
         return when {
+            fullIndictment && proven >= 2 && board.credits >= RedactedBoardState.MAX_CREDITS -> "S+ · 传奇神探"
             proven >= 2 && board.credits >= RedactedBoardState.MAX_CREDITS -> "S 级 · 神探"
-            proven >= 1 && board.credits >= 2 -> "A 级 · 资深探员"
+            (fullIndictment || proven >= 1) && board.credits >= 2 -> "A 级 · 资深探员"
             else -> "B 级 · 见习侦探"
         }
     }
@@ -627,6 +715,8 @@ internal class RedactedGameEngine(
         }
         return when (action) {
             ACTION_REVEAL -> handleReveal(state, params["clueId"].orEmpty(), nowMillis, isRemote = false)
+            ACTION_FAX_SHARE -> handleFaxShare(state, params["clueId"].orEmpty(), nowMillis, isRemote = false)
+            ACTION_PING -> handlePing(state, params["clueId"].orEmpty(), nowMillis, isRemote = false, remoteSide = null)
             ACTION_LINK -> handleLink(
                 state = state,
                 clueA = params["clueA"].orEmpty(),
@@ -634,13 +724,31 @@ internal class RedactedGameEngine(
                 nowMillis = nowMillis,
                 isRemote = false,
             )
-            ACTION_ACCUSE -> handleAccuse(state, params["suspectId"].orEmpty(), nowMillis, isRemote = false)
+            ACTION_ACCUSE -> handleAccuse(
+                state = state,
+                suspectId = params["suspectId"].orEmpty(),
+                methodId = params["methodId"]?.ifBlank { null },
+                motiveId = params["motiveId"]?.ifBlank { null },
+                nowMillis = nowMillis,
+                isRemote = false,
+            )
             PLAYFUN_ACTION_TAP -> {
+                val faxClueId = params["faxClueId"].orEmpty()
+                val pingClueId = params["pingClueId"].orEmpty()
                 val clueId = params["clueId"].orEmpty().ifBlank { params["itemId"].orEmpty() }
                 val suspectId = params["suspectId"].orEmpty()
                 when {
+                    faxClueId.isNotBlank() -> handleFaxShare(state, faxClueId, nowMillis, isRemote = false)
+                    pingClueId.isNotBlank() -> handlePing(state, pingClueId, nowMillis, isRemote = false, remoteSide = null)
                     clueId.isNotBlank() -> handleBoardCardTap(state, clueId, nowMillis)
-                    suspectId.isNotBlank() -> handleAccuse(state, suspectId, nowMillis, isRemote = false)
+                    suspectId.isNotBlank() -> handleAccuse(
+                        state = state,
+                        suspectId = suspectId,
+                        methodId = params["methodId"]?.ifBlank { null },
+                        motiveId = params["motiveId"]?.ifBlank { null },
+                        nowMillis = nowMillis,
+                        isRemote = false,
+                    )
                     else -> GameStepResult(state, false)
                 }
             }
@@ -774,8 +882,9 @@ internal class RedactedGameEngine(
             val nextCredits = (board.credits - 1).coerceAtLeast(0)
             val newBoard = board.copy(
                 credits = nextCredits,
-                selectedClueId = null,
+                selectedClueId = if (!isRemote) null else board.selectedClueId,
                 lastConfrontation = "举证未成立：这两份档案之间暂未发现直接逻辑矛盾（剩余调查信用 $nextCredits/${RedactedBoardState.MAX_CREDITS}）。试着将某位嫌疑人的口供与现场物证对照！",
+                lastMoveToken = "$TOKEN_MISS:$clueA+$clueB",
                 revision = board.revision + 1,
             )
             val updated = state.copy(
@@ -819,9 +928,88 @@ internal class RedactedGameEngine(
         )
     }
 
+    /**
+     * 限量「加密传真」：双人真双盲模式下，每案仅限 1 次将己方已拆封的一份复杂图纸/表格
+     * 传真解密给搭档查看；双方通过 LAN token 同步。
+     */
+    private fun handleFaxShare(
+        state: GameStateEnvelope,
+        clueId: String,
+        nowMillis: Long,
+        isRemote: Boolean,
+    ): GameStepResult {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        val clue = caseData.clues.firstOrNull { it.id == clueId }
+            ?: return GameStepResult(state, false, "未找到对应档案")
+        if (clue.id !in board.revealedIds) {
+            return GameStepResult(state, false, "请先拆封该档案后再传真给搭档")
+        }
+        if (clue.id in board.sharedClueIds) {
+            return GameStepResult(state, false, "该档案已加密传真给搭档")
+        }
+        if (!isRemote && state.mode == GameMode.LAN_2P && clue.ownerSide != state.localSide) {
+            return GameStepResult(state, false, "只能传真己方权限下的档案给搭档")
+        }
+        if (board.sharedClueIds.size >= RedactedBoardState.MAX_FAX_SHARES) {
+            return GameStepResult(state, false, "本案加密传真额度已用尽（每案限 ${RedactedBoardState.MAX_FAX_SHARES} 份）")
+        }
+        val newBoard = board.copy(
+            sharedClueIds = board.sharedClueIds + clue.id,
+            lastConfrontation = "📠 加密传真已送达：「${clue.code} · ${clue.source}」现已向搭档解密共享！",
+            lastMoveToken = "$TOKEN_FAX:${clue.id}",
+            revision = board.revision + 1,
+        )
+        val updated = state.copy(
+            steps = state.steps + 1,
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
+            boardJson = playFunJson.encodeToString(newBoard),
+        )
+        return GameStepResult(updated, true, "📠 已将「${clue.code} · ${clue.source}」加密传真给搭档")
+    }
+
+    /**
+     * 搭档信号灯（Ping）：口头沟通时点亮对方软木墙上对应档案的金色脉冲提示，
+     * 快速对齐「我正在说你那张 B-04」。
+     */
+    private fun handlePing(
+        state: GameStateEnvelope,
+        clueId: String,
+        nowMillis: Long,
+        isRemote: Boolean,
+        remoteSide: Int?,
+    ): GameStepResult {
+        val board = decodeBoard(state)
+        val caseData = RedactedCaseLibrary.find(board.caseId)
+        val clue = caseData.clues.firstOrNull { it.id == clueId }
+            ?: return GameStepResult(state, false, "未找到对应档案")
+        val senderSide = if (isRemote) {
+            remoteSide ?: (1 - state.localSide)
+        } else {
+            state.localSide
+        }
+        val senderName = if (senderSide == 0) "探员 A" else "探员 B"
+        val newBoard = board.copy(
+            pingedClueId = clue.id,
+            pingedBySide = senderSide,
+            lastMoveToken = "$TOKEN_PING:${clue.id}:$senderSide",
+            revision = board.revision + 1,
+        )
+        val updated = state.copy(
+            steps = state.steps + 1,
+            elapsedMs = accumulateElapsedMs(state, nowMillis),
+            lastActiveAt = nowMillis,
+            boardJson = playFunJson.encodeToString(newBoard),
+        )
+        return GameStepResult(updated, true, "🔔 $senderName 已在软木墙标亮「${clue.code} · ${clue.source}」")
+    }
+
     private fun handleAccuse(
         state: GameStateEnvelope,
         suspectId: String,
+        methodId: String?,
+        motiveId: String?,
         nowMillis: Long,
         isRemote: Boolean,
     ): GameStepResult {
@@ -829,18 +1017,31 @@ internal class RedactedGameEngine(
         val caseData = RedactedCaseLibrary.find(board.caseId)
         val suspect = caseData.suspects.firstOrNull { it.id == suspectId }
             ?: return GameStepResult(state, false, "未找到对应嫌疑人")
+        val validMethod = methodId?.takeIf { id -> caseData.methodOptions.any { it.id == id } }
+        val validMotive = motiveId?.takeIf { id -> caseData.motiveOptions.any { it.id == id } }
         val correct = suspect.id == caseData.culpritId
+        val methodBonus = if (correct && validMethod == caseData.correctMethodId) 150 else 0
+        val motiveBonus = if (correct && validMotive == caseData.correctMotiveId) 120 else 0
         val revealedCount = board.revealedIds.size
         val provenCount = board.provenContradictionIds.size
         val score = if (correct) {
-            (600 + provenCount * 150 + board.credits * 60 - revealedCount * 25).coerceIn(300, 1200)
+            (600 + provenCount * 150 + board.credits * 60 + methodBonus + motiveBonus - revealedCount * 25)
+                .coerceIn(300, 1500)
         } else {
             0
         }
+        val accuseToken = if (validMethod != null || validMotive != null) {
+            "$TOKEN_ACCUSE:${suspect.id}|${validMethod.orEmpty()}|${validMotive.orEmpty()}"
+        } else {
+            "$TOKEN_ACCUSE:${suspect.id}"
+        }
         val newBoard = board.copy(
             accusedSuspectId = suspect.id,
+            accusedMethodId = validMethod,
+            accusedMotiveId = validMotive,
             selectedClueId = null,
-            lastMoveToken = "$TOKEN_ACCUSE:${suspect.id}",
+            pingedClueId = null,
+            lastMoveToken = accuseToken,
             revision = board.revision + 1,
         )
         val updated = state.copy(
@@ -874,12 +1075,33 @@ internal class RedactedGameEngine(
         if (parts.size != 2) return GameStepResult(state, false)
         return when (parts[0]) {
             TOKEN_REVEAL -> handleReveal(state, parts[1], nowMillis, isRemote = true)
-            TOKEN_LINK -> {
+            TOKEN_FAX -> handleFaxShare(state, parts[1], nowMillis, isRemote = true)
+            TOKEN_PING -> {
+                val p = parts[1].split(":", limit = 2)
+                handlePing(
+                    state = state,
+                    clueId = p[0],
+                    nowMillis = nowMillis,
+                    isRemote = true,
+                    remoteSide = p.getOrNull(1)?.toIntOrNull(),
+                )
+            }
+            TOKEN_LINK, TOKEN_MISS -> {
                 val pair = parts[1].split("+", limit = 2)
                 if (pair.size != 2) GameStepResult(state, false)
                 else handleLink(state, pair[0], pair[1], nowMillis, isRemote = true)
             }
-            TOKEN_ACCUSE -> handleAccuse(state, parts[1], nowMillis, isRemote = true)
+            TOKEN_ACCUSE -> {
+                val seg = parts[1].split("|")
+                handleAccuse(
+                    state = state,
+                    suspectId = seg.getOrNull(0).orEmpty(),
+                    methodId = seg.getOrNull(1)?.ifBlank { null },
+                    motiveId = seg.getOrNull(2)?.ifBlank { null },
+                    nowMillis = nowMillis,
+                    isRemote = true,
+                )
+            }
             else -> GameStepResult(state, false)
         }
     }
@@ -1083,10 +1305,14 @@ internal class RedactedGameEngine(
                 subtitle = "未拆封段落以黑条涂抹，请在软木证据墙点击揭开",
                 body = buildString {
                     scoped.forEach { clue ->
-                        val open = clue.id in revealedSet || state.finished
-                        if (open) {
+                        val revealed = clue.id in revealedSet || state.finished
+                        val viewable = canViewClueContent(state, board, clue)
+                        if (viewable) {
                             appendLine("■ ${clue.code} · ${clue.source}")
                             appendLine("  ${clue.text}")
+                        } else if (revealed) {
+                            appendLine("■ ${clue.code} · ${clue.source}")
+                            appendLine("  【双盲加密】搭档已检视该档案，请通过口头比对细节，或由搭档使用加密传真共享。")
                         } else {
                             appendLine("■ ${clue.code} · ████████")
                             appendLine("  【机密涂黑】${clue.redactedHint}：████████████████████")
@@ -1225,12 +1451,17 @@ internal class RedactedGameEngine(
 
     companion object {
         const val ACTION_REVEAL = "redacted_reveal"
+        const val ACTION_FAX_SHARE = "redacted_fax"
+        const val ACTION_PING = "redacted_ping"
         const val ACTION_LINK = "redacted_link"
         const val ACTION_DROP = "redacted_drop"
         const val ACTION_CLEAR_SELECTION = "redacted_clear_selection"
         const val ACTION_ACCUSE = "redacted_accuse"
         private const val TOKEN_REVEAL = "reveal"
+        private const val TOKEN_FAX = "fax"
+        private const val TOKEN_PING = "ping"
         private const val TOKEN_LINK = "link"
+        private const val TOKEN_MISS = "miss"
         private const val TOKEN_ACCUSE = "accuse"
 
         private val DEFAULT_SLOTS: List<Pair<Float, Float>> = listOf(

@@ -12,12 +12,11 @@
     --paper-warm: #e8d5b0;
     --ink: #221a14;
     --ink-soft: #5f4c3a;
-    --crimson: #c62828;
-    --crimson-bright: #e53935;
-    --gold: #d4a64a;
-    --gold-dim: rgba(212, 166, 74, 0.35);
+    --crimson: #b82420;
+    --crimson-bright: #d93630;
+    --gold: #c99638;
     --cream: #f7efe0;
-    --shadow-heavy: 0 14px 36px rgba(0, 0, 0, 0.62);
+    --navy-seal: #1d2d3e;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -27,7 +26,6 @@
     font-family: "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif;
   }
 
-  /* 背景暗房 + 台灯光晕 + 飘雨微粒画布 */
   #desk-bg {
     position: fixed; inset: 0;
     background: url("../../art/redacted/desk_noir.webp") center/cover no-repeat;
@@ -37,147 +35,122 @@
   #lamp-glow {
     position: fixed; inset: 0; pointer-events: none; z-index: 1;
     background:
-      radial-gradient(ellipse 68% 42% at 50% 0%, rgba(255, 208, 128, 0.22), transparent 68%),
+      radial-gradient(ellipse 68% 42% at 50% 0%, rgba(255, 208, 128, 0.20), transparent 68%),
       radial-gradient(ellipse 90% 80% at 50% 50%, transparent 45%, rgba(8, 5, 4, 0.72) 100%);
-    animation: lampPulse 6s ease-in-out infinite alternate;
-  }
-  @keyframes lampPulse {
-    from { opacity: 0.88; }
-    to { opacity: 1; }
   }
   #rain-canvas {
-    position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0.35;
+    position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0.30;
   }
 
-  /* 主容器 */
   #app {
     position: relative; z-index: 5;
     display: flex; flex-direction: column;
     width: 100%; height: 100%;
   }
 
-  /* 顶部打字机机密案卷纸条（实色公文纸 + 朱红机密眉线，摒弃黑玻璃金线风） */
+  /* 顶部打字机机密案卷纸条 */
   .hud {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 8px; padding: 10px 116px 10px 14px;
+    gap: 8px; padding: 9px 116px 9px 14px;
     background: linear-gradient(180deg, #efe3c8 0%, #e4d3b0 100%);
     border-top: 3px solid #a62420;
     border-bottom: 2px solid #9c8663;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     color: var(--ink);
     flex-shrink: 0;
   }
   .hud-left { display: flex; flex-direction: column; min-width: 0; }
+  .hud-top-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .case-tag {
-    font-size: 10.5px; letter-spacing: 1.5px; color: #9c221d;
+    font-size: 10.5px; letter-spacing: 1.2px; color: #9c221d;
     font-family: "Courier New", monospace; font-weight: 700; text-transform: uppercase;
+    white-space: nowrap;
   }
+  .role-badge {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 3px;
+    background: #233344; color: #f4e6c8; white-space: nowrap;
+  }
+  .role-badge.role-b { background: #4a2d1b; }
   .case-title {
-    font-size: 16px; font-weight: 800; color: #1f1712;
+    font-size: 15.5px; font-weight: 800; color: #1f1712;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .hud-stats {
-    display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;
   }
   .stat-pill {
     display: flex; align-items: center; gap: 4px;
-    padding: 3px 8px; border-radius: 3px;
-    background: #f6eedb;
-    border: 1px solid #b59f7a;
+    padding: 3px 7px; border-radius: 3px;
+    background: #f6eedb; border: 1px solid #b59f7a;
     font-family: "Courier New", monospace;
-    font-size: 12px; font-weight: 700; color: #2b2017;
+    font-size: 11.5px; font-weight: 700; color: #2b2017;
+    white-space: nowrap;
   }
   .stat-pill.danger { border-color: #b5342e; background: #faece8; color: #9c1f1a; }
+  .stat-pill.fax { border-color: #2f5578; background: #e8f1f8; color: #1b3b58; }
   .credit-dots { display: inline-flex; gap: 4px; align-items: center; }
   .credit-dot {
     width: 7px; height: 7px; border-radius: 50%;
-    background: #cfc0a4;
-    border: 1px solid #9c8a6c;
-    transition: all 0.25s;
+    background: #cfc0a4; border: 1px solid #9c8a6c;
   }
-  .credit-dot.on {
-    background: #b82520;
-    border-color: #7d1512;
-  }
+  .credit-dot.on { background: #b82520; border-color: #7d1512; }
   .icon-btn {
-    height: 28px; min-width: 30px; padding: 0 7px; border-radius: 3px;
-    border: 1px solid #9c8663;
-    border-bottom: 2px solid #756142;
-    background: #f6eedb;
-    color: #2b2017; font-size: 12px; font-weight: 700;
-    display: inline-flex; align-items: center; justify-content: center;
-    cursor: pointer;
+    height: 27px; min-width: 28px; padding: 0 7px; border-radius: 3px;
+    border: 1px solid #9c8663; border-bottom: 2px solid #756142;
+    background: #f6eedb; color: #2b2017; font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .icon-btn:active { transform: translateY(1px); border-bottom-width: 1px; }
 
-  /* 底部马尼拉牛皮纸文件夹索引页签（File Folder Tabs） */
+  /* 底部牛皮纸文件夹页签 */
   .nav-bar {
     display: flex; gap: 6px; padding: 6px 10px 0;
-    background: #1c1410;
-    border-top: 1px solid #3d2d22;
-    flex-shrink: 0;
+    background: #1c1410; border-top: 1px solid #3d2d22; flex-shrink: 0;
   }
   .nav-tab {
-    flex: 1; padding: 10px 4px 12px;
-    border-radius: 8px 8px 0 0;
-    border: 1px solid #7e6646;
-    border-bottom: none;
-    background: #bfa67e;
-    color: #3a2a1b;
-    font-size: 13px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer;
+    flex: 1; padding: 9px 4px 11px;
+    border-radius: 8px 8px 0 0; border: 1px solid #7e6646; border-bottom: none;
+    background: #bfa67e; color: #3a2a1b;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.6px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
     box-shadow: inset 0 -3px 6px rgba(48, 32, 16, 0.22);
     transition: transform 0.14s ease, background 0.14s ease;
   }
   .nav-tab.active {
-    background: #f2e5c9;
-    border-color: #d6be96;
-    color: #1f1610;
-    transform: translateY(-3px);
-    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
+    background: #f2e5c9; border-color: #d6be96; color: #1f1610;
+    transform: translateY(-3px); box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
   }
 
-  /* 舞台内容区 */
-  .stage-body {
-    position: relative; flex: 1; overflow: hidden;
-  }
+  .stage-body { position: relative; flex: 1; overflow: hidden; }
   .view-pane {
     position: absolute; inset: 0;
-    opacity: 0; pointer-events: none;
-    transform: translateY(8px);
-    transition: opacity 0.24s ease, transform 0.24s ease;
+    opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px);
+    transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease;
     display: flex; flex-direction: column;
   }
-  .view-pane.active {
-    opacity: 1; pointer-events: auto; transform: translateY(0);
-  }
+  .view-pane.active { opacity: 1; visibility: visible; pointer-events: auto; transform: translateY(0); }
 
-  /* 顶部提示条 */
+  /* 提示条 */
   .hint-banner {
-    padding: 7px 14px; font-size: 12px;
-    background: rgba(20, 15, 12, 0.82);
-    border-bottom: 1px solid rgba(212, 166, 74, 0.16);
-    color: #e6d5b8; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 12px; font-size: 12px; line-height: 1.35;
+    background: #231b15; border-bottom: 1px solid #594633;
+    color: #efe2c8; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     flex-shrink: 0;
   }
-  .hint-banner.linking {
-    background: rgba(138, 22, 22, 0.88);
-    border-bottom-color: rgba(255, 138, 128, 0.45);
-    color: #fff3e0;
-  }
+  .hint-banner.linking { background: #7f1916; border-bottom-color: #d9534f; color: #fff6e8; }
+  .hint-banner.pinging { background: #3e2d13; border-bottom-color: #d4a64a; color: #ffefc2; }
   .mini-btn {
-    padding: 4px 10px; border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    padding: 4px 10px; border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.42);
     background: rgba(0, 0, 0, 0.35);
-    color: #fff; font-size: 11px; cursor: pointer; flex-shrink: 0;
+    color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; flex-shrink: 0;
   }
 
   /* ==================== 1. 侦探软木证据墙 ==================== */
   .cork-wrap {
-    position: relative; flex: 1; margin: 10px;
-    border-radius: 14px; overflow: hidden;
+    position: relative; flex: 1; margin: 8px;
+    border-radius: 12px; overflow: hidden;
     background: url("../../art/redacted/corkboard.webp") center/cover no-repeat;
-    box-shadow: inset 0 0 38px rgba(0, 0, 0, 0.65), 0 10px 28px rgba(0, 0, 0, 0.6);
+    box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.62), 0 10px 26px rgba(0, 0, 0, 0.56);
     border: 3px solid #3c2416;
     touch-action: none;
   }
@@ -187,25 +160,28 @@
   }
   .clue-card {
     position: absolute;
-    width: 22.5%; min-width: 112px; max-width: 210px;
-    min-height: 116px;
+    width: 22.5%; min-width: 104px; max-width: 204px;
+    min-height: 112px;
     transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
-    border-radius: 6px; padding: 20px 10px 10px;
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.48);
+    border-radius: 6px; padding: 18px 8px 9px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.46);
     cursor: grab; touch-action: none;
-    transition: box-shadow 0.2s, transform 0.16s ease;
+    transition: box-shadow 0.18s, transform 0.14s ease;
     display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
     z-index: 10;
   }
   .clue-card.dragging {
-    cursor: grabbing; z-index: 60 !important;
-    transition: none;
+    cursor: grabbing; z-index: 60 !important; transition: none;
     box-shadow: 0 20px 36px rgba(0, 0, 0, 0.72);
     transform: translate(-50%, -50%) rotate(0deg) scale(1.06);
   }
   .clue-card.sealed {
     background: url("../../art/redacted/card_sealed.webp") center/100% 100% no-repeat;
     color: #efe2c8; border: 1px solid rgba(212, 166, 74, 0.35);
+  }
+  .clue-card.partner-blind {
+    background: linear-gradient(165deg, #213447 0%, #162330 100%);
+    color: #e6eef7; border: 2px solid #5f86ab;
   }
   .clue-card.testimony {
     background: url("../../art/redacted/card_testimony.webp") center/100% 100% no-repeat;
@@ -225,243 +201,323 @@
     z-index: 25;
   }
   .clue-card.link-target {
-    outline: 2px dashed rgba(239, 83, 80, 0.85);
+    outline: 2px dashed rgba(239, 83, 80, 0.9);
     animation: targetPulse 1.3s ease-in-out infinite;
+  }
+  .clue-card.pinged {
+    outline: 3px solid #ffd54f;
+    animation: pingGlow 1.1s ease-in-out infinite;
+    z-index: 26;
   }
   @keyframes targetPulse {
     0%, 100% { box-shadow: 0 0 10px rgba(239, 83, 80, 0.35); }
     50% { box-shadow: 0 0 22px rgba(239, 83, 80, 0.85); }
   }
+  @keyframes pingGlow {
+    0%, 100% { box-shadow: 0 0 10px rgba(255, 213, 79, 0.5); }
+    50% { box-shadow: 0 0 28px rgba(255, 213, 79, 0.95); }
+  }
   .clue-code {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.6px; opacity: 0.78;
-    font-family: monospace;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; opacity: 0.82;
+    font-family: "Courier New", monospace;
   }
   .clue-card.busted .clue-code { color: var(--crimson); opacity: 1; }
-  .clue-title {
-    margin-top: 4px; font-size: 13px; font-weight: 700; line-height: 1.25;
-  }
+  .clue-title { margin-top: 3px; font-size: 12.5px; font-weight: 800; line-height: 1.25; }
   .redacted-bar {
-    display: inline-block; margin-top: 6px; padding: 2px 10px;
-    background: #0d0b0a; color: #c8a258; font-size: 11px; letter-spacing: 1px;
-    border-radius: 2px; border: 1px solid rgba(212, 166, 74, 0.35);
+    display: inline-block; margin-top: 5px; padding: 2px 8px;
+    background: #0d0b0a; color: #d4ad5a; font-size: 10.5px; letter-spacing: 0.8px;
+    border-radius: 2px; border: 1px solid rgba(212, 166, 74, 0.38);
   }
-  .clue-sub {
-    margin-top: 5px; font-size: 10.5px; opacity: 0.76; line-height: 1.25;
+  .blind-seal {
+    display: inline-block; margin-top: 5px; padding: 2px 6px;
+    background: rgba(11, 20, 29, 0.75); color: #90caf9; font-size: 10px; font-weight: 700;
+    border-radius: 3px; border: 1px solid rgba(144, 202, 249, 0.45);
   }
+  .clue-kind-chip {
+    display: inline-block; margin-top: 4px; padding: 1px 6px;
+    background: rgba(42, 30, 18, 0.12); border-radius: 3px;
+    font-size: 9.5px; font-weight: 700; color: #5b3e24;
+  }
+  .clue-sub { margin-top: 4px; font-size: 10px; opacity: 0.78; line-height: 1.2; }
+  .fax-corner {
+    position: absolute; top: 4px; right: 5px;
+    font-size: 10px; padding: 1px 4px; border-radius: 3px;
+    background: #1e4b73; color: #e3f2fd; font-weight: 700;
+  }
+
   .edge-label-pill {
     position: absolute; z-index: 35; pointer-events: none;
     transform: translate(-50%, -50%);
-    padding: 3px 9px; border-radius: 999px;
-    background: rgba(20, 14, 12, 0.92);
-    border: 1px solid rgba(229, 57, 53, 0.85);
+    padding: 3px 9px; border-radius: 4px;
+    background: #1f1612; border: 1px solid #d93630;
     color: #fff3e0; font-size: 11px; font-weight: 700;
     white-space: nowrap; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
   }
-  .edge-label-pill.missed {
-    border-color: rgba(212, 166, 74, 0.8); color: #ffe082;
-  }
+  .edge-label-pill.missed { border-color: #c99638; color: #ffe082; }
 
-  /* 底部滑出：泛黄打字机笔录阅读抽屉 */
+  /* ==================== 底部滑出：视觉化证物检视抽屉 ==================== */
   .inspector-drawer {
-    position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 70;
-    background: url("../../art/redacted/paper_dossier.webp") center/cover no-repeat, var(--paper);
-    color: var(--ink); border-radius: 12px;
-    border: 2px solid #9d7d52;
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78);
-    padding: 14px 16px;
-    transform: translateY(120%); opacity: 0;
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+    position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 75;
+    max-height: 78%;
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, #f7eedb 0%, #ece0c4 100%);
+    color: var(--ink); border-radius: 10px;
+    border: 2px solid #8c6e46;
+    box-shadow: inset 0 0 0 1px rgba(255, 252, 244, 0.65), 0 18px 46px rgba(0, 0, 0, 0.82);
+    padding: 12px 14px;
+    transform: translateY(125%); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s, visibility 0.18s;
   }
-  .inspector-drawer.open { transform: translateY(0); opacity: 1; }
+  .inspector-drawer.open { transform: translateY(0); opacity: 1; visibility: visible; pointer-events: auto; }
   .drawer-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding-bottom: 8px; border-bottom: 1px solid rgba(176, 56, 48, 0.38);
+    padding-bottom: 7px; border-bottom: 2px solid rgba(166, 36, 32, 0.38);
+    flex-shrink: 0;
   }
-  .drawer-title { font-size: 15px; font-weight: 800; color: #2b1d14; }
+  .drawer-title { font-size: 14.5px; font-weight: 800; color: #24170f; }
   .drawer-badge {
-    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px;
-    background: rgba(176, 56, 48, 0.14); color: var(--crimson);
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 3px;
+    background: #f5dfda; color: #8c1612; border: 1px solid rgba(140, 22, 18, 0.32); white-space: nowrap;
   }
-  .drawer-text {
-    margin: 10px 0 12px; font-size: 14px; line-height: 1.65; color: #241912;
+  .drawer-scroll {
+    flex: 1; overflow-y: auto; margin: 9px 0 10px; padding-right: 2px;
   }
+  .ex-caption {
+    font-size: 11.5px; color: #6e4f34; font-weight: 700; margin-bottom: 7px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .ex-tip { font-size: 10.5px; color: #9c221d; font-weight: 600; }
+  .ex-svg {
+    width: 100%; height: auto; display: block; border-radius: 6px;
+    margin-bottom: 8px; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  }
+  .ex-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 8px;
+    font-size: 12px; background: rgba(255, 250, 238, 0.78);
+    border: 1px solid #9f845e;
+  }
+  .ex-table th {
+    background: #dec89f; color: #2b1d12; font-weight: 800; text-align: left;
+    padding: 5px 6px; border: 1px solid #a88d67; font-size: 11px;
+  }
+  .ex-table td {
+    padding: 5px 6px; border: 1px solid #bfa67e; color: #241912; line-height: 1.35;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .ex-table tr.marked td {
+    background: rgba(229, 57, 53, 0.18);
+    color: #7d110e; font-weight: 700;
+    box-shadow: inset 3px 0 0 #c62828;
+  }
+  .ex-note {
+    padding: 7px 9px; border-left: 3px solid #9c221d;
+    background: rgba(156, 34, 29, 0.08); font-size: 12px; line-height: 1.5; color: #362218;
+    margin-bottom: 6px;
+  }
+  .ex-raw-toggle {
+    font-size: 11px; color: #6a5138; background: none; border: none; padding: 2px 0;
+    text-decoration: underline; cursor: pointer;
+  }
+  .ex-raw-text {
+    display: none; margin-top: 5px; font-size: 12.5px; line-height: 1.6; color: #38291d;
+    padding: 6px 8px; background: rgba(255, 252, 245, 0.65); border-radius: 4px;
+  }
+  .ex-raw-text.show { display: block; }
+  .blind-panel {
+    padding: 16px 14px; border-radius: 8px; text-align: center;
+    background: #1b2c3d; color: #e3eef9; border: 1px solid #557ca0;
+  }
+  .blind-panel h4 { margin: 0 0 6px; font-size: 14px; color: #90caf9; }
+  .blind-panel p { margin: 0; font-size: 12.5px; line-height: 1.6; color: #d6e4f2; }
+
   .drawer-actions {
-    display: flex; gap: 8px; justify-content: flex-end; align-items: center;
+    display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap;
+    flex-shrink: 0;
   }
   .btn-primary {
-    padding: 9px 16px; border-radius: 8px; border: none;
-    background: linear-gradient(135deg, #b71c1c, #8e1313);
-    color: #fff6e8; font-size: 13px; font-weight: 700; cursor: pointer;
-    box-shadow: 0 4px 12px rgba(183, 28, 28, 0.45);
+    padding: 8px 13px; border-radius: 6px; border: none;
+    background: linear-gradient(180deg, #b82520, #8f1612);
+    color: #fff6e8; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(166, 36, 32, 0.4);
   }
-  .btn-primary:active { transform: scale(0.96); }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-fax {
+    padding: 8px 11px; border-radius: 6px; border: 1px solid #2b5780;
+    background: #1f4263; color: #e3f2fd; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-fax:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ping {
+    padding: 8px 10px; border-radius: 6px; border: 1px solid #a67c2e;
+    background: #f7e6bd; color: #4d350d; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
   .btn-ghost {
-    padding: 8px 14px; border-radius: 8px;
+    padding: 7px 12px; border-radius: 6px;
     border: 1px solid rgba(80, 58, 38, 0.42);
-    background: rgba(255, 250, 238, 0.68);
-    color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+    background: rgba(255, 250, 238, 0.72);
+    color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
 
-  /* ==================== 2. 机密卷宗（拟真翻页） ==================== */
+  /* ==================== 2. 机密卷宗 ==================== */
   .dossier-wrap {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 14px; overflow: hidden;
+    padding: 12px; overflow: hidden;
   }
   .dossier-book {
-    position: relative; width: 100%; max-width: 620px; height: 100%;
+    position: relative; width: 100%; max-width: 640px; height: 100%;
     background: url("../../art/redacted/paper_dossier.webp") center/cover no-repeat, var(--paper);
-    color: var(--ink); border-radius: 6px 14px 14px 6px;
-    box-shadow:
-      -10px 0 0 #3f2b1c,
-      6px 6px 0 #d8c5a0,
-      11px 11px 0 #c5b089,
-      0 20px 44px rgba(0, 0, 0, 0.72);
-    padding: 22px 24px 64px 36px;
-    overflow-y: auto;
+    color: var(--ink); border-radius: 6px 12px 12px 6px;
+    box-shadow: -8px 0 0 #3f2b1c, 5px 5px 0 #d8c5a0, 10px 10px 0 #c5b089, 0 18px 40px rgba(0,0,0,.68);
+    padding: 18px 20px 64px 28px; overflow-y: auto;
   }
-  .dossier-page-tag {
-    font-size: 11px; letter-spacing: 1.5px; color: #9a3028; font-weight: 700;
-    font-family: monospace;
-  }
-  .dossier-h1 {
-    margin: 6px 0 10px; font-size: 20px; font-weight: 800; color: #20150e;
-    border-bottom: 2px solid rgba(176, 56, 48, 0.45); padding-bottom: 8px;
-  }
-  .dossier-p { font-size: 14px; line-height: 1.75; margin: 0 0 12px; white-space: pre-wrap; }
+  .dossier-page-tag { font-size: 11px; letter-spacing: 1.4px; color: #9a3028; font-weight: 700; font-family: monospace; }
+  .dossier-h1 { margin: 5px 0 10px; font-size: 18px; font-weight: 800; color: #20150e; border-bottom: 2px solid rgba(176,56,48,.42); padding-bottom: 7px; }
+  .dossier-p { font-size: 13.5px; line-height: 1.7; margin: 0 0 10px; white-space: pre-wrap; }
   .timeline-item {
     padding: 6px 10px; margin-bottom: 6px; border-left: 3px solid #9a3028;
-    background: rgba(154, 48, 40, 0.06); font-size: 13px; line-height: 1.5;
+    background: rgba(154, 48, 40, 0.06); font-size: 12.5px; line-height: 1.5;
   }
   .dossier-pager {
-    position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%);
-    display: flex; align-items: center; gap: 12px;
-    padding: 6px 14px; border-radius: 999px;
-    background: rgba(20, 15, 12, 0.92);
-    border: 1px solid rgba(212, 166, 74, 0.45);
-    color: var(--cream); font-size: 12px; z-index: 40;
+    position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-radius: 999px;
+    background: #1b1410; border: 1px solid #a8823c; color: var(--cream); font-size: 12px; z-index: 40;
   }
-  .pager-btn {
-    border: none; background: transparent; color: var(--gold);
-    font-size: 13px; font-weight: 700; cursor: pointer; padding: 2px 6px;
-  }
+  .pager-btn { border: none; background: transparent; color: #f5d380; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 2px 6px; }
   .pager-btn:disabled { opacity: 0.32; }
 
-  /* ==================== 3. 嫌疑人档案墙 ==================== */
-  .scroll-pane {
-    flex: 1; overflow-y: auto; padding: 14px;
-  }
-  .grid-2 {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
-    max-width: 780px; margin: 0 auto;
-  }
+  /* ==================== 3. 嫌疑人 & 档案馆 ==================== */
+  .scroll-pane { flex: 1; overflow-y: auto; padding: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 780px; margin: 0 auto; }
   .suspect-card {
     position: relative;
     background: url("../../art/redacted/paper_dossier.webp") center/cover no-repeat, var(--paper);
-    color: var(--ink); border-radius: 10px; padding: 12px;
-    border: 2px solid #9c7e54;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-    display: flex; flex-direction: column; gap: 8px;
-    cursor: pointer; transition: transform 0.18s;
+    color: var(--ink); border-radius: 8px; padding: 11px;
+    border: 2px solid #9c7e54; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52);
+    display: flex; flex-direction: column; gap: 7px; cursor: pointer;
   }
-  .suspect-card:active { transform: scale(0.97); }
   .suspect-card.implicated { border-color: var(--crimson); }
-  .suspect-top { display: flex; gap: 10px; align-items: center; }
+  .suspect-top { display: flex; gap: 9px; align-items: center; }
   .suspect-photo {
-    width: 66px; height: 74px; border-radius: 4px; object-fit: cover;
+    width: 60px; height: 68px; border-radius: 4px; object-fit: cover;
     border: 2px solid #8a6d48; flex-shrink: 0;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   }
-  .suspect-name { font-size: 16px; font-weight: 800; color: #20150e; }
-  .suspect-role { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .suspect-name { font-size: 15px; font-weight: 800; color: #20150e; }
+  .suspect-role { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
   .suspect-badge {
-    display: inline-block; margin-top: 5px; padding: 2px 7px; border-radius: 4px;
-    font-size: 11px; font-weight: 700;
-    background: rgba(66, 52, 38, 0.14); color: #4a3726;
+    display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 3px;
+    font-size: 10.5px; font-weight: 700; background: rgba(66, 52, 38, 0.14); color: #4a3726;
   }
   .suspect-badge.busted { background: var(--crimson); color: #fff; }
   .suspect-badge.culprit { background: #1b5e20; color: #fff; }
-  .suspect-alibi { font-size: 12.5px; line-height: 1.55; color: #36271c; }
-  .suspect-foot {
-    font-size: 11px; color: var(--crimson); font-weight: 700; text-align: right;
-  }
+  .suspect-alibi { font-size: 12px; line-height: 1.5; color: #36271c; }
+  .suspect-foot { font-size: 11px; color: var(--crimson); font-weight: 700; text-align: right; }
 
-  /* ==================== 4. 机密档案馆（4 份牛皮纸封面） ==================== */
   .case-folder {
-    position: relative; border-radius: 12px; overflow: hidden;
-    background: #231914; border: 2px solid rgba(212, 166, 74, 0.36);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62);
-    cursor: pointer; transition: transform 0.2s;
+    border-radius: 10px; overflow: hidden; background: #231914;
+    border: 2px solid rgba(212, 166, 74, 0.36); box-shadow: 0 10px 24px rgba(0,0,0,.6);
+    cursor: pointer;
   }
-  .case-folder:active { transform: scale(0.97); }
-  .case-folder.active-case { border-color: #ef5350; box-shadow: 0 0 20px rgba(239, 83, 80, 0.45); }
+  .case-folder.active-case { border-color: #ef5350; }
   .case-folder img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
-  .case-folder-meta {
-    padding: 10px 12px; background: rgba(18, 13, 10, 0.94);
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  }
-  .case-folder-status {
-    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
-    background: rgba(212, 166, 74, 0.2); color: var(--gold);
-  }
-  .case-folder-status.solved { background: rgba(46, 125, 50, 0.32); color: #a5d6a7; }
-  .case-folder-status.active { background: rgba(198, 40, 40, 0.35); color: #ff8a80; }
+  .case-folder-meta { padding: 8px 10px; background: #18120e; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .case-folder-status { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(212,166,74,.2); color: #e2b862; }
+  .case-folder-status.solved { background: rgba(46,125,50,.32); color: #a5d6a7; }
+  .case-folder-status.active { background: rgba(198,40,40,.35); color: #ff8a80; }
 
-  /* ==================== 电影级质证幕布 & 结案宣判 ==================== */
+  /* ==================== 质证幕布 & 三要素公诉书弹窗 ==================== */
   .modal-mask {
     position: fixed; inset: 0; z-index: 120;
     background: rgba(8, 5, 4, 0.84);
-    backdrop-filter: blur(4px);
-    display: none; align-items: center; justify-content: center; padding: 18px;
+    display: none; align-items: center; justify-content: center; padding: 14px;
   }
-  .modal-mask.show { display: flex; animation: fadeIn 0.22s ease; }
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
+  .modal-mask.show { display: flex; }
   .confront-box {
-    width: 100%; max-width: 540px; border-radius: 14px;
-    background: linear-gradient(165deg, #1d1411, #120c0a);
-    border: 2px solid var(--crimson);
-    box-shadow: 0 0 46px rgba(198, 40, 40, 0.45), 0 22px 50px rgba(0, 0, 0, 0.85);
-    padding: 20px; position: relative; overflow: hidden;
+    width: 100%; max-width: 540px; max-height: 88vh; overflow-y: auto;
+    border-radius: 10px; background: #1a120f;
+    border: 2px solid var(--crimson); box-shadow: 0 20px 50px rgba(0,0,0,.85);
+    padding: 18px; position: relative;
   }
-  .confront-kicker {
-    font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ff6e6e;
+  .indict-box {
+    width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto;
+    border-radius: 8px;
+    background: url("../../art/redacted/paper_dossier.webp") center/cover no-repeat, var(--paper);
+    color: var(--ink); border: 2px solid #8c6e46;
+    box-shadow: 0 20px 50px rgba(0,0,0,.85);
+    padding: 16px 18px;
   }
-  .confront-title { font-size: 20px; font-weight: 800; margin: 6px 0 12px; color: #fff4e2; }
+  .indict-section { margin-top: 11px; }
+  .indict-label { font-size: 12px; font-weight: 800; color: #8c1f1a; margin-bottom: 6px; }
+  .choice-list { display: flex; flex-direction: column; gap: 6px; }
+  .choice-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 10px; border-radius: 6px;
+    background: rgba(255, 250, 238, 0.78);
+    border: 1.5px solid #b59c76; color: #241912;
+    font-size: 12.5px; line-height: 1.4; cursor: pointer; text-align: left;
+  }
+  .choice-item.picked {
+    border-color: #b82420; background: #fbeae7; color: #6e100d; font-weight: 700;
+  }
+  .choice-dot {
+    width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin-top: 2px;
+    border: 2px solid #8c704c; background: transparent;
+  }
+  .choice-item.picked .choice-dot { border-color: #b82420; background: #b82420; }
+
+  .confront-kicker { font-size: 11.5px; font-weight: 800; letter-spacing: 1.8px; color: #ff7b76; }
+  .confront-title { font-size: 19px; font-weight: 800; margin: 5px 0 10px; color: #fff4e2; }
   .confront-quote {
-    padding: 14px; border-left: 4px solid var(--crimson-bright);
-    background: rgba(255, 244, 226, 0.06);
-    font-size: 15px; line-height: 1.7; color: #f8ecd4;
-    min-height: 78px;
+    padding: 12px; border-left: 4px solid var(--crimson-bright);
+    background: rgba(255, 244, 226, 0.06); font-size: 14.5px; line-height: 1.65; color: #f8ecd4;
+    min-height: 70px;
   }
   .stamp-slam {
-    position: absolute; right: 16px; top: 14px; width: 88px; height: 88px;
-    opacity: 0; transform: scale(2.4) rotate(-25deg);
-    animation: stampDrop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.12s forwards;
+    position: absolute; right: 14px; top: 12px; width: 82px; height: 82px;
+    opacity: 0; transform: scale(2.3) rotate(-25deg);
+    animation: stampDrop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.1s forwards;
     pointer-events: none;
   }
-  @keyframes stampDrop {
-    to { opacity: 0.92; transform: scale(1) rotate(-14deg); }
-  }
+  @keyframes stampDrop { to { opacity: 0.92; transform: scale(1) rotate(-14deg); } }
 
   .verdict-banner {
-    margin: 0 auto 14px; max-width: 780px;
-    padding: 16px 18px; border-radius: 12px; position: relative;
+    margin: 0 auto 12px; max-width: 780px;
+    padding: 14px 16px; border-radius: 10px; position: relative;
     background: url("../../art/redacted/paper_dossier.webp") center/cover no-repeat, var(--paper);
     color: var(--ink); border: 2px solid var(--crimson);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62);
   }
-  .verdict-stamp {
-    position: absolute; right: 14px; top: 12px; width: 76px; height: 76px; opacity: 0.88;
+  .verdict-stamp { position: absolute; right: 12px; top: 10px; width: 68px; height: 68px; opacity: 0.88; }
+  .verdict-checks {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px;
   }
+  .v-chip {
+    font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 4px;
+    background: #e6efe6; color: #1b5e20; border: 1px solid #81c784;
+  }
+  .v-chip.wrong { background: #fbe9e7; color: #b71c1c; border-color: #e57373; }
+
   .toast {
-    position: fixed; left: 50%; top: 64px; transform: translateX(-50%) translateY(-16px);
-    z-index: 150; padding: 8px 16px; border-radius: 999px;
-    background: rgba(18, 13, 10, 0.94); border: 1px solid var(--gold);
-    color: var(--cream); font-size: 12.5px; font-weight: 600;
-    opacity: 0; pointer-events: none; transition: all 0.24s;
-    max-width: 88%; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    position: fixed; left: 50%; top: 62px; transform: translateX(-50%) translateY(-16px);
+    z-index: 150; padding: 8px 14px; border-radius: 6px;
+    background: #1b1410; border: 1px solid #c99638; color: var(--cream);
+    font-size: 12px; font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.22s;
+    max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 手机窄屏适配 */
+  @media (max-width: 640px) {
+    .hud { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; }
+    .hud-left { padding-right: 98px; min-height: 34px; justify-content: center; }
+    .hud-stats { width: 100%; gap: 5px; flex-wrap: wrap; }
+    .hud-stats .icon-btn { margin-left: auto; }
+    .clue-card { width: 23.2%; min-width: 78px; min-height: 92px; padding: 14px 4px 6px; }
+    .clue-code { font-size: 9px; }
+    .clue-title { font-size: 10.5px; margin-top: 2px; }
+    .clue-kind-chip { font-size: 8.5px; padding: 1px 4px; }
+    .redacted-bar, .blind-seal { font-size: 8.5px; padding: 2px 4px; white-space: nowrap; }
+    .clue-sub { font-size: 8.5px; margin-top: 2px; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -472,12 +528,16 @@
   <div id="app">
     <header class="hud">
       <div class="hud-left">
-        <div class="case-tag" id="hud-code">FILE // #01</div>
+        <div class="hud-top-row">
+          <div class="case-tag" id="hud-code">FILE // #01</div>
+          <span class="role-badge" id="hud-role">单人探案</span>
+        </div>
         <div class="case-title" id="hud-title">涂黑档案 · 加载中…</div>
       </div>
       <div class="hud-stats">
-        <div class="stat-pill">线索 <span id="hud-revealed">0/8</span></div>
+        <div class="stat-pill">档案 <span id="hud-revealed">0/8</span></div>
         <div class="stat-pill danger">击破 <span id="hud-proven">0/3</span></div>
+        <div class="stat-pill fax" id="hud-fax-pill" style="display:none;">📠 <span id="hud-fax">1/1</span></div>
         <div class="stat-pill" title="调查信用">
           <span class="credit-dots" id="hud-credits">
             <span class="credit-dot on"></span>
@@ -493,7 +553,7 @@
       <!-- 1. 侦探软木证据墙 -->
       <section class="view-pane active" id="view-board">
         <div class="hint-banner" id="board-hint">
-          <span id="board-hint-text">点击深色黑封条拆封档案；拖拽整理软木墙；点选两张档案拉红线举证</span>
+          <span id="board-hint-text">拆封黑条检视图纸与数据表 · 双人模式严格双盲，请口头比对细节后联手拉红线</span>
           <button class="mini-btn" id="btn-cancel-link" style="display:none;">取消红线</button>
         </div>
         <div class="cork-wrap" id="corkboard">
@@ -501,15 +561,19 @@
           <div id="edge-labels"></div>
           <div id="cards-layer"></div>
         </div>
+
+        <!-- 视觉证物检视抽屉 -->
         <div class="inspector-drawer" id="inspector">
           <div class="drawer-head">
             <div class="drawer-title" id="ins-title">证词 A-01</div>
-            <div class="drawer-badge" id="ins-badge">口供全文</div>
+            <div class="drawer-badge" id="ins-badge">平面图</div>
           </div>
-          <div class="drawer-text" id="ins-text"></div>
+          <div class="drawer-scroll" id="ins-body"></div>
           <div class="drawer-actions">
             <button class="btn-ghost" id="ins-close">收起</button>
-            <button class="btn-primary" id="ins-link">📌 选定并拉红线举证</button>
+            <button class="btn-ping" id="ins-ping" style="display:none;">🔔 通知搭档</button>
+            <button class="btn-fax" id="ins-fax" style="display:none;">📠 加密传真</button>
+            <button class="btn-primary" id="ins-link">📌 选定并拉红线</button>
           </div>
         </div>
       </section>
@@ -526,7 +590,7 @@
         </div>
       </section>
 
-      <!-- 3. 嫌疑人档案与指认 -->
+      <!-- 3. 嫌疑人档案与公诉指认 -->
       <section class="view-pane" id="view-suspects">
         <div class="scroll-pane" id="suspects-pane"></div>
       </section>
@@ -554,30 +618,42 @@
       <div class="confront-kicker">CONTRADICTION EXPOSED · 谎言击穿</div>
       <div class="confront-title" id="cf-title">暗房蓄电池谎言</div>
       <div class="confront-quote" id="cf-quote"></div>
-      <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+      <div style="margin-top:14px; display:flex; justify-content:flex-end;">
         <button class="btn-primary" id="cf-close">归档上墙</button>
       </div>
     </div>
   </div>
 
-  <!-- 当庭指控确认弹窗 -->
+  <!-- 三要素公诉起诉书弹窗 -->
   <div class="modal-mask" id="accuse-modal">
-    <div class="confront-box" style="border-color: var(--gold);">
-      <div class="confront-kicker" style="color: var(--gold);">FINAL ACCUSATION · 当庭指认</div>
-      <div class="confront-title" id="ac-title">指认真凶</div>
-      <div class="confront-quote" id="ac-desc" style="border-left-color: var(--gold);"></div>
-      <div style="margin-top:16px; display:flex; gap:10px; justify-content:flex-end;">
+    <div class="indict-box">
+      <div class="dossier-page-tag">INDICTMENT · 结案起诉书（三要素裁决）</div>
+      <div class="dossier-h1" id="ac-title" style="margin-bottom:6px;">起诉真凶</div>
+      <div style="font-size:12px; color:#5e4630;" id="ac-sub">勾选作案手法与核心动机，三要素全中可冲击 S+ 传奇神探评级！</div>
+
+      <div class="indict-section">
+        <div class="indict-label">一、作案手法 / 关键破绽（必选）</div>
+        <div class="choice-list" id="ac-methods"></div>
+      </div>
+
+      <div class="indict-section">
+        <div class="indict-label">二、作案动机（必选）</div>
+        <div class="choice-list" id="ac-motives"></div>
+      </div>
+
+      <div style="margin-top:14px; display:flex; gap:10px; justify-content:flex-end;">
         <button class="btn-ghost" id="ac-cancel">再查查看</button>
-        <button class="btn-primary" id="ac-confirm">确认指认并结案</button>
+        <button class="btn-primary" id="ac-confirm" disabled>⚖️ 盖章起诉并结案</button>
       </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
+<script src="exhibits.js"></script>
 <script>
 (function() {
-  /* ==================== 程序化黑色电影音效（Web Audio，零音频包体积） ==================== */
+  /* ==================== 程序化音效 ==================== */
   let soundOn = true;
   let audioCtx = null;
   function ensureAudio() {
@@ -591,33 +667,43 @@
   }
   function playPaperRip() {
     const ctx = ensureAudio(); if (!ctx) return;
-    const dur = 0.16, buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+    const dur = 0.14, buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.055));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.05));
     }
     const src = ctx.createBufferSource(); src.buffer = buf;
     const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1400;
-    const gain = ctx.createGain(); gain.gain.value = 0.24;
+    const gain = ctx.createGain(); gain.gain.value = 0.22;
     src.connect(filter).connect(gain).connect(ctx.destination);
     src.start();
   }
   function playPinClick() {
     const ctx = ensureAudio(); if (!ctx) return;
-    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = 'triangle'; osc.frequency.setValueAtTime(520, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.06);
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.setValueAtTime(0.16, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.08);
   }
+  function playPingTone() {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.09);
+    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.25);
+  }
   function playStampBoom() {
     const ctx = ensureAudio(); if (!ctx) return;
-    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = 'sine'; osc.frequency.setValueAtTime(150, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(42, ctx.currentTime + 0.28);
-    gain.gain.setValueAtTime(0.42, ctx.currentTime);
+    gain.gain.setValueAtTime(0.4, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.34);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.35);
@@ -625,57 +711,57 @@
   }
   function playTypeTick() {
     const ctx = ensureAudio(); if (!ctx) return;
-    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = 'square'; osc.frequency.value = 780 + Math.random() * 160;
-    gain.gain.setValueAtTime(0.035, ctx.currentTime);
+    gain.gain.setValueAtTime(0.03, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.025);
     osc.connect(gain).connect(ctx.destination);
     osc.start(); osc.stop(ctx.currentTime + 0.03);
   }
 
-  /* ==================== 飘雨/浮尘微粒 Canvas ==================== */
+  /* ==================== 飘雨微粒 ==================== */
   const canvas = document.getElementById('rain-canvas');
   const ctx2d = canvas.getContext('2d');
   let drops = [];
   function resizeRain() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    drops = Array.from({ length: 42 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      len: 10 + Math.random() * 18,
-      spd: 2.2 + Math.random() * 2.6,
-      alpha: 0.12 + Math.random() * 0.22,
+    drops = Array.from({ length: 36 }, () => ({
+      x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+      len: 10 + Math.random() * 16, spd: 2.0 + Math.random() * 2.2, alpha: 0.10 + Math.random() * 0.2,
     }));
   }
   window.addEventListener('resize', resizeRain);
   resizeRain();
   function tickRain() {
     ctx2d.clearRect(0, 0, canvas.width, canvas.height);
-    ctx2d.strokeStyle = 'rgba(220, 206, 178, 0.38)';
+    ctx2d.strokeStyle = 'rgba(220, 206, 178, 0.35)';
     ctx2d.lineWidth = 1;
     for (const d of drops) {
       ctx2d.globalAlpha = d.alpha;
       ctx2d.beginPath();
-      ctx2d.moveTo(d.x, d.y);
-      ctx2d.lineTo(d.x - 3, d.y + d.len);
-      ctx2d.stroke();
-      d.x -= 0.6; d.y += d.spd;
+      ctx2d.moveTo(d.x, d.y); ctx2d.lineTo(d.x - 3, d.y + d.len); ctx2d.stroke();
+      d.x -= 0.5; d.y += d.spd;
       if (d.y > canvas.height) { d.y = -20; d.x = Math.random() * canvas.width; }
     }
     requestAnimationFrame(tickRain);
   }
   requestAnimationFrame(tickRain);
 
-  /* ==================== 状态与解析 ==================== */
+  /* ==================== 状态管理 ==================== */
   let state = null;
   let activeTab = 'board';
   let dossierPage = 0;
   let inspectedClueId = null;
   let pendingAccuse = null;
+  let pickedMethodId = null;
+  let pickedMotiveId = null;
   let lastProvenCount = -1;
+  let lastPingKey = '';
   let lastToastTimer = null;
   let typeTimer = null;
+  /** 本地红笔圈画笔记（表格行高亮）：clueId -> Set(rowIdx) */
+  const markedRows = {};
 
   function showToast(msg) {
     if (!msg) return;
@@ -683,7 +769,43 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(lastToastTimer);
-    lastToastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    lastToastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  function syncBackIntercept() {
+    const hasOverlay = Boolean(
+      inspectedClueId ||
+      document.getElementById('confront-modal').classList.contains('show') ||
+      document.getElementById('accuse-modal').classList.contains('show')
+    );
+    if (window.LifeHub && window.LifeHub.setBackIntercept) {
+      window.LifeHub.setBackIntercept(hasOverlay);
+    }
+  }
+
+  if (window.LifeHub && window.LifeHub.onBackPress) {
+    window.LifeHub.onBackPress(function () {
+      const cf = document.getElementById('confront-modal');
+      if (cf.classList.contains('show')) {
+        clearInterval(typeTimer);
+        cf.classList.remove('show');
+        syncBackIntercept();
+        return true;
+      }
+      const ac = document.getElementById('accuse-modal');
+      if (ac.classList.contains('show')) {
+        pendingAccuse = null;
+        ac.classList.remove('show');
+        syncBackIntercept();
+        return true;
+      }
+      if (inspectedClueId) {
+        inspectedClueId = null;
+        syncInspectorDrawer();
+        return true;
+      }
+      return false;
+    });
   }
 
   function parseSnapshot(raw) {
@@ -691,7 +813,7 @@
     const f = raw.fieldValues || {};
     const items = raw.items || [];
     const board = raw.motionBoard || { items: [], edges: [] };
-    const cases = [], timeline = [], suspects = [], clues = [], conflicts = [];
+    const cases = [], timeline = [], suspects = [], clues = [], conflicts = [], methods = [], motives = [];
     for (const it of items) {
       if (it.id.startsWith('case:')) {
         cases.push({
@@ -708,9 +830,15 @@
       } else if (it.id.startsWith('clue:')) {
         const parts = (it.title || '').split('|');
         clues.push({
-          id: it.id.slice(5), code: parts[0] || '', source: parts[1] || '',
-          text: it.subtitle || '', status: it.badge || 'sealed',
-          kind: it.leadingText || 'testimony', footer: it.footer || '',
+          id: it.id.slice(5),
+          code: parts[0] || '',
+          source: parts[1] || '',
+          ownerSide: Number(parts[2] ?? 0),
+          faxShared: parts[3] === '1',
+          text: it.subtitle || '',
+          status: it.badge || 'sealed', // sealed | locked | partner_revealed | revealed
+          kind: it.leadingText || 'testimony',
+          footer: it.footer || '',
         });
       } else if (it.id.startsWith('conflict:')) {
         const meta = (it.leadingText || '').split('|');
@@ -719,6 +847,10 @@
           status: it.badge || 'proven', title: it.title, explanation: it.subtitle,
           confrontation: it.footer || '',
         });
+      } else if (it.id.startsWith('method:')) {
+        methods.push({ id: it.id.slice(7), label: it.title });
+      } else if (it.id.startsWith('motive:')) {
+        motives.push({ id: it.id.slice(7), label: it.title });
       }
     }
     const posMap = {};
@@ -740,14 +872,22 @@
       grade: f.grade || '侦查中',
       culpritId: f.culpritId || '',
       accusedSuspectId: f.accusedSuspectId || '',
+      accusedMethodId: f.accusedMethodId || '',
+      accusedMotiveId: f.accusedMotiveId || '',
+      correctMethodId: f.correctMethodId || '',
+      correctMotiveId: f.correctMotiveId || '',
       selectedClueId: f.selectedClueId || '',
+      pingedClueId: f.pingedClueId || '',
+      pingedBySide: f.pingedBySide !== undefined && f.pingedBySide !== '' ? Number(f.pingedBySide) : null,
+      faxUsed: Number(f.faxUsed || 0),
+      faxLimit: Number(f.faxLimit || 1),
       lastConfrontation: f.lastConfrontation || '',
       truthSummary: f.truthSummary || '',
       revealedCount: Number(f.revealedCount || 0),
       totalClues: Number(f.totalClues || 8),
       provenCount: Number(f.provenCount || 0),
       totalConflicts: Number(f.totalConflicts || 3),
-      cases, timeline, suspects, clues, conflicts,
+      cases, timeline, suspects, clues, conflicts, methods, motives,
       posMap, edges: board.edges || [],
     };
   }
@@ -759,14 +899,29 @@
     document.getElementById('hud-title').textContent = state.caseTitle;
     document.getElementById('hud-revealed').textContent = state.revealedCount + '/' + state.totalClues;
     document.getElementById('hud-proven').textContent = state.provenCount + '/' + state.totalConflicts;
+
+    const roleEl = document.getElementById('hud-role');
+    const faxPill = document.getElementById('hud-fax-pill');
+    if (state.mode === 'LAN_2P') {
+      const isA = state.localSide === 0;
+      roleEl.textContent = isA ? '探员 A · 审讯官' : '探员 B · 鉴证员';
+      roleEl.classList.toggle('role-b', !isA);
+      faxPill.style.display = 'flex';
+      const remain = Math.max(0, state.faxLimit - state.faxUsed);
+      document.getElementById('hud-fax').textContent = remain + '/' + state.faxLimit;
+    } else {
+      roleEl.textContent = '单人双线探案';
+      roleEl.classList.remove('role-b');
+      faxPill.style.display = 'none';
+    }
+
     const dots = document.getElementById('hud-credits');
     dots.innerHTML = [0, 1, 2].map(i =>
       '<span class="credit-dot ' + (i < state.credits ? 'on' : '') + '"></span>'
     ).join('');
   }
 
-  /* ==================== 渲染 软木证据墙 + 实时拖拽红线 ==================== */
-  const cardEls = new Map();
+  /* ==================== 渲染软木证据墙 ==================== */
   function renderBoard() {
     if (!state) return;
     const layer = document.getElementById('cards-layer');
@@ -775,18 +930,26 @@
     const cancelBtn = document.getElementById('btn-cancel-link');
 
     const linkingId = state.selectedClueId;
+    hintBar.classList.remove('linking', 'pinging');
     if (linkingId && !state.finished) {
       const lc = state.clues.find(c => c.id === linkingId);
       hintBar.classList.add('linking');
-      hintText.textContent = '红线举证中：已锁定「' + (lc ? lc.code + ' ' + lc.source : linkingId) + '」，点击另一张已拆封档案拉起红线！';
+      hintText.textContent = '红线举证中：已锁定「' + (lc ? lc.code + ' ' + lc.source : linkingId) + '」，点击另一张已拆封档案（含搭档卡）拉起红线！';
       cancelBtn.style.display = 'inline-block';
     } else if (state.finished) {
-      hintBar.classList.remove('linking');
-      hintText.textContent = '本案已结案（' + state.grade + '）· 实线为已击破谎言，虚线为未发掘矛盾';
+      hintText.textContent = '本案已结案（' + state.grade + '）· 全部 8 份视觉证物现已解锁复盘';
+      cancelBtn.style.display = 'none';
+    } else if (state.pingedClueId) {
+      const pc = state.clues.find(c => c.id === state.pingedClueId);
+      const who = state.pingedBySide === 0 ? '探员 A' : state.pingedBySide === 1 ? '探员 B' : '搭档';
+      hintBar.classList.add('pinging');
+      hintText.textContent = '🔔 ' + who + ' 正在讨论「' + (pc ? pc.code + ' · ' + pc.source : state.pingedClueId) + '」——点开核对图表细节';
+      cancelBtn.style.display = 'none';
+    } else if (state.mode === 'LAN_2P') {
+      hintText.textContent = '双盲协作：只能查阅己方图纸/表格，搭档档案需口头核对 · 听完口述可直接跨卡拉红线';
       cancelBtn.style.display = 'none';
     } else {
-      hintBar.classList.remove('linking');
-      hintText.textContent = '点黑封条拆封档案 · 拖动整理软木墙 · 选定两张矛盾档案拉红线击破谎言';
+      hintText.textContent = '拆封档案检视平面图与数据表 · 表格行可点击红笔高亮 · 选两张矛盾卡拉红线';
       cancelBtn.style.display = 'none';
     }
 
@@ -795,21 +958,26 @@
       if (c.status === 'proven') { bustedIds.add(c.clueA); bustedIds.add(c.clueB); }
     }
 
+    const exhibits = window.REDACTED_EXHIBITS || {};
     layer.innerHTML = '';
-    cardEls.clear();
     for (const clue of state.clues) {
       const pos = state.posMap[clue.id] || { x: 0.5, y: 0.5, rot: 0 };
       const el = document.createElement('div');
-      const isRevealed = clue.status === 'revealed' || state.finished;
+      const isViewable = clue.status === 'revealed' || state.finished;
+      const isPartnerBlind = clue.status === 'partner_revealed' && !state.finished;
+      const isOpenedOnWall = isViewable || isPartnerBlind;
       const isBusted = bustedIds.has(clue.id);
       const isSelected = linkingId === clue.id && !state.finished;
-      const isTarget = Boolean(linkingId) && !state.finished && isRevealed && linkingId !== clue.id;
+      const isPinged = !state.finished && state.pingedClueId === clue.id;
+      const isTarget = Boolean(linkingId) && !state.finished && isOpenedOnWall && linkingId !== clue.id;
 
       let cls = 'clue-card ';
-      if (!isRevealed) cls += 'sealed';
+      if (!isOpenedOnWall) cls += 'sealed';
+      else if (isPartnerBlind) cls += 'partner-blind';
       else if (isBusted) cls += 'busted';
       else cls += (clue.kind === 'evidence' ? 'evidence' : 'testimony');
       if (isSelected) cls += ' selected';
+      if (isPinged) cls += ' pinged';
       if (isTarget) cls += ' link-target';
 
       el.className = cls;
@@ -818,28 +986,38 @@
       el.style.setProperty('--rot', pos.rot + 'deg');
       el.dataset.id = clue.id;
 
-      if (!isRevealed) {
+      const ex = exhibits[clue.id];
+      if (!isOpenedOnWall) {
         el.innerHTML =
           '<div class="clue-code">' + esc(clue.code) + '</div>' +
           '<div class="redacted-bar">████ 机密</div>' +
           '<div class="clue-sub">' + esc(clue.status === 'locked' ? clue.footer : '轻触拆封黑条') + '</div>';
-      } else {
+      } else if (isPartnerBlind) {
         el.innerHTML =
+          '<div class="clue-code">' + (isSelected ? '📌 已锁定' : (isBusted ? '⚡ ' : '🔒 ') + esc(clue.code)) + '</div>' +
+          '<div class="clue-title">' + esc(clue.source) + '</div>' +
+          '<div class="blind-seal">搭档已阅 · 双盲</div>' +
+          '<div class="clue-sub">' + (isBusted ? '已红线击破' : '口头核对 / 可拉红线') + '</div>';
+      } else {
+        const faxHtml = clue.faxShared ? '<span class="fax-corner">📠</span>' : '';
+        const kindTag = ex ? ex.kindTag.split(' ')[0] + ' ' + (ex.kindTag.split(' ')[1] || '') : (clue.kind === 'evidence' ? '物证' : '口供');
+        el.innerHTML =
+          faxHtml +
           '<div class="clue-code">' + (isSelected ? '📌 已锁定' : (isBusted ? '⚡ ' : '') + esc(clue.code)) + '</div>' +
           '<div class="clue-title">' + esc(clue.source) + '</div>' +
-          '<div class="clue-sub">' + (isBusted ? '红线击破' : (clue.kind === 'evidence' ? '物证档案' : '口供笔录')) + '</div>';
+          '<div class="clue-kind-chip">' + esc(kindTag) + '</div>' +
+          '<div class="clue-sub">' + (isBusted ? '红线击破' : '点击检视图表') + '</div>';
       }
 
-      bindCardDragAndTap(el, clue, isRevealed);
+      bindCardDragAndTap(el, clue, isOpenedOnWall, isPartnerBlind);
       layer.appendChild(el);
-      cardEls.set(clue.id, el);
     }
 
     drawEdges();
     syncInspectorDrawer();
   }
 
-  function bindCardDragAndTap(el, clue, isRevealed) {
+  function bindCardDragAndTap(el, clue, isOpenedOnWall, isPartnerBlind) {
     let startX = 0, startY = 0, origLeft = 0, origTop = 0, dragging = false, moved = false;
     const boardEl = document.getElementById('corkboard');
 
@@ -871,11 +1049,10 @@
       }
     });
 
-    el.addEventListener('pointerup', (e) => {
+    el.addEventListener('pointerup', () => {
       if (!dragging) return;
       dragging = false;
       el.classList.remove('dragging');
-      try { el.releasePointerCapture(e.pointerId); } catch (_) {}
 
       if (moved) {
         playPinClick();
@@ -889,8 +1066,7 @@
         return;
       }
 
-      // 短按处理
-      if (!isRevealed) {
+      if (!isOpenedOnWall) {
         if (clue.status === 'locked') {
           showToast(clue.footer || '权限受限：仅限搭档探员拆封');
           window.LifeHub && window.LifeHub.haptic('reject');
@@ -905,7 +1081,7 @@
         return;
       }
 
-      // 已拆封卡片：若处于红线瞄准态且点了另一张卡 -> 直接发起红线举证！
+      // 已拆封卡片（包括搭档双盲卡）：处于红线瞄准态时直接连线举证！
       if (state.selectedClueId && state.selectedClueId !== clue.id && !state.finished) {
         playPinClick();
         window.LifeHub && window.LifeHub.haptic('heavy');
@@ -916,7 +1092,6 @@
         return;
       }
 
-      // 否则打开底部打字机笔录阅览抽屉
       playPinClick();
       inspectedClueId = clue.id;
       syncInspectorDrawer();
@@ -934,40 +1109,30 @@
     labelsWrap.innerHTML = '';
 
     for (const edge of state.edges) {
-      const pA = state.posMap[edge.fromId];
-      const pB = state.posMap[edge.toId];
+      const pA = state.posMap[edge.fromId], pB = state.posMap[edge.toId];
       if (!pA || !pB) continue;
-      const x1 = pA.x * w, y1 = pA.y * h - 38;
-      const x2 = pB.x * w, y2 = pB.y * h - 38;
+      const x1 = pA.x * w, y1 = pA.y * h - 34;
+      const x2 = pB.x * w, y2 = pB.y * h - 34;
       const dist = Math.hypot(x2 - x1, y2 - y1);
-      const sag = Math.min(40, Math.max(12, dist * 0.12));
+      const sag = Math.min(38, Math.max(12, dist * 0.12));
       const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2 + sag;
       const isMissed = Boolean(edge.dashed);
       const stroke = isMissed ? '#d4a64a' : '#d32f2f';
-
       const d = 'M ' + x1 + ' ' + y1 + ' Q ' + cx + ' ' + cy + ' ' + x2 + ' ' + y2;
-      const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      shadow.setAttribute('d', d);
-      shadow.setAttribute('fill', 'none');
-      shadow.setAttribute('stroke', 'rgba(0,0,0,0.45)');
-      shadow.setAttribute('stroke-width', '5');
-      shadow.setAttribute('transform', 'translate(0, 4)');
-      if (isMissed) shadow.setAttribute('stroke-dasharray', '8 6');
-      svg.appendChild(shadow);
 
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       line.setAttribute('d', d);
       line.setAttribute('fill', 'none');
       line.setAttribute('stroke', stroke);
-      line.setAttribute('stroke-width', '3.2');
+      line.setAttribute('stroke-width', '3');
       line.setAttribute('stroke-linecap', 'round');
       if (isMissed) line.setAttribute('stroke-dasharray', '8 6');
       svg.appendChild(line);
 
       for (const [px, py] of [[x1, y1], [x2, y2]]) {
         const pin = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        pin.setAttribute('cx', px); pin.setAttribute('cy', py); pin.setAttribute('r', '6');
-        pin.setAttribute('fill', stroke); pin.setAttribute('stroke', '#fff3e0'); pin.setAttribute('stroke-width', '1.5');
+        pin.setAttribute('cx', px); pin.setAttribute('cy', py); pin.setAttribute('r', '5.5');
+        pin.setAttribute('fill', stroke); pin.setAttribute('stroke', '#fff3e0'); pin.setAttribute('stroke-width', '1.4');
         svg.appendChild(pin);
       }
 
@@ -975,37 +1140,123 @@
         const lbl = document.createElement('div');
         lbl.className = 'edge-label-pill' + (isMissed ? ' missed' : '');
         lbl.style.left = ((x1 + x2) / 2) + 'px';
-        lbl.style.top = ((y1 + y2) / 2 + sag * 0.52) + 'px';
+        lbl.style.top = ((y1 + y2) / 2 + sag * 0.5) + 'px';
         lbl.textContent = edge.label;
         labelsWrap.appendChild(lbl);
       }
     }
   }
 
+  /* ==================== 渲染底部视觉证物检视抽屉 ==================== */
   function syncInspectorDrawer() {
     const drawer = document.getElementById('inspector');
-    if (!state || !inspectedClueId) { drawer.classList.remove('open'); return; }
+    if (!state || !inspectedClueId) {
+      drawer.classList.remove('open');
+      syncBackIntercept();
+      return;
+    }
     const clue = state.clues.find(c => c.id === inspectedClueId);
-    if (!clue || (clue.status !== 'revealed' && !state.finished)) {
-      drawer.classList.remove('open'); return;
+    const isViewable = clue && (clue.status === 'revealed' || state.finished);
+    const isPartnerBlind = clue && clue.status === 'partner_revealed' && !state.finished;
+    if (!clue || (!isViewable && !isPartnerBlind)) {
+      drawer.classList.remove('open');
+      syncBackIntercept();
+      return;
     }
+
+    const exhibits = window.REDACTED_EXHIBITS || {};
+    const ex = exhibits[clue.id];
     document.getElementById('ins-title').textContent = clue.code + ' · ' + clue.source;
-    document.getElementById('ins-badge').textContent = clue.kind === 'evidence' ? '物证全文' : '口供全文';
-    document.getElementById('ins-text').textContent = clue.text;
-    const linkBtn = document.getElementById('ins-link');
-    if (state.finished) {
-      linkBtn.style.display = 'none';
-    } else if (state.selectedClueId === clue.id) {
-      linkBtn.style.display = 'inline-block';
-      linkBtn.textContent = '已锁定 · 去点另一张档案卡';
+    document.getElementById('ins-badge').textContent = isPartnerBlind
+      ? '🔒 双盲加密'
+      : (ex ? ex.kindTag : (clue.kind === 'evidence' ? '物证档案' : '口供笔录'));
+
+    const bodyEl = document.getElementById('ins-body');
+    if (isPartnerBlind) {
+      const ownerName = clue.ownerSide === 0 ? '探员 A（审讯官）' : '探员 B（鉴证员）';
+      bodyEl.innerHTML =
+        '<div class="blind-panel">' +
+        '<h4>🔒 双盲卷宗隔离 · 仅限 ' + esc(ownerName) + ' 查看图表</h4>' +
+        '<p>搭档已经拆封并检视了这份《' + esc(clue.source) + '》，请通过口头交流核对图纸上的房号、时间、化学式或尺寸参数。<br/>' +
+        '若需对齐目标，可点下方「🔔 通知搭档」点亮其墙面脉冲；核对出矛盾后可直接点击「📌 选定并拉红线」发起跨探员联名举证！</p>' +
+        '</div>';
     } else {
-      linkBtn.style.display = 'inline-block';
-      linkBtn.textContent = '📌 选定并拉红线举证';
+      let html = '';
+      if (ex) {
+        html += '<div class="ex-caption"><span>' + esc(ex.caption) + '</span>' +
+          (ex.table ? '<span class="ex-tip">点击表格行可红笔标重点</span>' : '') + '</div>';
+        if (ex.svg) html += ex.svg;
+        if (ex.table) {
+          const markedSet = markedRows[clue.id] || new Set();
+          html += '<table class="ex-table"><thead><tr>' +
+            ex.table.headers.map(h => '<th>' + esc(h) + '</th>').join('') +
+            '</tr></thead><tbody>' +
+            ex.table.rows.map((row, rIdx) =>
+              '<tr data-ridx="' + rIdx + '" class="' + (markedSet.has(rIdx) ? 'marked' : '') + '">' +
+              row.map(cell => '<td>' + esc(cell) + '</td>').join('') +
+              '</tr>'
+            ).join('') +
+            '</tbody></table>';
+        }
+        if (ex.note) {
+          html += '<div class="ex-note">' + esc(ex.note) + '</div>';
+        }
+        html += '<button class="ex-raw-toggle" id="btn-raw-toggle">展开档案摘要附注 ▾</button>' +
+          '<div class="ex-raw-text" id="raw-text-box">' + esc(clue.text) + '</div>';
+      } else {
+        html += '<div class="ex-note">' + esc(clue.text) + '</div>';
+      }
+      bodyEl.innerHTML = html;
+
+      bodyEl.querySelectorAll('.ex-table tbody tr').forEach(tr => {
+        tr.addEventListener('click', () => {
+          const idx = Number(tr.dataset.ridx);
+          if (!markedRows[clue.id]) markedRows[clue.id] = new Set();
+          if (markedRows[clue.id].has(idx)) markedRows[clue.id].delete(idx);
+          else markedRows[clue.id].add(idx);
+          tr.classList.toggle('marked');
+          playPinClick();
+        });
+      });
+      const rawBtn = document.getElementById('btn-raw-toggle');
+      if (rawBtn) {
+        rawBtn.onclick = () => {
+          const box = document.getElementById('raw-text-box');
+          box.classList.toggle('show');
+          rawBtn.textContent = box.classList.contains('show') ? '收起档案摘要附注 ▴' : '展开档案摘要附注 ▾';
+        };
+      }
     }
+
+    // 底部按钮区
+    const pingBtn = document.getElementById('ins-ping');
+    const faxBtn = document.getElementById('ins-fax');
+    const linkBtn = document.getElementById('ins-link');
+
+    if (state.finished) {
+      pingBtn.style.display = 'none';
+      faxBtn.style.display = 'none';
+      linkBtn.style.display = 'none';
+    } else {
+      pingBtn.style.display = state.mode === 'LAN_2P' ? 'inline-block' : 'none';
+      const canFax = state.mode === 'LAN_2P' && isViewable && clue.ownerSide === state.localSide && !clue.faxShared;
+      if (canFax) {
+        const remain = Math.max(0, state.faxLimit - state.faxUsed);
+        faxBtn.style.display = 'inline-block';
+        faxBtn.disabled = remain <= 0;
+        faxBtn.textContent = remain > 0 ? '📠 加密传真 (剩' + remain + '次)' : '📠 传真已用完';
+      } else {
+        faxBtn.style.display = 'none';
+      }
+      linkBtn.style.display = 'inline-block';
+      linkBtn.textContent = state.selectedClueId === clue.id ? '已锁定 · 去点另一张卡' : '📌 选定并拉红线';
+    }
+
     drawer.classList.add('open');
+    syncBackIntercept();
   }
 
-  /* ==================== 渲染 机密卷宗（4 页拟真档案） ==================== */
+  /* ==================== 机密卷宗 ==================== */
   function renderDossier() {
     if (!state) return;
     const pages = [
@@ -1013,28 +1264,16 @@
         '<div class="dossier-page-tag">FILE // ' + esc(state.caseCode) + ' · 卷宗一</div>' +
         '<div class="dossier-h1">《' + esc(state.caseTitle) + '》案发简报</div>' +
         '<p class="dossier-p">' + esc(state.briefing) + '</p>' +
-        '<div class="dossier-page-tag" style="margin:14px 0 8px;">TIMELINE · 案发关键时间线</div>' +
+        '<div class="dossier-page-tag" style="margin:12px 0 6px;">TIMELINE · 案发关键时间线</div>' +
         state.timeline.map(t => '<div class="timeline-item">' + esc(t) + '</div>').join(''),
-      () =>
-        '<div class="dossier-page-tag">SERIES A · 探员 A 笔录</div>' +
-        '<div class="dossier-h1">A 系列机密笔录</div>' +
-        state.clues.filter((_, i) => i % 2 === 0).map(c =>
-          '<div class="timeline-item"><strong>' + esc(c.code) + ' · ' + esc(c.status === 'revealed' || state.finished ? c.source : '████████') + '</strong><br/>' +
-          esc(c.status === 'revealed' || state.finished ? c.text : '【机密涂黑】' + c.text) + '</div>'
-        ).join(''),
-      () =>
-        '<div class="dossier-page-tag">SERIES B · 探员 B 笔录</div>' +
-        '<div class="dossier-h1">B 系列机密笔录</div>' +
-        state.clues.filter((_, i) => i % 2 === 1).map(c =>
-          '<div class="timeline-item"><strong>' + esc(c.code) + ' · ' + esc(c.status === 'revealed' || state.finished ? c.source : '████████') + '</strong><br/>' +
-          esc(c.status === 'revealed' || state.finished ? c.text : '【机密涂黑】' + c.text) + '</div>'
-        ).join(''),
+      () => renderSeriesPage('SERIES A · 探员 A（审讯官）卷宗', 0),
+      () => renderSeriesPage('SERIES B · 探员 B（鉴证员）卷宗', 1),
       () => {
         const proven = state.conflicts.filter(c => c.status === 'proven');
         let html = '<div class="dossier-page-tag">CONFRONTATION · 质证与结案</div>' +
           '<div class="dossier-h1">' + (state.finished ? '结案报告：' + esc(state.grade) : '红线质证记录') + '</div>';
         if (proven.length === 0) {
-          html += '<p class="dossier-p">尚未击破任何证词谎言。请在软木证据墙拆封黑条后，依次选定两张互相矛盾的档案拉起红线！</p>';
+          html += '<p class="dossier-p">尚未击破任何证词谎言。请在证据墙拆封后比对图纸与数据表，选定两张矛盾档案拉起红线！</p>';
         } else {
           html += proven.map(c =>
             '<div class="timeline-item"><strong>⚡ ' + esc(c.title) + '</strong><br/>' +
@@ -1042,7 +1281,7 @@
           ).join('');
         }
         if (state.finished) {
-          html += '<div class="dossier-page-tag" style="margin:14px 0 6px;">CASE CLOSED · 真相还原</div>' +
+          html += '<div class="dossier-page-tag" style="margin:12px 0 6px;">CASE CLOSED · 真相还原</div>' +
             '<p class="dossier-p">' + esc(state.truthSummary) + '</p>';
         }
         return html;
@@ -1055,19 +1294,45 @@
     document.getElementById('pg-next').disabled = dossierPage === pages.length - 1;
   }
 
-  /* ==================== 渲染 嫌疑人档案墙 & 结案通报 ==================== */
+  function renderSeriesPage(title, side) {
+    const list = state.clues.filter(c => c.ownerSide === side);
+    return '<div class="dossier-page-tag">' + esc(title) + '</div>' +
+      '<div class="dossier-h1">' + (side === 0 ? 'A 系列审讯与现场卷宗' : 'B 系列鉴证与技术卷宗') + '</div>' +
+      list.map(c => {
+        if (c.status === 'revealed' || state.finished) {
+          return '<div class="timeline-item"><strong>' + esc(c.code) + ' · ' + esc(c.source) +
+            (c.faxShared ? ' [📠传真]' : '') + '</strong><br/>' + esc(c.text) + '</div>';
+        }
+        if (c.status === 'partner_revealed') {
+          return '<div class="timeline-item" style="border-left-color:#2c567d;background:rgba(33,52,71,0.09);">' +
+            '<strong>🔒 ' + esc(c.code) + ' · ' + esc(c.source) + '</strong><br/>' +
+            '【双盲加密】搭档已检视此份图表，请通过口头比对细节（或由搭档加密传真）。</div>';
+        }
+        return '<div class="timeline-item"><strong>' + esc(c.code) + ' · ████████</strong><br/>' +
+          '【机密涂黑】' + esc(c.text) + '</div>';
+      }).join('');
+  }
+
+  /* ==================== 嫌疑人与三要素起诉 ==================== */
   function renderSuspects() {
     if (!state) return;
     const pane = document.getElementById('suspects-pane');
     let html = '';
     if (state.finished) {
       const won = state.result === 'WIN';
+      const methodOk = state.accusedMethodId && state.accusedMethodId === state.correctMethodId;
+      const motiveOk = state.accusedMotiveId && state.accusedMotiveId === state.correctMotiveId;
       html += '<div class="verdict-banner">' +
         '<img class="verdict-stamp" src="../../art/redacted/stamp_closed.png" alt="结案" />' +
         '<div class="dossier-page-tag">' + (won ? 'CASE CLOSED · 破案成功' : 'CASE CLOSED · 指认失误') + '</div>' +
-        '<div class="dossier-h1" style="margin-right:84px;">' + esc(state.grade) + ' · ' + state.score + ' 分</div>' +
+        '<div class="dossier-h1" style="margin-right:76px;">' + esc(state.grade) + ' · ' + state.score + ' 分</div>' +
+        '<div class="verdict-checks">' +
+        '<span class="v-chip ' + (won ? '' : 'wrong') + '">真凶：' + (won ? '命中 ✓' : '误判 ✗') + '</span>' +
+        (state.accusedMethodId ? '<span class="v-chip ' + (methodOk ? '' : 'wrong') + '">手法：' + (methodOk ? '还原 ✓' : '偏差 ✗') + '</span>' : '') +
+        (state.accusedMotiveId ? '<span class="v-chip ' + (motiveOk ? '' : 'wrong') + '">动机：' + (motiveOk ? '锁定 ✓' : '偏差 ✗') + '</span>' : '') +
+        '</div>' +
         '<p class="dossier-p" style="margin-bottom:10px;">' + esc(state.truthSummary) + '</p>' +
-        '<div style="display:flex; gap:10px;">' +
+        '<div style="display:flex; gap:8px;">' +
         '<button class="btn-primary" id="btn-restart-case">重开本案</button>' +
         '<button class="btn-ghost" id="btn-goto-cases">换一宗悬案</button>' +
         '</div></div>';
@@ -1084,7 +1349,7 @@
         '<span class="suspect-badge ' + (isCulprit ? 'culprit' : isBusted ? 'busted' : '') + '">' + esc(s.badge) + '</span></div>' +
         '</div>' +
         '<div class="suspect-alibi">' + esc(s.alibi) + '</div>' +
-        (!state.finished ? '<div class="suspect-foot">点击发起当庭指认 →</div>' : '') +
+        (!state.finished ? '<div class="suspect-foot">点击签署三要素起诉书 →</div>' : '') +
         '</div>';
     }
     html += '</div>';
@@ -1093,15 +1358,9 @@
     pane.querySelectorAll('.suspect-card').forEach(card => {
       card.addEventListener('click', () => {
         if (state.finished) return;
-        const sid = card.dataset.sid;
-        const s = state.suspects.find(x => x.id === sid);
+        const s = state.suspects.find(x => x.id === card.dataset.sid);
         if (!s) return;
-        pendingAccuse = s;
-        document.getElementById('ac-title').textContent = '指认真凶：' + s.name + '（' + s.role + '）';
-        document.getElementById('ac-desc').textContent =
-          '当前已击破 ' + state.provenCount + '/' + state.totalConflicts + ' 处逻辑矛盾。确定将「' + s.name + '」指认为本案真凶并立即宣判结案吗？';
-        document.getElementById('accuse-modal').classList.add('show');
-        window.LifeHub && window.LifeHub.haptic('medium');
+        openIndictmentModal(s);
       });
     });
     const rBtn = document.getElementById('btn-restart-case');
@@ -1113,7 +1372,57 @@
     if (cBtn) cBtn.onclick = () => switchTab('cases');
   }
 
-  /* ==================== 渲染 机密档案馆 ==================== */
+  function openIndictmentModal(suspect) {
+    pendingAccuse = suspect;
+    pickedMethodId = null;
+    pickedMotiveId = null;
+    document.getElementById('ac-title').textContent = '起诉真凶：' + suspect.name + '（' + suspect.role + '）';
+    document.getElementById('ac-sub').textContent =
+      '已击破 ' + state.provenCount + '/' + state.totalConflicts + ' 处矛盾 · 勾选完整手法与动机后盖章宣判！';
+
+    const methodsWrap = document.getElementById('ac-methods');
+    const motivesWrap = document.getElementById('ac-motives');
+    const confirmBtn = document.getElementById('ac-confirm');
+
+    function refreshConfirm() {
+      const needM = state.methods.length > 0;
+      const needV = state.motives.length > 0;
+      confirmBtn.disabled = (needM && !pickedMethodId) || (needV && !pickedMotiveId);
+    }
+
+    methodsWrap.innerHTML = state.methods.map(m =>
+      '<button type="button" class="choice-item" data-mid="' + esc(m.id) + '">' +
+      '<span class="choice-dot"></span><span>' + esc(m.label) + '</span></button>'
+    ).join('');
+    motivesWrap.innerHTML = state.motives.map(v =>
+      '<button type="button" class="choice-item" data-vid="' + esc(v.id) + '">' +
+      '<span class="choice-dot"></span><span>' + esc(v.label) + '</span></button>'
+    ).join('');
+
+    methodsWrap.querySelectorAll('.choice-item').forEach(btn => {
+      btn.onclick = () => {
+        pickedMethodId = btn.dataset.mid;
+        methodsWrap.querySelectorAll('.choice-item').forEach(b => b.classList.toggle('picked', b === btn));
+        playPinClick();
+        refreshConfirm();
+      };
+    });
+    motivesWrap.querySelectorAll('.choice-item').forEach(btn => {
+      btn.onclick = () => {
+        pickedMotiveId = btn.dataset.vid;
+        motivesWrap.querySelectorAll('.choice-item').forEach(b => b.classList.toggle('picked', b === btn));
+        playPinClick();
+        refreshConfirm();
+      };
+    });
+
+    refreshConfirm();
+    document.getElementById('accuse-modal').classList.add('show');
+    syncBackIntercept();
+    window.LifeHub && window.LifeHub.haptic('medium');
+  }
+
+  /* ==================== 机密档案馆 ==================== */
   function renderCases() {
     if (!state) return;
     const grid = document.getElementById('cases-grid');
@@ -1123,7 +1432,7 @@
       return '<div class="case-folder ' + (isActive ? 'active-case' : '') + '" data-cid="' + esc(c.id) + '">' +
         '<img src="../../' + esc(c.coverAsset) + '" alt="' + esc(c.title) + '" />' +
         '<div class="case-folder-meta">' +
-        '<span style="font-size:12px;color:#e6d5b8;">' + esc(c.footer) + '</span>' +
+        '<span style="font-size:11.5px;color:#e6d5b8;">' + esc(c.footer) + '</span>' +
         '<span class="case-folder-status ' + cls + '">' + esc(c.badge) + '</span>' +
         '</div></div>';
     }).join('');
@@ -1141,7 +1450,7 @@
     });
   }
 
-  /* ==================== 电影级打字机质证演出 ==================== */
+  /* ==================== 质证演出 ==================== */
   function triggerConfrontationDrama(conflict) {
     playStampBoom();
     window.LifeHub && window.LifeHub.haptic('heavy');
@@ -1149,10 +1458,10 @@
     document.getElementById('cf-title').textContent = conflict.title;
     const quoteEl = document.getElementById('cf-quote');
     quoteEl.textContent = '';
-    // 重置印章动画
     const img = modal.querySelector('.stamp-slam');
     img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';
     modal.classList.add('show');
+    syncBackIntercept();
 
     clearInterval(typeTimer);
     const full = conflict.confrontation || conflict.explanation;
@@ -1162,10 +1471,10 @@
       quoteEl.textContent = full.slice(0, idx);
       if (idx % 3 === 0) playTypeTick();
       if (idx >= full.length) clearInterval(typeTimer);
-    }, 34);
+    }, 32);
   }
 
-  /* ==================== 全局事件绑定 ==================== */
+  /* ==================== 事件绑定 ==================== */
   function switchTab(tab) {
     activeTab = tab;
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1180,6 +1489,23 @@
   });
   document.getElementById('ins-close').addEventListener('click', () => {
     inspectedClueId = null; syncInspectorDrawer();
+  });
+  document.getElementById('ins-ping').addEventListener('click', () => {
+    if (!inspectedClueId || !state) return;
+    playPingTone();
+    window.LifeHub && window.LifeHub.haptic('light');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'redacted', pingClueId: inspectedClueId,
+    });
+    showToast('🔔 已点亮搭档软木墙上的讨论信号灯');
+  });
+  document.getElementById('ins-fax').addEventListener('click', () => {
+    if (!inspectedClueId || !state) return;
+    playPaperRip();
+    window.LifeHub && window.LifeHub.haptic('medium');
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+      gameId: 'redacted', faxClueId: inspectedClueId,
+    });
   });
   document.getElementById('ins-link').addEventListener('click', () => {
     if (!inspectedClueId || !state) return;
@@ -1203,21 +1529,24 @@
   document.getElementById('cf-close').addEventListener('click', () => {
     clearInterval(typeTimer);
     document.getElementById('confront-modal').classList.remove('show');
+    syncBackIntercept();
   });
   document.getElementById('ac-cancel').addEventListener('click', () => {
     pendingAccuse = null;
     document.getElementById('accuse-modal').classList.remove('show');
+    syncBackIntercept();
   });
   document.getElementById('ac-confirm').addEventListener('click', () => {
     if (!pendingAccuse) return;
-    const sid = pendingAccuse.id;
+    const params = { gameId: 'redacted', suspectId: pendingAccuse.id };
+    if (pickedMethodId) params.methodId = pickedMethodId;
+    if (pickedMotiveId) params.motiveId = pickedMotiveId;
     pendingAccuse = null;
     document.getElementById('accuse-modal').classList.remove('show');
+    syncBackIntercept();
     playStampBoom();
     window.LifeHub && window.LifeHub.haptic('heavy');
-    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
-      gameId: 'redacted', suspectId: sid,
-    });
+    window.LifeHub && window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', params);
   });
 
   function esc(s) {
@@ -1244,8 +1573,16 @@
       if (latest) triggerConfrontationDrama(latest);
     } else if (sameCase && next.credits < prevCredits) {
       window.LifeHub && window.LifeHub.haptic('reject');
-      showToast('红线举证未成立（剩余调查信用 ' + next.credits + '/3），请换一组线索对照');
+      showToast('红线举证未成立（剩余调查信用 ' + next.credits + '/3），请重新比对图表');
     }
+
+    const pingKey = next.pingedClueId + ':' + next.pingedBySide;
+    if (sameCase && next.pingedClueId && pingKey !== lastPingKey && next.pingedBySide !== next.localSide) {
+      playPingTone();
+      const pc = next.clues.find(c => c.id === next.pingedClueId);
+      if (pc) showToast('🔔 搭档提示：请查看「' + pc.code + ' · ' + pc.source + '」');
+    }
+    lastPingKey = pingKey;
     lastProvenCount = next.provenCount;
   }
 
