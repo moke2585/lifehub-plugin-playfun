@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "pageId": "lightcycle_play",
+  "title": "光轨竞速",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/lightcycle/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

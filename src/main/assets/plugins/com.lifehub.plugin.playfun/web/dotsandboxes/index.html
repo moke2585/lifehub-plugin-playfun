@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>手绘点格棋</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    background:
+      linear-gradient(180deg, rgba(248, 243, 230, 0.20) 0%, rgba(212, 198, 170, 0.26) 100%),
+      url("https://plugin.lifehub.local/art/textures/notebook_paper.webp") center/cover no-repeat,
+      #f2ead8;
+    color: #2c2117;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 10px 14px 12px;
+    gap: 8px;
+  }
+
+  .topbar {
+    width: 100%; max-width: 720px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-right: 132px; min-height: 36px; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .pen-badge {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(145deg, #c93832 0%, #941e1a 100%);
+    border: 1.5px solid #f2b4b0;
+    box-shadow: 0 2px 5px rgba(92, 24, 20, 0.28);
+    display: flex; align-items: center; justify-content: center; color: #ffffff;
+  }
+  .title { font-size: 17px; font-weight: 900; letter-spacing: 0.8px; color: #2b2016; white-space: nowrap; }
+
+  .ctrl-row {
+    width: 100%; max-width: 720px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap;
+  }
+  .seg {
+    display: flex; align-items: center; gap: 3px;
+    padding: 3px; border-radius: 10px;
+    background: rgba(255, 252, 244, 0.92);
+    border: 1.5px solid #c2b194;
+    box-shadow: 0 2px 0 #b09e80;
+  }
+  .chip {
+    appearance: none; border: 1px solid transparent;
+    background: transparent; color: #3d2e1f;
+    font-size: 12px; font-weight: 800; padding: 5px 10px;
+    border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  .chip.active {
+    background: #2c2117; color: #fbf4e4;
+  }
+
+  /* 记分与回合笔迹条 */
+  .score-strip {
+    width: 100%; max-width: 720px;
+    display: grid; grid-template-columns: auto 1fr auto;
+    align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 12px;
+    background: rgba(255, 253, 247, 0.94);
+    border: 1.5px solid #c4b293;
+    box-shadow: 0 3px 10px rgba(72, 54, 28, 0.12);
+  }
+  .pen-score {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 99px;
+    font-size: 12.5px; font-weight: 900;
+    border: 1.5px solid transparent;
+    white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .pen-score.red { background: #fbeae8; color: #961e1a; border-color: #d99592; }
+  .pen-score.blue { background: #e8f1fb; color: #164b8a; border-color: #92b6db; }
+  .pen-score.active.red { background: #b82924; color: #ffffff; border-color: #7d1512; }
+  .pen-score.active.blue { background: #1a5ba6; color: #ffffff; border-color: #0f3a6e; }
+  .status-txt {
+    font-size: 12px; font-weight: 800; color: #3a2b1c;
+    text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 纸张棋盘区（严格 1:1 正方形手账卡片） */
+  .stage-wrap {
+    flex: 1; width: 100%; max-width: 720px; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px;
+  }
+  .sheet-card {
+    position: relative;
+    flex-shrink: 0;
+    padding: 16px; border-radius: 18px;
+    background: linear-gradient(170deg, #fffdf7 0%, #f6efe0 100%);
+    border: 2px solid #c7b598;
+    border-bottom: 6px solid #ab987a;
+    box-shadow: 0 14px 32px rgba(68, 50, 24, 0.2), inset 0 1px 0 rgba(255,255,255,0.95);
+  }
+  svg#boardSvg {
+    display: block; width: 100%; height: 100%;
+    touch-action: manipulation;
+  }
+  .edge-hit { cursor: pointer; }
+  .edge-hit:hover .edge-guide { stroke: rgba(44, 33, 23, 0.42); stroke-width: 6; }
+
+  /* 胜负结算弹层 */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(42, 32, 22, 0.62); border-radius: 16px; padding: 18px;
+  }
+  .overlay.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 280px;
+    background: linear-gradient(180deg, #fffdf8 0%, #efe6d2 100%);
+    color: #2b2016; border: 2px solid #9c8664; border-bottom: 5px solid #756244;
+    border-radius: 14px; padding: 18px 16px 15px; text-align: center;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.42);
+  }
+  .modal-title { font-size: 20px; font-weight: 900; margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; font-weight: 800; color: #54422c; margin-bottom: 14px; }
+  .modal-btn {
+    width: 100%; padding: 10px 16px; border-radius: 9px;
+    border: 1.5px solid #7d1512;
+    background: linear-gradient(180deg, #cf3933 0%, #a6221d 100%);
+    color: #ffffff; font-size: 14.5px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 3px 0 #66100d;
+  }
+
+  @media (max-width: 480px) {
+    .app { padding: 8px 10px 10px; gap: 6px; }
+    .score-strip { grid-template-columns: auto auto; gap: 4px; padding: 5px 8px; }
+    .status-txt { grid-column: 1 / -1; order: 3; font-size: 11px; }
+    .sheet-card { padding: 10px; border-radius: 14px; }
+    .chip { font-size: 11.5px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="pen-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+        </svg>
+      </div>
+      <div class="title">手绘点格棋</div>
+    </div>
+  </div>
+
+  <div class="ctrl-row">
+    <div class="seg" id="sizeSeg">
+      <button class="chip active" data-size="4">4×4</button>
+      <button class="chip" data-size="5">5×5</button>
+      <button class="chip" data-size="6">6×6</button>
+    </div>
+    <div class="seg">
+      <button class="chip" id="btnUndo">悔笔</button>
+      <button class="chip" id="btnRestart">新纸</button>
+    </div>
+  </div>
+
+  <div class="score-strip">
+    <div class="pen-score red active" id="scoreRed"><span id="nameRed">红笔</span><span id="cntRed">0</span></div>
+    <div class="status-txt" id="statusTxt">点击相邻两点间的虚线落笔，围成方格获得连走！</div>
+    <div class="pen-score blue" id="scoreBlue"><span id="nameBlue">蓝笔 AI</span><span id="cntBlue">0</span></div>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <div class="sheet-card" id="sheetCard">
+      <svg id="boardSvg" viewBox="0 0 420 420"></svg>
+      <div class="overlay" id="winOverlay">
+        <div class="modal-card">
+          <div class="modal-title" id="winTitle">红笔获胜！</div>
+          <div class="modal-sub" id="winSub">占格 10 : 6</div>
+          <button class="modal-btn" id="btnRematch">再来一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const stageWrap = document.getElementById('stageWrap');
+  const sheetCard = document.getElementById('sheetCard');
+  const svg = document.getElementById('boardSvg');
+
+  let gameMode = 'single';
+  let localSide = 0;
+
+  // 默认离线展示局面（已有几笔手绘线条与占格，方便巡检与离线试玩）
+  let board = {
+    size: 4,
+    hEdges: '0...01..............',
+    vEdges: '00..1...............',
+    boxes: '0...............',
+    turn: 0, outcome: -1, revision: 0, lastEdge: 'v,0,1',
+    lastEvent: '点击相邻两点间的虚线落笔，围成方格获得连走！'
+  };
+
+  function fitSheet() {
+    const aw = stageWrap.clientWidth - 8;
+    const ah = stageWrap.clientHeight - 8;
+    const side = Math.max(200, Math.min(aw, ah, 560));
+    sheetCard.style.width = Math.round(side) + 'px';
+    sheetCard.style.height = Math.round(side) + 'px';
+  }
+
+  function canInteract() {
+    if (board.outcome >= 0) return false;
+    if (gameMode === 'single') return board.turn === 0;
+    if (gameMode === 'lan_2p') return board.turn === localSide;
+    return true;
+  }
+
+  function sendEdge(ori, r, c) {
+    if (!canInteract()) return;
+    if (window.LifeHub) {
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+        kind: 'edge', ori, r: String(r), c: String(c)
+      });
+    }
+  }
+
+  function render() {
+    const n = board.size || 4;
+    const p0 = (board.boxes.match(/0/g) || []).length;
+    const p1 = (board.boxes.match(/1/g) || []).length;
+
+    const rName = gameMode === 'lan_2p' ? (localSide === 0 ? '红笔(你)' : '红笔') : '红笔';
+    const bName = gameMode === 'single' ? 'AI 蓝笔' : (gameMode === 'lan_2p' ? (localSide === 1 ? '蓝笔(你)' : '蓝笔') : '蓝笔');
+    document.getElementById('nameRed').textContent = rName;
+    document.getElementById('nameBlue').textContent = bName;
+    document.getElementById('cntRed').textContent = String(p0);
+    document.getElementById('cntBlue').textContent = String(p1);
+    document.getElementById('scoreRed').classList.toggle('active', board.outcome < 0 && board.turn === 0);
+    document.getElementById('scoreBlue').classList.toggle('active', board.outcome < 0 && board.turn === 1);
+    document.getElementById('statusTxt').textContent = board.lastEvent || '';
+    document.getElementById('btnUndo').style.display = gameMode === 'lan_2p' ? 'none' : 'inline-block';
+    document.getElementById('sizeSeg').style.display = gameMode === 'lan_2p' ? 'none' : 'flex';
+    document.querySelectorAll('[data-size]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.size) === n);
+    });
+
+    // 构建手绘蜡笔斜线与钢笔点阵 SVG
+    const VB = 420;
+    const PAD = 34;
+    const cell = (VB - PAD * 2) / n;
+    let markup = `
+      <defs>
+        <pattern id="hatchRed" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
+          <rect width="10" height="10" fill="rgba(208, 56, 48, 0.14)"/>
+          <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(196, 44, 38, 0.34)" stroke-width="3.2"/>
+        </pattern>
+        <pattern id="hatchBlue" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-42)">
+          <rect width="10" height="10" fill="rgba(30, 102, 188, 0.14)"/>
+          <line x1="0" y1="0" x2="0" y2="10" stroke="rgba(26, 92, 174, 0.34)" stroke-width="3.2"/>
+        </pattern>
+      </defs>
+    `;
+
+    // 1. 已占领的蜡笔斜线填色方格
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        const owner = board.boxes.charAt(r * n + c);
+        if (owner === '0' || owner === '1') {
+          const x = PAD + c * cell + 5;
+          const y = PAD + r * cell + 5;
+          const w = cell - 10;
+          const fill = owner === '0' ? 'url(#hatchRed)' : 'url(#hatchBlue)';
+          const col = owner === '0' ? '#9c1c18' : '#124682';
+          const label = owner === '0' ? '红' : '蓝';
+          markup += `<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="6" fill="${fill}"/>`;
+          markup += `<text x="${x + w / 2}" y="${y + w / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="${Math.round(cell * 0.34)}" font-weight="900" fill="${col}">${label}</text>`;
+        }
+      }
+    }
+
+    // 2. 横边与竖边（空边显示柔和虚线 + 宽大透明热区；已画边呈现钢笔墨水笔触）
+    const drawEdge = (ori, r, c, mark, x1, y1, x2, y2) => {
+      const isLast = board.lastEdge === `${ori},${r},${c}`;
+      if (mark === '.') {
+        return `
+          <g class="edge-hit" data-ori="${ori}" data-r="${r}" data-c="${c}">
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="26"/>
+            <line class="edge-guide" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(128, 108, 82, 0.32)" stroke-width="3" stroke-dasharray="5 6" stroke-linecap="round"/>
+          </g>
+        `;
+      }
+      const ink = mark === '0' ? '#c22b25' : '#1a5ba8';
+      const glow = isLast ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(235, 180, 42, 0.65)" stroke-width="12" stroke-linecap="round"/>` : '';
+      // 略微偏移的双笔划，呈现真实钢笔手绘感
+      return `
+        ${glow}
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${ink}" stroke-width="6.5" stroke-linecap="round"/>
+        <line x1="${x1 + 0.6}" y1="${y1 - 0.6}" x2="${x2 - 0.5}" y2="${y2 + 0.5}" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round"/>
+      `;
+    };
+
+    for (let r = 0; r <= n; r++) {
+      for (let c = 0; c < n; c++) {
+        const mark = board.hEdges.charAt(r * n + c) || '.';
+        markup += drawEdge('h', r, c, mark, PAD + c * cell, PAD + r * cell, PAD + (c + 1) * cell, PAD + r * cell);
+      }
+    }
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c <= n; c++) {
+        const mark = board.vEdges.charAt(r * (n + 1) + c) || '.';
+        markup += drawEdge('v', r, c, mark, PAD + c * cell, PAD + r * cell, PAD + c * cell, PAD + (r + 1) * cell);
+      }
+    }
+
+    // 3. 钢笔墨水顶点圆点
+    const dotR = Math.max(5.5, 9 - n * 0.6);
+    for (let r = 0; r <= n; r++) {
+      for (let c = 0; c <= n; c++) {
+        const cx = PAD + c * cell, cy = PAD + r * cell;
+        markup += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="#2b2016" stroke="#fbf5e6" stroke-width="2"/>`;
+      }
+    }
+
+    svg.innerHTML = markup;
+    svg.querySelectorAll('.edge-hit').forEach(el => {
+      el.onclick = () => sendEdge(el.dataset.ori, Number(el.dataset.r), Number(el.dataset.c));
+    });
+
+    const ov = document.getElementById('winOverlay');
+    if (board.outcome >= 0) {
+      document.getElementById('winTitle').textContent = board.outcome === 0 ? `${rName} 获胜！` : (board.outcome === 1 ? `${bName} 获胜！` : '双方平局！');
+      document.getElementById('winSub').textContent = `最终占格 ${p0} : ${p1}`;
+      ov.classList.add('show');
+    } else {
+      ov.classList.remove('show');
+    }
+  }
+
+  function renderHostData(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.dotsState) return;
+    try {
+      if (data.fieldValues.dotsMode) gameMode = data.fieldValues.dotsMode;
+      if (data.fieldValues.dotsLocalSide) localSide = Number(data.fieldValues.dotsLocalSide) || 0;
+      board = JSON.parse(data.fieldValues.dotsState);
+      render();
+    } catch (_) {}
+  }
+
+  document.querySelectorAll('[data-size]').forEach(btn => {
+    btn.onclick = () => {
+      const sz = Number(btn.dataset.size);
+      if (window.LifeHub) {
+        window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', { kind: 'resize', size: String(sz) });
+      } else {
+        board = {
+          size: sz,
+          hEdges: '.'.repeat((sz + 1) * sz),
+          vEdges: '.'.repeat(sz * (sz + 1)),
+          boxes: '.'.repeat(sz * sz),
+          turn: 0, outcome: -1, revision: 0, lastEdge: '',
+          lastEvent: `已切换至 ${sz}×${sz} 点阵`
+        };
+        render();
+      }
+    };
+  });
+  document.getElementById('btnUndo').onclick = () => {
+    if (window.LifeHub) window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  };
+  function doRestart() {
+    if (window.LifeHub) window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  }
+  document.getElementById('btnRestart').onclick = doRestart;
+  document.getElementById('btnRematch').onclick = doRestart;
+
+  window.addEventListener('resize', fitSheet);
+  window.addEventListener('lifehub:data', (e) => renderHostData(e.detail));
+  fitSheet();
+  render();
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderHostData);
+    renderHostData(window.LifeHub.getData());
+  }
+})();
+</script>
+</body>
+</html>
