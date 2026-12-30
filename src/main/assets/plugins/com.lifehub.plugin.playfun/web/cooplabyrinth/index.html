@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>冰火双子迷宫</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    color: #2b1e12;
+    background:
+      radial-gradient(ellipse at 50% 46%, rgba(16, 13, 10, 0.14) 0%, rgba(10, 8, 6, 0.52) 100%),
+      url('../../art/cooplabyrinth/temple_bg.webp') center center / cover no-repeat #1a1510;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 10px 10px;
+    gap: 7px;
+  }
+
+  /* 顶栏：克制实色铭文 + Q版火水纹章（右侧为宿主悬浮按钮留足 132px） */
+  .topbar {
+    width: 100%; max-width: 1200px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-right: 132px; min-height: 34px; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .twin-emblem {
+    width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+    background: linear-gradient(180deg, #eadbc0 0%, #c8b083 100%);
+    border: 2px solid #5c4328;
+    box-shadow: 0 2px 0 #2e1f11;
+    display: grid; place-items: center;
+  }
+  .title {
+    font-size: 17px; font-weight: 900; letter-spacing: 0.8px;
+    color: #f7ebd2; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+  }
+
+  /* 古神殿砂岩石碑 HUD */
+  .tablet-hud {
+    position: relative;
+    width: 100%; max-width: 1200px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px;
+    border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(180deg, #eee2c8 0%, #dfd0af 65%, #d1be97 100%);
+    border: 2px solid #6b5134;
+    border-bottom-width: 4px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 250, 236, 0.85);
+  }
+  .lvl-ctrl { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+  .stone-btn {
+    padding: 5px 9px; border-radius: 7px;
+    border: 1.5px solid #6b5033; border-bottom-width: 3px;
+    background: linear-gradient(180deg, #f5ebd5 0%, #dccaa4 100%);
+    color: #2e1f11; font-size: 12px; font-weight: 900;
+    cursor: pointer; flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 252, 242, 0.8);
+    touch-action: manipulation;
+  }
+  .stone-btn:active { transform: translateY(1px); border-bottom-width: 2px; }
+  .stone-btn.nav { padding: 4px 8px; }
+  .stone-btn.active-mode {
+    background: linear-gradient(180deg, #e7c072 0%, #c48d2f 100%);
+    border-color: #5b3b10; color: #241404;
+  }
+  .stone-btn.help {
+    width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center; font-size: 13px;
+    background: linear-gradient(180deg, #e8d5ad 0%, #cbb17d 100%);
+  }
+  .lvl-name {
+    font-size: 13px; font-weight: 900; color: #2b1d0f;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hud-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .stat-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 6px; border-radius: 6px;
+    background: #d8c6a0; border: 1px solid #967a52;
+    font-size: 11.5px; font-weight: 900; color: #362413;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hint-popover {
+    position: absolute; right: 8px; top: calc(100% + 6px); z-index: 25;
+    max-width: min(330px, calc(100vw - 28px));
+    padding: 10px 12px; border-radius: 10px;
+    background: #f5ebd6; color: #2d1e10;
+    border: 2px solid #6b5033;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56);
+    font-size: 12px; line-height: 1.55; font-weight: 700;
+    display: none;
+  }
+  .hint-popover.show { display: block; }
+  .hint-meta { margin-top: 5px; font-size: 11px; color: #5e4429; font-weight: 600; }
+
+  /* 核心游玩区域：竖屏为上下结构，横屏切为 Switch 左右翼大画幅结构 */
+  .play-shell {
+    flex: 1; width: 100%; max-width: 1260px; min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      "stage stage"
+      "left  right";
+    gap: 8px;
+    align-items: center;
+  }
+
+  .stage-wrap {
+    grid-area: stage;
+    width: 100%; height: 100%; min-height: 0; min-width: 0;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .temple-frame {
+    position: relative;
+    /* 16:10 重力平台黄金比例，严格同心圆角 16 - 10 = 6 */
+    width: min(100%, calc((100vh - 255px) * 1.6), 920px);
+    max-width: 100%; max-height: 100%;
+    aspect-ratio: 16 / 10;
+    padding: 10px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #9c7e57 0%, #735737 52%, #523b23 100%);
+    border: 2px solid #3c2916;
+    border-top-color: #bfa174;
+    border-bottom: 6px solid #2b1c0e;
+    box-shadow: 0 18px 38px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 238, 204, 0.42);
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+    border-radius: 6px;
+    background: #2e2924;
+    box-shadow: inset 0 0 0 1px rgba(24, 16, 10, 0.8);
+  }
+
+  .toast-overlay {
+    position: absolute; inset: 10px; z-index: 10;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    background: rgba(24, 18, 13, 0.86); border-radius: 6px; text-align: center; padding: 16px;
+  }
+  .toast-overlay.show { display: flex; }
+  .to-title { font-size: 24px; font-weight: 900; color: #f6e0a8; }
+  .to-sub { font-size: 13px; color: #e2d1b2; font-weight: 700; }
+  .to-btn {
+    padding: 10px 26px; border-radius: 8px;
+    border: 2px solid #593911; border-bottom-width: 4px;
+    background: linear-gradient(180deg, #f0c264 0%, #ca8d29 100%);
+    color: #241404; font-size: 14px; font-weight: 900; cursor: pointer;
+  }
+
+  /* 左右实体石刻控制翼 */
+  .ctrl-wing {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px;
+    padding: 8px 10px 10px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ebe0c7 0%, #d8c7a3 100%);
+    border: 2px solid #5d452b; border-bottom-width: 5px;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 251, 240, 0.85);
+    min-width: 0;
+  }
+  .ctrl-wing.left { grid-area: left; }
+  .ctrl-wing.right { grid-area: right; }
+
+  .wing-head {
+    width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .char-tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 900;
+  }
+  .char-tag.fire { color: #8c2612; }
+  .char-tag.water { color: #124878; }
+  .char-tag.neutral { color: #3d2a16; }
+  .mini-avatar {
+    width: 24px; height: 24px; object-fit: contain; display: block;
+    border-radius: 50%; background: #463729; border: 1.5px solid #6b5033;
+  }
+
+  .btn-well {
+    width: 100%;
+    padding: 5px; border-radius: 11px;
+    background: #47392b;
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 250, 236, 0.65);
+    display: flex; align-items: stretch; justify-content: center; gap: 6px;
+  }
+  .btn-well.col { flex-direction: column; }
+
+  .gkey {
+    flex: 1; height: 50px; min-width: 44px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 16px; font-weight: 900;
+    cursor: pointer; touch-action: none;
+    border: 1.5px solid #3a1a0d; border-bottom-width: 4px;
+    transition: transform 0.05s;
+  }
+  .btn-well.col > .gkey { flex: none; width: 100%; height: 48px; }
+  .gkey.pressed, .gkey:active { transform: translateY(2px); border-bottom-width: 2px; }
+  .gkey.fire {
+    background: linear-gradient(180deg, #da5432 0%, #a53116 100%);
+    border-color: #5c190a; border-top-color: #f39576; color: #fff6ed;
+  }
+  .gkey.water {
+    background: linear-gradient(180deg, #2d82cc 0%, #19558e 100%);
+    border-color: #0e3256; border-top-color: #84c5fa; color: #f0f8ff;
+  }
+  .gkey.switch-btn {
+    background: linear-gradient(180deg, #f2d590 0%, #c99232 100%);
+    border-color: #593a0d; border-top-color: #fff0c2; color: #261604;
+    font-size: 13px; padding: 0 8px;
+  }
+  .gkey.jump-btn { font-size: 15px; letter-spacing: 1px; }
+
+  .swap-avatars { display: inline-flex; align-items: center; gap: 3px; }
+  .swap-avatars img {
+    width: 24px; height: 24px; object-fit: contain;
+    border-radius: 50%; background: #3b2d1f; border: 1.5px solid #593a0d;
+  }
+  .swap-avatars img.active {
+    border-color: #fff6d6; transform: scale(1.12);
+    background: #5b3b18;
+  }
+  .swap-avatars img.dim { opacity: 0.45; }
+
+  .wing-row { width: 100%; display: flex; gap: 6px; }
+  .hidden { display: none !important; }
+
+  /* 手机窄竖屏微调：保证关名完整显示且双人/单人按键饱满对齐 */
+  @media (max-width: 520px) and (orientation: portrait) {
+    .app { padding: 6px 8px 8px; gap: 6px; }
+    .tablet-hud { padding: 5px 6px; gap: 4px; }
+    .lvl-ctrl { gap: 4px; }
+    .hud-right { gap: 4px; }
+    .stone-btn { padding: 4px 6px; font-size: 11px; }
+    .stone-btn.nav { padding: 4px 6px; }
+    .stone-btn.help { width: 24px; height: 24px; font-size: 12px; }
+    .stat-chip { padding: 2px 5px; font-size: 11px; }
+    .lvl-name { font-size: 12px; }
+    .play-shell { align-items: stretch; }
+    .ctrl-wing { padding: 7px 7px 9px; justify-content: space-between; }
+    .gkey { height: 48px; min-width: 38px; font-size: 14px; }
+    .btn-well.col > .gkey { height: 46px; }
+    .temple-frame { padding: 8px; border-radius: 14px; }
+    .temple-frame canvas { border-radius: 6px; }
+  }
+
+  /* ==================== 横屏 Switch 掌机大画幅布局 ==================== */
+  @media (orientation: landscape) and (min-aspect-ratio: 6/5) {
+    .app { padding: 6px 10px 8px; gap: 5px; }
+    .topbar { display: none; }
+    /* 横屏时把石碑 HUD 紧凑置顶，右侧仍预留 132px 给宿主悬浮按钮 */
+    .tablet-hud {
+      padding: 4px 136px 4px 8px;
+      border-radius: 9px; border-bottom-width: 3px;
+    }
+    .play-shell {
+      grid-template-columns: 132px minmax(0, 1fr) 132px;
+      grid-template-rows: 1fr;
+      grid-template-areas: "left stage right";
+      gap: 10px;
+      align-items: center;
+    }
+    .temple-frame {
+      /* 横屏几乎铺满整个中心区域高度与宽度！ */
+      width: min(100%, calc((100vh - 68px) * 1.6));
+      max-height: calc(100vh - 68px);
+      padding: 8px; border-radius: 14px;
+    }
+    .temple-frame canvas { border-radius: 6px; }
+    .ctrl-wing {
+      align-self: end;
+      margin-bottom: 14px;
+      padding: 10px 8px 12px;
+      gap: 8px;
+    }
+    .btn-well { flex-direction: column; gap: 8px; }
+    .wing-row { gap: 5px; }
+    .gkey { height: 56px; min-width: 0; }
+    .btn-well.col > .gkey { height: 56px; }
+    .gkey.jump-btn { width: 100%; height: 64px; }
+    .gkey.switch-btn { width: 100%; height: 50px; }
+  }
+
+  /* 超大横屏平板（如 1280×800）进一步放大左右操控翼舒适度 */
+  @media (orientation: landscape) and (min-width: 1024px) {
+    .play-shell {
+      grid-template-columns: 156px minmax(0, 1fr) 156px;
+      gap: 14px;
+    }
+    .ctrl-wing { margin-bottom: 22px; }
+    .gkey { height: 62px; font-size: 18px; }
+    .btn-well.col > .gkey { height: 62px; }
+    .gkey.jump-btn { height: 74px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="twin-emblem" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+          <path d="M9.5 3C9.5 3 13 6.5 13 10.5C13 13.5 10.8 16 8 16C5.2 16 3 13.8 3 11C3 8.5 5 6.2 6.8 4.8C6.6 6.4 7.4 7.5 8.2 7.5C8.6 5.6 9.5 3 9.5 3Z" fill="#cf3d1e"/>
+          <path d="M16.5 7C16.5 7 21 11.8 21 15.2C21 18.2 18.8 20.5 16 20.5C13.2 20.5 11 18.2 11 15.2C11 12.2 14.5 9 16.5 7Z" fill="#2072ba"/>
+        </svg>
+      </div>
+      <div class="title">冰火双子迷宫</div>
+    </div>
+  </div>
+
+  <div class="tablet-hud">
+    <div class="lvl-ctrl">
+      <button class="stone-btn nav" id="btnPrev" aria-label="上一关">◀</button>
+      <span class="lvl-name" id="lvlTitle">1/10 · 初入神殿</span>
+      <button class="stone-btn nav" id="btnNext" aria-label="下一关">▶</button>
+    </div>
+    <div class="hud-right">
+      <span class="stat-chip">
+        <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><polygon points="6,1 11,6 6,11 1,6" fill="#d94226"/></svg>
+        <span id="gemStat">0/2</span>
+      </span>
+      <button class="stone-btn active-mode" id="btnCtrlMode">单人</button>
+      <button class="stone-btn" id="btnRetry">重玩</button>
+      <button class="stone-btn" id="btnSound">声</button>
+      <button class="stone-btn help" id="btnHelp" aria-label="关卡提示">?</button>
+    </div>
+    <div class="hint-popover" id="hintPop">
+      <div id="subText">助跑跳跃跨过石台：火涉红岩浆、水涉蓝深水，毒沼需助跑飞跃，集齐双宝石登顶进门</div>
+      <div class="hint-meta">重力平台规则：火免岩浆 · 水免深水 · 毒沼双死可推木箱填平 · 木箱可垫脚跳高 · 键盘 WASD / 方向键 / Tab 切人</div>
+    </div>
+  </div>
+
+  <div class="play-shell">
+    <!-- 左操控翼：单人模式=方向左右；双人模式=火少年 3 键 -->
+    <div class="ctrl-wing left" id="leftWing">
+      <!-- 单人模式左翼 -->
+      <div class="wing-head solo-only">
+        <span class="char-tag neutral" id="soloLeftTag">移动方向</span>
+      </div>
+      <div class="btn-well solo-only">
+        <div class="wing-row">
+          <div class="gkey fire" id="soloLeft" data-solo="left">◀</div>
+          <div class="gkey fire" id="soloRight" data-solo="right">▶</div>
+        </div>
+      </div>
+
+      <!-- 双人模式左翼：火少年 -->
+      <div class="wing-head duo-only hidden">
+        <span class="char-tag fire">
+          <img class="mini-avatar" src="../../art/cooplabyrinth/fire_icon.webp" alt="火少年">
+          <span>火少年</span>
+        </span>
+      </div>
+      <div class="btn-well col duo-only hidden">
+        <div class="gkey fire jump-btn" data-duo="fire:jump">▲ 跳</div>
+        <div class="wing-row">
+          <div class="gkey fire" data-duo="fire:left">◀</div>
+          <div class="gkey fire" data-duo="fire:right">▶</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中央 16x10 重力古神殿舞台 -->
+    <div class="stage-wrap">
+      <div class="temple-frame">
+        <canvas id="maze"></canvas>
+        <div class="toast-overlay" id="overlay">
+          <div class="to-title" id="ovTitle">通关成功</div>
+          <div class="to-sub" id="ovSub">冰火双子默契登顶古神殿</div>
+          <button class="to-btn" id="ovBtn">下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右操控翼：单人模式=一键切人 + 跳跃；双人模式=水少女 3 键 -->
+    <div class="ctrl-wing right" id="rightWing">
+      <!-- 单人模式右翼 -->
+      <div class="wing-head solo-only">
+        <span class="char-tag fire" id="soloActiveLabel">当前：火少年</span>
+      </div>
+      <div class="btn-well col solo-only">
+        <div class="gkey fire jump-btn" id="soloJump" data-solo="jump">▲ 跳跃</div>
+        <button class="gkey switch-btn" id="btnSwitchChar" type="button">
+          <span class="swap-avatars">
+            <img id="avFire" class="active" src="../../art/cooplabyrinth/fire_icon.webp" alt="火少年">
+            <img id="avWater" class="dim" src="../../art/cooplabyrinth/water_icon.webp" alt="水少女">
+          </span>
+          <span>切人</span>
+        </button>
+      </div>
+
+      <!-- 双人模式右翼：水少女 -->
+      <div class="wing-head duo-only hidden">
+        <span class="char-tag water">
+          <img class="mini-avatar" src="../../art/cooplabyrinth/water_icon.webp" alt="水少女">
+          <span>水少女</span>
+        </span>
+      </div>
+      <div class="btn-well col duo-only hidden">
+        <div class="gkey water jump-btn" data-duo="water:jump">▲ 跳</div>
+        <div class="wing-row">
+          <div class="gkey water" data-duo="water:left">◀</div>
+          <div class="gkey water" data-duo="water:right">▶</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="./engine.js"></script>
+<script>
+(function() {
+  const E = window.CoopEngine;
+  const { COLS, ROWS, TILE, WORLD_W, WORLD_H, FIXED_DT, LEVELS } = E;
+  const canvas = document.getElementById('maze');
+  const ctx = canvas.getContext('2d');
+  canvas.width = WORLD_W;
+  canvas.height = WORLD_H;
+
+  // 2D 骨骼拆件精确元数据（对应 fire_rig.webp / water_rig.webp）
+  const RIG_META = {
+    fire: {
+      baseH: 220, footOffsetY: 70.4,
+      parts: {
+        head:      { x: 4,   y: 4, w: 85, h: 111, px: 46.61, py: 106.7, ox: -0.85,  oy: -42.9 },
+        torso:     { x: 93,  y: 4, w: 46, h: 74,  px: 23.56, py: 45.14, ox: 0.0,    oy: 0.0   },
+        arm_back:  { x: 143, y: 4, w: 20, h: 55,  px: 2.15,  py: 6.8,   ox: 16.52,  oy: -27.5 },
+        arm_front: { x: 167, y: 4, w: 24, h: 63,  px: 19.95, py: 9.53,  ox: -18.65, oy: -29.7 },
+        leg_back:  { x: 195, y: 4, w: 26, h: 44,  px: 8.71,  py: 2.2,   ox: 11.02,  oy: 25.3  },
+        leg_front: { x: 225, y: 4, w: 25, h: 46,  px: 15.18, py: 1.22,  ox: -13.56, oy: 25.3  },
+      },
+    },
+    water: {
+      baseH: 220, footOffsetY: 79.2,
+      parts: {
+        head:      { x: 4,   y: 4, w: 117, h: 105, px: 74.72, py: 95.7,  ox: -1.16,  oy: -45.1 },
+        torso:     { x: 125, y: 4, w: 50,  h: 77,  px: 26.07, py: 48.44, ox: 0.0,    oy: 0.0   },
+        arm_back:  { x: 179, y: 4, w: 24,  h: 56,  px: 1.82,  py: 6.67,  ox: 17.52,  oy: -27.5 },
+        arm_front: { x: 207, y: 4, w: 29,  h: 62,  px: 24.65, py: 7.85,  ox: -19.84, oy: -29.7 },
+        leg_back:  { x: 240, y: 4, w: 26,  h: 59,  px: 10.31, py: 3.45,  ox: 9.93,   oy: 20.9  },
+        leg_front: { x: 270, y: 4, w: 25,  h: 63,  px: 12.52, py: 3.38,  ox: -14.59, oy: 19.8  },
+      },
+    },
+  };
+
+  // 加载全部手绘 WebP 美术资产
+  const tex = { floor: null, wall: null, crate: null, fireRig: null, waterRig: null };
+  function loadTex(key, src) {
+    const img = new Image();
+    img.onload = () => { tex[key] = img; };
+    img.src = src;
+  }
+  loadTex('floor', '../../art/cooplabyrinth/stone_floor.webp');
+  loadTex('wall', '../../art/cooplabyrinth/stone_wall.webp');
+  loadTex('crate', '../../art/cooplabyrinth/crate_wood.webp');
+  loadTex('fireRig', '../../art/cooplabyrinth/fire_rig.webp');
+  loadTex('waterRig', '../../art/cooplabyrinth/water_rig.webp');
+
+  // 运行状态
+  let playMode = 'single'; // 宿主传入：'single' | 'local_2p'
+  let ctrlMode = 'solo';   // 'solo'(一键切人) | 'duo'(双人同屏)
+  let activeChar = 'fire'; // solo 模式下当前控制角色：'fire' | 'water'
+  let world = E.createWorld(0);
+  let soundOn = true;
+  let audioCtx = null;
+  let startMs = Date.now();
+  let finishReported = false;
+  const particles = [];
+
+  // 多点触控 & 键盘输入状态
+  const heldSolo = { left: false, right: false, jump: false };
+  const heldDuo = {
+    fire: { left: false, right: false, jump: false },
+    water: { left: false, right: false, jump: false },
+  };
+  const keyHeld = {
+    fire: { left: false, right: false, jump: false },
+    water: { left: false, right: false, jump: false },
+  };
+  const prevJump = { fire: false, water: false };
+  const pointerBind = new Map(); // pointerId -> { el, release }
+
+  function beep(freq, dur, type = 'triangle', vol = 0.14) {
+    if (!soundOn) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.62), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    } catch (_) {}
+  }
+
+  function syncControlUi() {
+    const isSolo = ctrlMode === 'solo';
+    document.querySelectorAll('.solo-only').forEach((el) => el.classList.toggle('hidden', !isSolo));
+    document.querySelectorAll('.duo-only').forEach((el) => el.classList.toggle('hidden', isSolo));
+    document.getElementById('btnCtrlMode').textContent = isSolo ? '单人' : '双人';
+
+    const isFire = activeChar === 'fire';
+    ['soloLeft', 'soloRight', 'soloJump'].forEach((id) => {
+      const el = document.getElementById(id);
+      el.classList.toggle('fire', isFire);
+      el.classList.toggle('water', !isFire);
+    });
+    const lbl = document.getElementById('soloActiveLabel');
+    lbl.textContent = isFire ? '当前：火少年' : '当前：水少女';
+    lbl.className = 'char-tag ' + (isFire ? 'fire' : 'water');
+    document.getElementById('avFire').className = isFire ? 'active' : 'dim';
+    document.getElementById('avWater').className = isFire ? 'dim' : 'active';
+  }
+
+  function switchActiveChar() {
+    activeChar = activeChar === 'fire' ? 'water' : 'fire';
+    // 切换时清空残余长按避免另一角色误冲
+    heldSolo.left = false; heldSolo.right = false; heldSolo.jump = false;
+    beep(activeChar === 'fire' ? 520 : 660, 0.07, 'sine', 0.14);
+    if (window.LifeHub) window.LifeHub.haptic('light');
+    syncControlUi();
+  }
+
+  function loadLevel(index) {
+    world = E.createWorld(index);
+    particles.length = 0;
+    startMs = Date.now();
+    finishReported = false;
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('hintPop').classList.remove('show');
+    document.getElementById('lvlTitle').textContent = `${world.levelIdx + 1}/${LEVELS.length} · ${world.level.name}`;
+    document.getElementById('subText').textContent = world.level.hint;
+    updateHud();
+  }
+
+  function updateHud() {
+    const got = world.gems.filter((g) => g.got).length;
+    document.getElementById('gemStat').textContent = `${got}/${world.gems.length}`;
+  }
+
+  function spawnParticle(x, y, kind) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 34,
+      vy: -25 - Math.random() * 40,
+      life: 0.45 + Math.random() * 0.25,
+      maxLife: 0.6,
+      r: 2 + Math.random() * 2.2,
+      kind,
+    });
+    if (particles.length > 50) particles.shift();
+  }
+
+  function handleWorldEvents() {
+    for (const ev of world.events) {
+      if (ev.type === 'jump') beep(ev.who === 'fire' ? 420 : 510, 0.07, 'sine', 0.11);
+      else if (ev.type === 'gem') {
+        beep(880, 0.12, 'triangle', 0.2);
+        updateHud();
+      } else if (ev.type === 'lever') beep(340, 0.1, 'square', 0.14);
+      else if (ev.type === 'bridge') beep(280, 0.14, 'square', 0.18);
+      else if (ev.type === 'fail') {
+        beep(140, 0.28, 'sawtooth', 0.22);
+        if (window.LifeHub) window.LifeHub.haptic('medium');
+        document.getElementById('ovTitle').textContent = ev.reason || '挑战失败';
+        document.getElementById('ovSub').textContent = '水火相克且毒沼致命，点击立刻重试本关';
+        document.getElementById('ovBtn').textContent = '重试本关';
+        document.getElementById('overlay').classList.add('show');
+      } else if (ev.type === 'win' && !finishReported) {
+        finishReported = true;
+        beep(784, 0.24, 'triangle', 0.24);
+        const dur = Math.max(1, Math.round((Date.now() - startMs) / 1000));
+        if (window.LifeHub) {
+          window.LifeHub.haptic('medium');
+          window.LifeHub.callAction('com.lifehub.plugin.playfun.play_finish_local', {
+            gameId: 'cooplabyrinth',
+            mode: ctrlMode === 'solo' ? 'single' : 'local_2p',
+            result: 'WIN',
+            score: String(world.levelIdx + 1),
+            steps: String(world.jumps),
+            durationSec: String(dur),
+            note: `通关第 ${world.levelIdx + 1} 关《${world.level.name}》（${dur} 秒）`,
+          });
+        }
+        const isLast = world.levelIdx === LEVELS.length - 1;
+        document.getElementById('ovTitle').textContent = isLast ? '全部 10 关通关' : `第 ${world.levelIdx + 1} 关通关`;
+        document.getElementById('ovSub').textContent = `冰火双子默契登顶 · 用时 ${dur} 秒`;
+        document.getElementById('ovBtn').textContent = isLast ? '从第 1 关重玩' : '下一关';
+        document.getElementById('overlay').classList.add('show');
+      }
+    }
+  }
+
+  /* ==================== 古神殿场景与 2D 骨骼渲染 ==================== */
+
+  function drawFloor() {
+    if (tex.floor) {
+      const pat = 240;
+      for (let py = 0; py < WORLD_H; py += pat) {
+        for (let px = 0; px < WORLD_W; px += pat) {
+          ctx.drawImage(tex.floor, px, py, pat, pat);
+        }
+      }
+      const vig = ctx.createRadialGradient(WORLD_W * 0.5, WORLD_H * 0.5, TILE * 2.5, WORLD_W * 0.5, WORLD_H * 0.5, WORLD_W * 0.65);
+      vig.addColorStop(0, 'rgba(0,0,0,0.04)');
+      vig.addColorStop(1, 'rgba(10,7,4,0.34)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    } else {
+      ctx.fillStyle = '#332d26';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+  }
+
+  function drawWallTile(x, y) {
+    const px = x * TILE, py = y * TILE;
+    if (tex.wall) {
+      ctx.save();
+      ctx.translate(px + TILE / 2, py + TILE / 2);
+      if ((x * 7 + y * 11) % 3 === 0) ctx.scale(-1, 1);
+      ctx.drawImage(tex.wall, -TILE / 2, -TILE / 2, TILE, TILE);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(26, 17, 9, 0.52)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(px + 0.6, py + 0.6, TILE - 1.2, TILE - 1.2);
+    } else {
+      ctx.fillStyle = '#8b6a46';
+      ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+    }
+  }
+
+  function drawPool(x, y, type, t) {
+    const px = x * TILE, py = y * TILE + TILE - 18;
+    const w = TILE, h = 18;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(px + 2, py, w - 4, h, [5, 5, 2, 2]);
+    ctx.clip();
+    if (type === 'L') {
+      const g = ctx.createLinearGradient(px, py, px, py + h);
+      g.addColorStop(0, '#ff7326'); g.addColorStop(0.55, '#d93111'); g.addColorStop(1, '#7a1204');
+      ctx.fillStyle = g; ctx.fillRect(px, py, w, h);
+      ctx.strokeStyle = 'rgba(255, 232, 128, 0.85)'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let sx = px + 3; sx <= px + w - 3; sx += 5) {
+        const sy = py + 5 + Math.sin(t * 5 + sx * 0.25 + x) * 2;
+        if (sx === px + 3) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    } else if (type === 'W') {
+      const g = ctx.createLinearGradient(px, py, px, py + h);
+      g.addColorStop(0, '#4bc5ff'); g.addColorStop(0.55, '#1975c7'); g.addColorStop(1, '#0b3a69');
+      ctx.fillStyle = g; ctx.fillRect(px, py, w, h);
+      ctx.strokeStyle = 'rgba(215, 247, 255, 0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let sx = px + 3; sx <= px + w - 3; sx += 5) {
+        const sy = py + 5 + Math.cos(t * 4.5 + sx * 0.25 + x) * 1.8;
+        if (sx === px + 3) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    } else {
+      const g = ctx.createLinearGradient(px, py, px, py + h);
+      g.addColorStop(0, '#58c953'); g.addColorStop(0.6, '#236e2b'); g.addColorStop(1, '#0f3615');
+      ctx.fillStyle = g; ctx.fillRect(px, py, w, h);
+      const b = (t * 1.2 + x * 0.37) % 1;
+      ctx.strokeStyle = `rgba(185, 255, 145, ${0.9 - b * 0.7})`; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(px + 14 + (x % 2) * 14, py + 7, 2 + b * 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(16, 11, 7, 0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(px + 2, py, w - 4, h, [5, 5, 2, 2]); ctx.stroke();
+  }
+
+  function drawBridge(x, y) {
+    const px = x * TILE + 2, py = y * TILE + TILE - 18, w = TILE - 4, h = 16;
+    ctx.fillStyle = 'rgba(24, 72, 30, 0.65)';
+    ctx.fillRect(px - 1, py + 3, w + 2, h);
+    if (tex.crate) {
+      ctx.drawImage(tex.crate, 0, 0, tex.crate.width, tex.crate.height * 0.45, px, py, w, h);
+    } else {
+      ctx.fillStyle = '#9a6d3a'; ctx.fillRect(px, py, w, h);
+    }
+    ctx.strokeStyle = '#3b240c'; ctx.lineWidth = 1.5; ctx.strokeRect(px, py, w, h);
+  }
+
+  function drawPlate(x, y, ch, active) {
+    const px = x * TILE + 6, py = (y + 1) * TILE - (active ? 6 : 11);
+    const w = TILE - 12, h = active ? 6 : 11;
+    const is1 = ch === '1';
+    ctx.fillStyle = '#261d14';
+    ctx.fillRect(px - 2, (y + 1) * TILE - 4, w + 4, 4);
+    ctx.fillStyle = is1 ? (active ? '#ffe07d' : '#e0a938') : (active ? '#7af5cb' : '#30ad83');
+    ctx.beginPath(); ctx.roundRect(px, py, w, h, [4, 4, 1, 1]); ctx.fill();
+    ctx.strokeStyle = is1 ? '#5c3906' : '#0b3d2b'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+
+  function drawLever(lv) {
+    const cx = lv.gx * TILE + TILE / 2;
+    const by = (lv.gy + 1) * TILE;
+    const is1 = lv.group === 1;
+    // 底座
+    ctx.fillStyle = '#4e3c29';
+    ctx.beginPath(); ctx.roundRect(cx - 12, by - 9, 24, 9, [4, 4, 0, 0]); ctx.fill();
+    ctx.strokeStyle = '#24180d'; ctx.lineWidth = 1.5; ctx.stroke();
+    // 摇杆臂
+    const ang = lv.on ? 0.52 : -0.52;
+    ctx.save();
+    ctx.translate(cx, by - 7);
+    ctx.rotate(ang);
+    ctx.strokeStyle = '#d4c3a3'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24); ctx.stroke();
+    ctx.fillStyle = is1 ? '#f0b840' : '#36c796';
+    ctx.strokeStyle = '#291a0a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, -25, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLift(l) {
+    const is1 = l.group === 1;
+    // 垂直导轨微线
+    ctx.strokeStyle = is1 ? 'rgba(235, 184, 72, 0.25)' : 'rgba(66, 212, 162, 0.25)';
+    ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(l.sx + l.w / 2, l.sy + 8);
+    ctx.lineTo(l.tx + l.w / 2, l.ty + 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 升降石台实体
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.roundRect(l.x + 2, l.y + 4, l.w, l.h, 5); ctx.fill();
+    const grad = ctx.createLinearGradient(l.x, l.y, l.x, l.y + l.h);
+    if (is1) {
+      grad.addColorStop(0, '#f2c866'); grad.addColorStop(0.5, '#c78c28'); grad.addColorStop(1, '#784e0d');
+    } else {
+      grad.addColorStop(0, '#6ce5bc'); grad.addColorStop(0.5, '#299e78'); grad.addColorStop(1, '#12543e');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(l.x, l.y, l.w, l.h, 5); ctx.fill();
+    ctx.strokeStyle = '#26180a'; ctx.lineWidth = 2; ctx.stroke();
+    // 铆钉
+    ctx.fillStyle = '#fff5d6';
+    ctx.beginPath();
+    ctx.arc(l.x + 8, l.y + l.h / 2, 2.2, 0, Math.PI * 2);
+    ctx.arc(l.x + l.w - 8, l.y + l.h / 2, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawGate(x, y, ch, open) {
+    const px = x * TILE, py = y * TILE;
+    const is1 = ch === 'd';
+    if (open) {
+      ctx.fillStyle = is1 ? '#c7902a' : '#2a8f6c';
+      ctx.fillRect(px + 2, py + 2, TILE - 4, 7);
+      ctx.strokeStyle = is1 ? 'rgba(242,194,82,0.45)' : 'rgba(72,214,166,0.45)';
+      ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+      ctx.strokeRect(px + 6, py + 10, TILE - 12, TILE - 14);
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = is1 ? '#704a10' : '#134d3a';
+      ctx.beginPath(); ctx.roundRect(px + 4, py + 2, TILE - 8, TILE - 4, 4); ctx.fill();
+      ctx.fillStyle = is1 ? '#d19830' : '#2e9974';
+      ctx.fillRect(px + 8, py + 5, TILE - 16, TILE - 10);
+      ctx.strokeStyle = '#2b1b08'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 18, py + 5); ctx.lineTo(px + 18, py + TILE - 5);
+      ctx.moveTo(px + 30, py + 5); ctx.lineTo(px + 30, py + TILE - 5);
+      ctx.stroke();
+    }
+  }
+
+  function drawTempleDoor(x, y, ch, allGems, t) {
+    const px = x * TILE, py = y * TILE;
+    const isFire = ch === 'F';
+    const cx = px + TILE / 2;
+    ctx.fillStyle = '#4e3c2a';
+    ctx.beginPath(); ctx.roundRect(px + 5, py + 2, TILE - 10, TILE - 2, [20, 20, 2, 2]); ctx.fill();
+    ctx.strokeStyle = isFire ? '#e88254' : '#65b8f5'; ctx.lineWidth = 2.2; ctx.stroke();
+
+    const grad = ctx.createRadialGradient(cx, py + 28, 2, cx, py + 28, 20);
+    if (isFire) {
+      grad.addColorStop(0, allGems ? '#fff1b5' : '#cf4c26');
+      grad.addColorStop(0.55, allGems ? '#eb6226' : '#7a2212');
+      grad.addColorStop(1, '#361108');
+    } else {
+      grad.addColorStop(0, allGems ? '#d6f7ff' : '#2c8be0');
+      grad.addColorStop(0.55, allGems ? '#2486db' : '#133e6b');
+      grad.addColorStop(1, '#081b30');
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(px + 10, py + 8, TILE - 20, TILE - 10, [15, 15, 1, 1]); ctx.fill();
+
+    ctx.fillStyle = isFire ? '#ff9d5c' : '#8fd7ff';
+    const pulse = allGems ? 1 + 0.16 * Math.sin(t * 6) : 1;
+    ctx.save(); ctx.translate(cx, py + 8); ctx.scale(pulse, pulse);
+    ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.lineTo(4.5, 0); ctx.lineTo(0, 4.5); ctx.lineTo(-4.5, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGem(g, t) {
+    const cx = g.x, cy = g.y + Math.sin(t * 4 + g.x * 0.1) * 3;
+    const isRed = g.type === 'r';
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = isRed ? '#c92516' : '#1368ba';
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(10, 0); ctx.lineTo(0, 12); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = isRed ? '#ff7c57' : '#7ae0ff';
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 0); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = isRed ? '#ffd5b8' : '#dff8ff';
+    ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(4, 0); ctx.lineTo(0, 3); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(10, 0); ctx.lineTo(0, 12); ctx.lineTo(-10, 0); ctx.closePath(); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCrate(c) {
+    ctx.fillStyle = 'rgba(0,0,0,0.36)';
+    ctx.beginPath(); ctx.roundRect(c.x + 2, c.y + 4, c.w, c.h - 2, 4); ctx.fill();
+    if (tex.crate) ctx.drawImage(tex.crate, c.x, c.y, c.w, c.h);
+    else { ctx.fillStyle = '#a87640'; ctx.fillRect(c.x, c.y, c.w, c.h); }
+  }
+
+  /* ==================== 60fps Q 版手绘 2D 骨骼动画渲染 ==================== */
+  function drawRiggedCharacter(p, t) {
+    const isFire = p.kind === 'fire';
+    const atlas = isFire ? tex.fireRig : tex.waterRig;
+    const meta = RIG_META[p.kind];
+    const footX = p.x + p.w / 2;
+    const footY = p.y + p.h;
+
+    // 脚底接地阴影
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(footX, footY + 1, p.onGround ? 14 : 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 若贴图尚未加载完成的兜底
+    if (!atlas) return;
+
+    const speedRatio = Math.min(1, Math.abs(p.vx) / 215);
+    const inAir = !p.onGround;
+    const ph = p.walkPhase;
+    const breath = Math.sin(t * 3.4 + (isFire ? 0 : 1.5));
+
+    // 根据物理动作实时解算 6 个关节角度（单位：弧度）
+    let torsoAng = 0;
+    let torsoBob = breath * 1.4;
+    let headAng = breath * 0.04;
+    let legF = 0, legB = 0, armF = 0, armB = 0;
+
+    if (inAir) {
+      if (p.vy < -40) {
+        // 起跳腾空：前倾伸展、后腿屈起、双臂微扬
+        torsoAng = 0.08;
+        headAng = -0.08;
+        legF = -0.35; legB = 0.42;
+        armF = -0.55; armB = 0.38;
+      } else {
+        // 空中下落：双臂微张保持平衡
+        torsoAng = -0.05;
+        headAng = 0.06;
+        legF = 0.25; legB = -0.22;
+        armF = 0.48; armB = -0.45;
+      }
+    } else if (p.pushing) {
+      // 推木箱：前倾压低、双臂前推
+      torsoAng = 0.20;
+      headAng = -0.10;
+      torsoBob = Math.abs(Math.sin(ph)) * -3;
+      legF = Math.sin(ph) * 0.42;
+      legB = -Math.sin(ph) * 0.42;
+      armF = -0.68; armB = -0.55;
+    } else if (speedRatio > 0.08) {
+      // 奔跑：前倾 + 四肢大幅度交替摆动 + 头部弹跳
+      torsoAng = 0.13 * speedRatio;
+      torsoBob = -Math.abs(Math.sin(ph)) * 5 * speedRatio;
+      headAng = -0.06 * speedRatio + Math.sin(ph * 2) * 0.05 * speedRatio;
+      legF = Math.sin(ph) * 0.56 * speedRatio;
+      legB = -Math.sin(ph) * 0.52 * speedRatio;
+      armF = -Math.sin(ph) * 0.46 * speedRatio;
+      armB = Math.sin(ph) * 0.42 * speedRatio;
+    } else {
+      // 待机轻柔呼吸摆臂
+      armF = breath * 0.06;
+      armB = -breath * 0.06;
+    }
+
+    // 渲染高度 64px（对 220px 高清图集约为 0.29x 超采样，手机与平板上都生动醒目！）
+    const visualScale = 64 / meta.baseH;
+    const angles = {
+      arm_back: armB,
+      leg_back: legB,
+      torso: 0,
+      leg_front: legF,
+      head: headAng,
+      arm_front: armF,
+    };
+
+    ctx.save();
+    ctx.translate(footX, footY);
+    // 朝向翻转 + 起跳/落地弹性
+    ctx.scale(p.dir * p.squashX * visualScale, p.squashY * visualScale);
+    // 移至躯干中心并施加整体前倾与呼吸起伏
+    ctx.translate(0, -meta.footOffsetY + torsoBob);
+    ctx.rotate(torsoAng);
+
+    const drawOrder = ['arm_back', 'leg_back', 'torso', 'leg_front', 'head', 'arm_front'];
+    for (const partName of drawOrder) {
+      const pt = meta.parts[partName];
+      ctx.save();
+      ctx.translate(pt.ox, pt.oy);
+      ctx.rotate(angles[partName]);
+      ctx.drawImage(atlas, pt.x, pt.y, pt.w, pt.h, -pt.px, -pt.py, pt.w, pt.h);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 单人一键切人模式下，当前操控角色头顶显示克制小倒三角光标
+    if (ctrlMode === 'solo' && activeChar === p.kind) {
+      const markerY = footY - 70 + Math.sin(t * 6) * 2.5;
+      ctx.fillStyle = isFire ? '#ffae42' : '#6be0ff';
+      ctx.strokeStyle = '#291a0a'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(footX, markerY + 7);
+      ctx.lineTo(footX - 6, markerY);
+      ctx.lineTo(footX + 6, markerY);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+  }
+
+  function renderScene() {
+    const t = world.time;
+    const allGems = world.gems.every((g) => g.got);
+    drawFloor();
+
+    // 石墙投影
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (world.grid[y][x] !== '#' && y > 0 && world.grid[y - 1][x] === '#') {
+          ctx.fillRect(x * TILE, y * TILE, TILE, 8);
+        }
+      }
+    }
+
+    // 静态地形、池子、压板、门
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const ch = world.grid[y][x];
+        if (ch === '#') drawWallTile(x, y);
+        else if (ch === 'L' || ch === 'W' || ch === 'P') drawPool(x, y, ch, t);
+        else if (ch === '=') drawBridge(x, y);
+        else if (ch === '1' || ch === '2') drawPlate(x, y, ch, ch === '1' ? world.group1Active : world.group2Active);
+        else if (ch === 'd' || ch === 'e') drawGate(x, y, ch, ch === 'd' ? world.group1Active : world.group2Active);
+        else if (ch === 'F' || ch === 'A') drawTempleDoor(x, y, ch, allGems, t);
+      }
+    }
+
+    world.levers.forEach(drawLever);
+    world.lifts.forEach(drawLift);
+    world.gems.forEach((g) => { if (!g.got) drawGem(g, t); });
+    world.crates.forEach(drawCrate);
+
+    // 粒子拖尾（火星 / 水花）
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * FIXED_DT;
+      pt.y += pt.vy * FIXED_DT;
+      pt.life -= FIXED_DT;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.kind === 'fire'
+        ? `rgba(255, 206, 92, ${alpha})`
+        : `rgba(155, 236, 255, ${alpha})`;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * alpha, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 两位 Q 版 2D 骨骼主角（当前操控角色最后画居最前层）
+    if (activeChar === 'fire') {
+      drawRiggedCharacter(world.water, t);
+      drawRiggedCharacter(world.fire, t);
+    } else {
+      drawRiggedCharacter(world.fire, t);
+      drawRiggedCharacter(world.water, t);
+    }
+  }
+
+  /* ==================== 固定步长主循环 ==================== */
+  let lastNow = performance.now();
+  let accum = 0;
+
+  function buildInput(who) {
+    const isSolo = ctrlMode === 'solo';
+    const soloActive = isSolo && activeChar === who;
+    const left = keyHeld[who].left || (isSolo ? (soloActive && heldSolo.left) : heldDuo[who].left);
+    const right = keyHeld[who].right || (isSolo ? (soloActive && heldSolo.right) : heldDuo[who].right);
+    const jump = keyHeld[who].jump || (isSolo ? (soloActive && heldSolo.jump) : heldDuo[who].jump);
+    const jumpPressed = jump && !prevJump[who];
+    prevJump[who] = jump;
+    return { left, right, jump, jumpPressed };
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+    accum += dt;
+
+    while (accum >= FIXED_DT) {
+      if (world.status === 'playing') {
+        const fi = buildInput('fire');
+        const wi = buildInput('water');
+        E.stepWorld(world, fi, wi, FIXED_DT);
+        handleWorldEvents();
+        // 奔跑/起跳生成微量火星与水花
+        if (Math.abs(world.fire.vx) > 90 && Math.random() < 0.25) {
+          spawnParticle(world.fire.x + world.fire.w / 2, world.fire.y + 8, 'fire');
+        }
+        if (Math.abs(world.water.vx) > 90 && Math.random() < 0.25) {
+          spawnParticle(world.water.x + world.water.w / 2, world.water.y + 12, 'water');
+        }
+      }
+      accum -= FIXED_DT;
+    }
+
+    renderScene();
+    requestAnimationFrame(loop);
+  }
+
+  /* ==================== 独立多点触控绑定 ==================== */
+  function bindTouchKey(el, setFlag) {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      setFlag(true);
+      el.classList.add('pressed');
+      pointerBind.set(e.pointerId, () => {
+        setFlag(false);
+        el.classList.remove('pressed');
+      });
+    });
+    const release = (e) => {
+      const fn = pointerBind.get(e.pointerId);
+      if (fn) { fn(); pointerBind.delete(e.pointerId); }
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+  }
+
+  document.querySelectorAll('[data-solo]').forEach((el) => {
+    const k = el.dataset.solo;
+    bindTouchKey(el, (v) => { heldSolo[k] = v; });
+  });
+  document.querySelectorAll('[data-duo]').forEach((el) => {
+    const [who, k] = el.dataset.duo.split(':');
+    bindTouchKey(el, (v) => { heldDuo[who][k] = v; });
+  });
+
+  // 键盘支持（WASD / 方向键 / Tab 切人 / R 重玩）
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyA') keyHeld.fire.left = true;
+    else if (e.code === 'KeyD') keyHeld.fire.right = true;
+    else if (e.code === 'KeyW' || e.code === 'Space') {
+      if (ctrlMode === 'solo') keyHeld[activeChar].jump = true;
+      else keyHeld.fire.jump = true;
+    } else if (e.code === 'ArrowLeft') {
+      if (ctrlMode === 'solo') keyHeld[activeChar].left = true;
+      else keyHeld.water.left = true;
+    } else if (e.code === 'ArrowRight') {
+      if (ctrlMode === 'solo') keyHeld[activeChar].right = true;
+      else keyHeld.water.right = true;
+    } else if (e.code === 'ArrowUp') {
+      if (ctrlMode === 'solo') keyHeld[activeChar].jump = true;
+      else keyHeld.water.jump = true;
+    } else if (e.code === 'Tab' || e.code === 'KeyQ') {
+      e.preventDefault();
+      if (ctrlMode === 'solo') switchActiveChar();
+    } else if (e.code === 'KeyR') {
+      loadLevel(world.levelIdx);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyA') keyHeld.fire.left = false;
+    else if (e.code === 'KeyD') keyHeld.fire.right = false;
+    else if (e.code === 'KeyW' || e.code === 'Space') {
+      keyHeld.fire.jump = false; keyHeld.water.jump = false;
+    } else if (e.code === 'ArrowLeft') {
+      keyHeld.fire.left = false; keyHeld.water.left = false;
+    } else if (e.code === 'ArrowRight') {
+      keyHeld.fire.right = false; keyHeld.water.right = false;
+    } else if (e.code === 'ArrowUp') {
+      keyHeld.fire.jump = false; keyHeld.water.jump = false;
+    }
+  });
+
+  // HUD 交互
+  document.getElementById('btnSwitchChar').onclick = switchActiveChar;
+  document.getElementById('btnCtrlMode').onclick = () => {
+    ctrlMode = ctrlMode === 'solo' ? 'duo' : 'solo';
+    syncControlUi();
+  };
+  document.getElementById('btnPrev').onclick = () => loadLevel(world.levelIdx - 1);
+  document.getElementById('btnNext').onclick = () => loadLevel(world.levelIdx + 1);
+  document.getElementById('btnRetry').onclick = () => loadLevel(world.levelIdx);
+  document.getElementById('btnSound').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '声' : '静';
+  };
+  document.getElementById('ovBtn').onclick = () => {
+    if (world.status === 'failed') loadLevel(world.levelIdx);
+    else loadLevel(world.levelIdx + 1);
+  };
+  const hintPop = document.getElementById('hintPop');
+  document.getElementById('btnHelp').onclick = (e) => {
+    e.stopPropagation();
+    hintPop.classList.toggle('show');
+  };
+  document.addEventListener('click', (e) => {
+    if (!hintPop.contains(e.target) && e.target.id !== 'btnHelp') {
+      hintPop.classList.remove('show');
+    }
+  });
+
+  let modeInited = false;
+  function renderData(data) {
+    if (data && data.fieldValues && data.fieldValues.coop_mode) {
+      playMode = data.fieldValues.coop_mode;
+      if (!modeInited) {
+        modeInited = true;
+        ctrlMode = playMode === 'single' ? 'solo' : 'duo';
+        syncControlUi();
+      }
+    }
+  }
+  window.addEventListener('lifehub:data', (e) => renderData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderData);
+    renderData(window.LifeHub.getData());
+  }
+
+  syncControlUi();
+  loadLevel(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
