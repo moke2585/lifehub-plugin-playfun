@@ -32,11 +32,11 @@ LifeHub 第一方小游戏合集插件，以独立 headless APK 分发。宿主�
 ## 验证
 
 ```powershell
-.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 15 个纯 v2 页面）
+.\gradlew.bat testDebugUnitTest      # 单元测试 + 包自检（manifest 与 39 个纯 v2 页面）+ 第 5/5.5 层自博弈、关卡与 AI 难度评估
 .\gradlew.bat :plugins:playfun-apk:assembleDebug
 ```
 
-涉及数据写入、备份导入导出、联机流程或 provider 调用方校验的改动，需要在真机上验证对应路径。
+修改任何 `web/*/` 离线沙箱舞台或美术资源后，配合宿主 `../lifehub/tools/webstage-dev/` 运行 `audit.mjs`（三端巡检）、`art-audit.mjs`（100 分制美术与反 AI 味审计）与 `balance-audit.mjs`（JS 物理 AI 平衡评估）。涉及数据写入、备份导入导出、联机流程或 provider 调用方校验的改动，需要在真机上验证对应路径。
 
 ## Git 提交
 
