@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>风向炮台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    background:
+      linear-gradient(180deg, #e7dfd0 0%, #d4c4aa 100%);
+    color: #2c2116;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 10px 10px;
+    gap: 6px;
+  }
+
+  /* 顶栏（避让宿主右上角悬浮胶囊） */
+  .topbar {
+    width: 100%; max-width: 1040px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-right: 132px; min-height: 36px; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .brand-emblem {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(145deg, #d89f3c 0%, #8f5c10 100%);
+    border: 1.5px solid #f7dfa4;
+    box-shadow: 0 2px 6px rgba(68, 42, 10, 0.34);
+    display: flex; align-items: center; justify-content: center; color: #fff8e4;
+  }
+  .title { font-size: 16px; font-weight: 900; letter-spacing: 0.8px; color: #2a1e12; white-space: nowrap; }
+
+  .top-btns { display: flex; align-items: center; gap: 5px; }
+  .pill-btn {
+    appearance: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 5px 9px; min-height: 30px;
+    border-radius: 8px;
+    border: 1.5px solid #9c825e;
+    background: linear-gradient(180deg, #faf3e4 0%, #e7d7ba 100%);
+    color: #2b1e11;
+    font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 2px 0 #8a704c;
+  }
+  .pill-btn:active { transform: translateY(1px); }
+
+  /* 战况与风向仪条 */
+  .hud-bar {
+    width: 100%; max-width: 1040px;
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; gap: 8px;
+  }
+  .hp-card {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 5px 9px; border-radius: 10px;
+    background: rgba(252, 247, 236, 0.94);
+    border: 1.5px solid #b59d78;
+    box-shadow: 0 2px 6px rgba(58, 40, 18, 0.14);
+  }
+  .hp-card.active.p0 { border-color: #c22e29; box-shadow: 0 0 0 2px rgba(194, 46, 41, 0.28); }
+  .hp-card.active.p1 { border-color: #1c5ea8; box-shadow: 0 0 0 2px rgba(28, 94, 168, 0.28); }
+  .hp-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 900; color: #2d2013;
+  }
+  .hp-track {
+    width: 100%; height: 8px; border-radius: 99px;
+    background: #d8ccb6; overflow: hidden;
+    border: 1px solid #b09e80;
+  }
+  .hp-fill { height: 100%; border-radius: 99px; transition: width 0.25s; }
+  .hp-card.p0 .hp-fill { background: linear-gradient(90deg, #e04a44, #b5211c); }
+  .hp-card.p1 .hp-fill { background: linear-gradient(90deg, #2d86e0, #165196); }
+
+  /* 黄铜风向风速仪 */
+  .wind-box {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 4px 12px; border-radius: 11px;
+    background: linear-gradient(180deg, #322417 0%, #22170e 100%);
+    border: 1.5px solid #c99a44;
+    color: #fbf0d8;
+    box-shadow: 0 4px 10px rgba(42, 26, 10, 0.3);
+    min-width: 116px;
+  }
+  .wind-title { font-size: 10px; font-weight: 800; color: #e8cfa0; letter-spacing: 0.6px; }
+  .wind-val {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums;
+  }
+  .wind-meter {
+    width: 82px; height: 5px; border-radius: 99px;
+    background: #473624; position: relative; overflow: hidden;
+  }
+  .wind-bar {
+    position: absolute; top: 0; bottom: 0;
+    background: linear-gradient(90deg, #56c2f5, #f5c256);
+    border-radius: 99px;
+  }
+
+  /* 战场画布外壳 */
+  .stage-shell {
+    flex: 1; width: 100%; max-width: 1040px; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .canvas-frame {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 16px; overflow: hidden;
+    border: 2.5px solid #8a6c45;
+    border-bottom: 6px solid #5e472a;
+    background:
+      url("https://plugin.lifehub.local/art/textures/artillery_sky.webp") center/cover no-repeat,
+      #8cc0e4;
+    box-shadow: 0 12px 26px rgba(52, 36, 16, 0.28), inset 0 2px 6px rgba(255,255,255,0.45);
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .event-banner {
+    position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+    padding: 4px 12px; border-radius: 99px;
+    background: rgba(255, 251, 242, 0.92);
+    border: 1.5px solid #b5996e;
+    color: #2b1e11; font-size: 11.5px; font-weight: 800;
+    white-space: nowrap; max-width: calc(100% - 24px);
+    overflow: hidden; text-overflow: ellipsis;
+    pointer-events: none;
+    box-shadow: 0 3px 8px rgba(42, 28, 12, 0.18);
+  }
+
+  /* 底部黄铜炮兵仪表操作台 */
+  .ctrl-deck {
+    width: 100%; max-width: 1040px;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center; gap: 8px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #faf3e4 0%, #e7d8bc 100%);
+    border: 1.5px solid #a88d65;
+    border-bottom: 4px solid #7d6544;
+    box-shadow: 0 6px 16px rgba(56, 38, 16, 0.2), inset 0 1px 0 rgba(255,255,255,0.92);
+  }
+
+  .move-group {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .move-btns { display: flex; gap: 4px; }
+  .nudge-btn {
+    width: 34px; height: 34px; border-radius: 9px;
+    border: 1.5px solid #8a704a; border-bottom: 3px solid #634e30;
+    background: linear-gradient(180deg, #ffffff 0%, #ebdec4 100%);
+    color: #2c1f12; font-size: 14px; font-weight: 900;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .nudge-btn:active { transform: translateY(1px); }
+  .fuel-lbl { font-size: 10px; font-weight: 800; color: #59452e; }
+
+  .sliders-col {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    min-width: 0;
+  }
+  .slider-box {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 4px 8px; border-radius: 9px;
+    background: rgba(255,255,255,0.55); border: 1px solid #cbb795;
+  }
+  .sl-head {
+    display: flex; justify-content: space-between;
+    font-size: 11px; font-weight: 900; color: #362717;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%; accent-color: #b5451b; height: 18px; cursor: pointer;
+  }
+
+  .weapons-row {
+    display: flex; gap: 4px; align-items: center;
+  }
+  .w-btn {
+    appearance: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-width: 52px; padding: 5px 6px; border-radius: 9px;
+    border: 1.5px solid #9e845d; border-bottom: 3px solid #755f3e;
+    background: linear-gradient(180deg, #fffdf8 0%, #ede0c6 100%);
+    color: #2e2012; cursor: pointer;
+  }
+  .w-btn.active {
+    background: linear-gradient(180deg, #35271a 0%, #1f160e 100%);
+    border-color: #d4a142; border-bottom-color: #8f681c;
+    color: #fbf0d8;
+  }
+  .w-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .w-name { font-size: 11px; font-weight: 900; white-space: nowrap; }
+  .w-cnt { font-size: 9.5px; font-weight: 800; opacity: 0.85; }
+
+  .fire-btn {
+    appearance: none;
+    padding: 12px 18px; border-radius: 12px;
+    border: 2px solid #781512; border-bottom: 5px solid #4f0c0a;
+    background: linear-gradient(180deg, #e0463d 0%, #b5241c 100%);
+    color: #ffffff; font-size: 15px; font-weight: 900; letter-spacing: 1px;
+    cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(145, 24, 18, 0.36), inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  .fire-btn:active { transform: translateY(2px); }
+  .fire-btn:disabled { opacity: 0.48; cursor: default; }
+
+  /* 结算弹层 */
+  .overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(24, 18, 12, 0.66); padding: 18px;
+  }
+  .overlay.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 300px;
+    background: linear-gradient(180deg, #fffdf8 0%, #ede0c6 100%);
+    color: #2b1e11; border: 2px solid #8a6d45; border-bottom: 6px solid #5e472a;
+    border-radius: 16px; padding: 20px 18px 16px; text-align: center;
+    box-shadow: 0 20px 44px rgba(0,0,0,0.48);
+  }
+  .modal-title { font-size: 21px; font-weight: 900; margin-bottom: 6px; }
+  .modal-sub { font-size: 13px; font-weight: 700; color: #543f29; margin-bottom: 15px; }
+  .modal-btn {
+    width: 100%; padding: 10px 16px; border-radius: 10px;
+    border: 1.5px solid #781512;
+    background: linear-gradient(180deg, #e0463d 0%, #b5241c 100%);
+    color: #ffffff; font-size: 14.5px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 3px 0 #5c100d;
+  }
+
+  @media (max-width: 680px) {
+    .app { padding: 6px 6px 8px; gap: 5px; }
+    .ctrl-deck {
+      grid-template-columns: 1fr auto;
+      gap: 6px; padding: 6px 8px;
+    }
+    .sliders-col { grid-column: 1 / -1; order: 1; gap: 6px; }
+    .weapons-row { grid-column: 1 / -1; order: 2; justify-content: space-between; }
+    .w-btn { flex: 1; min-width: 0; padding: 4px 3px; }
+    .move-group { order: 3; flex-direction: row; gap: 6px; }
+    .fire-btn { order: 4; padding: 9px 18px; font-size: 14px; }
+    .wind-box { min-width: 96px; padding: 4px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <circle cx="9" cy="15" r="4"/><path d="M12 12 19 5"/><path d="M4 19h16"/>
+        </svg>
+      </div>
+      <div class="title">风向炮台</div>
+    </div>
+    <div class="top-btns">
+      <button class="pill-btn" id="btnSound">声</button>
+      <button class="pill-btn" id="btnUndo">悔炮</button>
+      <button class="pill-btn" id="btnRestart">新局</button>
+    </div>
+  </div>
+
+  <div class="hud-bar">
+    <div class="hp-card p0 active" id="cardP0">
+      <div class="hp-top"><span id="nameP0">红方炮台</span><span id="hpP0">100 HP</span></div>
+      <div class="hp-track"><div class="hp-fill" id="fillP0" style="width:100%"></div></div>
+    </div>
+    <div class="wind-box">
+      <span class="wind-title">当前海风</span>
+      <span class="wind-val" id="windText">东风 → 3</span>
+      <div class="wind-meter"><div class="wind-bar" id="windBar"></div></div>
+    </div>
+    <div class="hp-card p1" id="cardP1">
+      <div class="hp-top"><span id="nameP1">AI 蓝炮</span><span id="hpP1">100 HP</span></div>
+      <div class="hp-track"><div class="hp-fill" id="fillP1" style="width:100%"></div></div>
+    </div>
+  </div>
+
+  <div class="stage-shell">
+    <div class="canvas-frame">
+      <canvas id="artCanvas"></canvas>
+      <div class="event-banner" id="eventBanner">拖动天空或调节角度与炮力，观察风向开火！</div>
+      <div class="overlay" id="winOverlay">
+        <div class="modal-card">
+          <div class="modal-title" id="winTitle">红方炮台获胜！</div>
+          <div class="modal-sub" id="winSub">精准轰击摧毁敌方堡垒</div>
+          <button class="modal-btn" id="btnRematch">再来一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctrl-deck">
+    <div class="move-group">
+      <div class="move-btns">
+        <button class="nudge-btn" id="btnMoveL" aria-label="向左移动">◀</button>
+        <button class="nudge-btn" id="btnMoveR" aria-label="向右移动">▶</button>
+      </div>
+      <span class="fuel-lbl" id="fuelLbl">移动 60</span>
+    </div>
+
+    <div class="sliders-col">
+      <div class="slider-box">
+        <div class="sl-head"><span>炮管仰角</span><span id="angVal">46°</span></div>
+        <input type="range" id="angRange" min="8" max="172" value="46">
+      </div>
+      <div class="slider-box">
+        <div class="sl-head"><span>发射炮力</span><span id="powVal">62%</span></div>
+        <input type="range" id="powRange" min="18" max="100" value="62">
+      </div>
+    </div>
+
+    <div class="weapons-row" id="weaponsRow">
+      <button class="w-btn active" data-w="0"><span class="w-name">标准弹</span><span class="w-cnt">无限</span></button>
+      <button class="w-btn" data-w="1"><span class="w-name">三联散</span><span class="w-cnt" id="am1">×3</span></button>
+      <button class="w-btn" data-w="2"><span class="w-name">重炮弹</span><span class="w-cnt" id="am2">×2</span></button>
+      <button class="w-btn" data-w="3"><span class="w-name">穿风弹</span><span class="w-cnt" id="am3">×2</span></button>
+    </div>
+
+    <button class="fire-btn" id="btnFire">开火</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('artCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = 960, H = 520, WATER_Y = 474, SAMPLES = 160;
+  const STEP_X = W / (SAMPLES - 1);
+  const GRAVITY = 420;
+  const WIND_SCALE = 15.5;
+
+  const WEAPONS = [
+    { id: 0, name: '标准弹', radius: 34, maxDmg: 30, speedMul: 1.0, windMul: 1.0, split: false },
+    { id: 1, name: '三联散', radius: 24, maxDmg: 17, speedMul: 0.96, windMul: 1.0, split: true },
+    { id: 2, name: '重炮弹', radius: 56, maxDmg: 40, speedMul: 0.90, windMul: 1.08, split: false },
+    { id: 3, name: '穿风弹', radius: 28, maxDmg: 34, speedMul: 1.15, windMul: 0.25, split: false }
+  ];
+
+  let gameMode = 'single';
+  let localSide = 0;
+  let lastRevision = -1;
+  let soundOn = true;
+  let audioCtx = null;
+
+  let terrain = [];
+  let t0 = { x: 168, hp: 100, angle: 46, power: 62, ammo: [3, 2, 2] };
+  let t1 = { x: 792, hp: 100, angle: 134, power: 62, ammo: [3, 2, 2] };
+  let turn = 0;
+  let wind = 3;
+  let round = 1;
+  let outcome = -1;
+  let lastEvent = '拖动天空或调节角度与炮力，观察风向开火！';
+
+  let selectedWeapon = 0;
+  let fuelLeft = 60;
+  let phase = 'aim'; // 'aim' | 'flight' | 'ai_aim'
+  let projectiles = [];
+  let particles = [];
+  let popups = [];
+  let shakeTimer = 0;
+  let shotActor = 'human';
+  let activeShotRec = null;
+  let pendingSync = null;
+  let aiTimer = 0;
+  let aiPlan = null;
+  let draggingSky = false;
+  let waveTime = 0;
+
+  function buildDefaultTerrain() {
+    const arr = [];
+    for (let i = 0; i < SAMPLES; i++) {
+      const t = i / (SAMPLES - 1);
+      const mask = Math.sin(t * Math.PI);
+      const hill = Math.sin(t * Math.PI * 2.6 + 0.7) * 32 + Math.sin(t * Math.PI * 5.2 + 1.4) * 14;
+      const peak = Math.exp(-Math.pow(t - 0.5, 2) / 0.036) * 66;
+      const y = Math.round(WATER_Y + 18 - mask * (155 + peak + hill));
+      arr.push(Math.max(195, Math.min(H - 8, y)));
+    }
+    return arr;
+  }
+
+  function terrainYAt(x) {
+    const clamped = Math.max(0, Math.min(W, x));
+    const idx = clamped / STEP_X;
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(SAMPLES - 1, i0 + 1);
+    const frac = idx - i0;
+    return terrain[i0] * (1 - frac) + terrain[i1] * frac;
+  }
+
+  function activeTank() { return turn === 0 ? t0 : t1; }
+
+  function canControl() {
+    if (outcome >= 0 || phase !== 'aim') return false;
+    if (gameMode === 'single') return turn === 0;
+    if (gameMode === 'lan_2p') return turn === localSide;
+    return true;
+  }
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (_) { return null; }
+  }
+
+  function playCannonSound(isBoom) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = isBoom ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isBoom ? 140 : 320, now);
+    osc.frequency.exponentialRampToValueAtTime(isBoom ? 32 : 85, now + (isBoom ? 0.28 : 0.14));
+    gain.gain.setValueAtTime(isBoom ? 0.24 : 0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isBoom ? 0.30 : 0.16));
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(now); osc.stop(now + (isBoom ? 0.32 : 0.18));
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+  }
+
+  function updateHud() {
+    const p0Name = gameMode === 'lan_2p' ? (localSide === 0 ? '你（红炮）' : '对手（红炮）') : '红方炮台';
+    const p1Name = gameMode === 'single' ? 'AI 蓝炮' : (gameMode === 'lan_2p' ? (localSide === 1 ? '你（蓝炮）' : '对手（蓝炮）') : '蓝方炮台');
+    document.getElementById('nameP0').textContent = p0Name;
+    document.getElementById('nameP1').textContent = p1Name;
+    document.getElementById('hpP0').textContent = t0.hp + ' HP';
+    document.getElementById('hpP1').textContent = t1.hp + ' HP';
+    document.getElementById('fillP0').style.width = Math.max(0, t0.hp) + '%';
+    document.getElementById('fillP1').style.width = Math.max(0, t1.hp) + '%';
+    document.getElementById('cardP0').classList.toggle('active', outcome < 0 && turn === 0);
+    document.getElementById('cardP1').classList.toggle('active', outcome < 0 && turn === 1);
+
+    const wTxt = wind > 0 ? `东风 → ${wind}` : wind < 0 ? `西风 ← ${-wind}` : '无风 · 0';
+    document.getElementById('windText').textContent = wTxt;
+    const wb = document.getElementById('windBar');
+    const pct = Math.abs(wind) * 5;
+    if (wind >= 0) { wb.style.left = '50%'; wb.style.width = pct + '%'; }
+    else { wb.style.left = (50 - pct) + '%'; wb.style.width = pct + '%'; }
+
+    document.getElementById('eventBanner').textContent = lastEvent;
+    document.getElementById('btnSound').textContent = soundOn ? '声' : '静';
+    document.getElementById('btnUndo').style.display = gameMode === 'lan_2p' ? 'none' : 'inline-flex';
+
+    const tk = activeTank();
+    const ctrl = canControl();
+    document.getElementById('angRange').value = String(Math.round(tk.angle));
+    document.getElementById('powRange').value = String(Math.round(tk.power));
+    document.getElementById('angVal').textContent = Math.round(tk.angle) + '°';
+    document.getElementById('powVal').textContent = Math.round(tk.power) + '%';
+    document.getElementById('fuelLbl').textContent = '移动 ' + Math.round(fuelLeft);
+    document.getElementById('angRange').disabled = !ctrl;
+    document.getElementById('powRange').disabled = !ctrl;
+    document.getElementById('btnFire').disabled = !ctrl;
+    document.getElementById('btnMoveL').disabled = !ctrl || fuelLeft <= 0;
+    document.getElementById('btnMoveR').disabled = !ctrl || fuelLeft <= 0;
+
+    // 同步当前炮台弹药按钮
+    for (let i = 1; i <= 3; i++) {
+      const cnt = tk.ammo[i - 1] || 0;
+      document.getElementById('am' + i).textContent = '×' + cnt;
+    }
+    if (selectedWeapon > 0 && (tk.ammo[selectedWeapon - 1] || 0) <= 0) selectedWeapon = 0;
+    document.querySelectorAll('.w-btn').forEach(btn => {
+      const wId = Number(btn.dataset.w);
+      btn.classList.toggle('active', wId === selectedWeapon);
+      btn.disabled = !ctrl || (wId > 0 && (tk.ammo[wId - 1] || 0) <= 0);
+    });
+
+    const ov = document.getElementById('winOverlay');
+    if (outcome >= 0) {
+      document.getElementById('winTitle').textContent = outcome === 0 ? `${p0Name} 获胜！` : (outcome === 1 ? `${p1Name} 获胜！` : '双方同归于尽');
+      document.getElementById('winSub').textContent = lastEvent;
+      ov.classList.add('show');
+    } else {
+      ov.classList.remove('show');
+    }
+  }
+
+  function fireShot(shooter, angleDeg, powerPct, weaponId, actor) {
+    const tk = shooter === 0 ? t0 : t1;
+    const w = WEAPONS[weaponId] || WEAPONS[0];
+    if (weaponId > 0 && actor !== 'remote') {
+      if ((tk.ammo[weaponId - 1] || 0) <= 0) weaponId = 0;
+      else tk.ammo[weaponId - 1]--;
+    }
+    tk.angle = angleDeg;
+    tk.power = powerPct;
+    const rad = (angleDeg * Math.PI) / 180;
+    const baseY = terrainYAt(tk.x) - 14;
+    const muzzleX = tk.x + Math.cos(rad) * 24;
+    const muzzleY = baseY - Math.sin(rad) * 24;
+    const speed = (220 + powerPct * 5.6) * w.speedMul;
+
+    projectiles = [{
+      x: muzzleX, y: muzzleY,
+      vx: Math.cos(rad) * speed,
+      vy: -Math.sin(rad) * speed,
+      weapon: weaponId,
+      hasSplit: false,
+      trail: []
+    }];
+    activeShotRec = { shooter, startX: tk.x, angle: angleDeg, power: powerPct, weapon: weaponId, wind };
+    shotActor = actor;
+    phase = 'flight';
+    playCannonSound(false);
+    spawnSmoke(muzzleX, muzzleY, '#fff6e0', 9);
+    updateHud();
+  }
+
+  function spawnSmoke(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 25 + Math.random() * 145;
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 35,
+        life: 0.35 + Math.random() * 0.35, maxLife: 0.7,
+        r: 2.5 + Math.random() * 4.5, color
+      });
+    }
+  }
+
+  function carveCraterAndDamage(cx, cy, weaponId) {
+    const w = WEAPONS[weaponId] || WEAPONS[0];
+    const R = w.radius;
+    // 1. 真实圆形弹坑破坏地形
+    for (let i = 0; i < SAMPLES; i++) {
+      const sx = i * STEP_X;
+      const dx = sx - cx;
+      if (Math.abs(dx) < R) {
+        const depth = Math.sqrt(R * R - dx * dx);
+        const craterBottom = Math.min(H - 6, cy + depth * 0.92);
+        if (terrain[i] < craterBottom) {
+          terrain[i] = Math.round(craterBottom);
+        }
+      }
+    }
+
+    // 2. 爆炸范围伤害与击飞特效
+    [t0, t1].forEach((tk, idx) => {
+      const ty = terrainYAt(tk.x) - 10;
+      const dist = Math.hypot(tk.x - cx, ty - cy);
+      if (dist < R + 22) {
+        const factor = Math.max(0.22, 1 - dist / (R + 26));
+        const dmg = Math.round(w.maxDmg * factor);
+        tk.hp = Math.max(0, tk.hp - dmg);
+        popups.push({ x: tk.x, y: ty - 26, text: `-${dmg}`, color: idx === 0 ? '#d9342d' : '#1b66bf', life: 1.1 });
+      }
+    });
+
+    shakeTimer = weaponId === 2 ? 0.32 : 0.18;
+    playCannonSound(true);
+    spawnSmoke(cx, cy, '#ff8f32', 14);
+    spawnSmoke(cx, cy, '#8c6239', 12);
+    spawnSmoke(cx, cy, '#fff0c2', 8);
+  }
+
+  function stepSimulation(dt) {
+    waveTime += dt;
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].y -= 28 * dt;
+      popups[i].life -= dt;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+
+    if (phase === 'ai_aim' && aiPlan) {
+      aiTimer -= dt;
+      t1.angle += (aiPlan.angle - t1.angle) * Math.min(1, dt * 8);
+      t1.power += (aiPlan.power - t1.power) * Math.min(1, dt * 8);
+      if (aiTimer <= 0) {
+        const p = aiPlan; aiPlan = null;
+        fireShot(1, p.angle, p.power, p.weapon, 'ai');
+      }
+      return;
+    }
+
+    if (phase !== 'flight') return;
+
+    const SUB = 4;
+    const sdt = dt / SUB;
+    for (let s = 0; s < SUB; s++) {
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const pr = projectiles[i];
+        const w = WEAPONS[pr.weapon] || WEAPONS[0];
+        pr.vx += wind * WIND_SCALE * w.windMul * sdt;
+        pr.vy += GRAVITY * sdt;
+        pr.x += pr.vx * sdt;
+        pr.y += pr.vy * sdt;
+
+        // 三联散弹在上升转下降顶点自动分裂为三发
+        if (w.split && !pr.hasSplit && pr.vy > -15) {
+          pr.hasSplit = true;
+          [-75, 75].forEach(dvx => {
+            projectiles.push({
+              x: pr.x, y: pr.y, vx: pr.vx + dvx, vy: pr.vy - 25,
+              weapon: pr.weapon, hasSplit: true, trail: []
+            });
+          });
+          spawnSmoke(pr.x, pr.y, '#fff3cf', 7);
+        }
+
+        if (s === 0) {
+          pr.trail.push({ x: pr.x, y: pr.y });
+          if (pr.trail.length > 26) pr.trail.shift();
+        }
+
+        // 出界或落海
+        if (pr.x < -40 || pr.x > W + 40 || pr.y >= WATER_Y) {
+          if (pr.y >= WATER_Y) spawnSmoke(Math.max(20, Math.min(W - 20, pr.x)), WATER_Y, '#d8f2ff', 10);
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        // 直接命中炮台或撞击地形
+        const hitT0 = Math.hypot(pr.x - t0.x, pr.y - (terrainYAt(t0.x) - 10)) < 18;
+        const hitT1 = Math.hypot(pr.x - t1.x, pr.y - (terrainYAt(t1.x) - 10)) < 18;
+        if (hitT0 || hitT1 || (pr.x >= 0 && pr.x <= W && pr.y >= terrainYAt(pr.x))) {
+          carveCraterAndDamage(pr.x, pr.y, pr.weapon);
+          projectiles.splice(i, 1);
+        }
+      }
+    }
+
+    if (projectiles.length === 0) {
+      if (pendingSync) {
+        applyBoardSnapshot(pendingSync, false);
+        pendingSync = null;
+        return;
+      }
+      finalizeTurnAfterFlight();
+    }
+  }
+
+  function finalizeTurnAfterFlight() {
+    // 落海直接判毁
+    if (terrainYAt(t0.x) >= WATER_Y - 2 && t0.hp > 0) {
+      t0.hp = 0;
+      popups.push({ x: t0.x, y: WATER_Y - 30, text: '落海出局!', color: '#d9342d', life: 1.3 });
+    }
+    if (terrainYAt(t1.x) >= WATER_Y - 2 && t1.hp > 0) {
+      t1.hp = 0;
+      popups.push({ x: t1.x, y: WATER_Y - 30, text: '落海出局!', color: '#1b66bf', life: 1.3 });
+    }
+
+    if (t0.hp <= 0 && t1.hp <= 0) {
+      outcome = 2;
+      lastEvent = '惊天对轰！双方炮台同时摧毁，战平！';
+    } else if (t1.hp <= 0) {
+      outcome = 0;
+      lastEvent = '红方炮台彻底摧毁敌阵，取得大胜！';
+    } else if (t0.hp <= 0) {
+      outcome = 1;
+      lastEvent = (gameMode === 'single' ? 'AI 蓝炮' : '蓝方炮台') + ' 击溃红方堡垒获胜！';
+    } else {
+      turn = 1 - turn;
+      round++;
+      // 下一回合变化风向风速
+      wind = Math.max(-10, Math.min(10, Math.round((Math.random() - 0.5) * 18)));
+      fuelLeft = 60;
+      lastEvent = `第 ${round} 回合 · 轮到${turn === 0 ? '红方' : (gameMode === 'single' ? 'AI 蓝炮' : '蓝方')}（${wind > 0 ? '东风→' + wind : wind < 0 ? '西风←' + (-wind) : '无风'}）`;
+    }
+
+    phase = 'aim';
+    updateHud();
+    if (window.LifeHub) {
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+        kind: 'commit',
+        actor: shotActor,
+        payload: JSON.stringify({
+          terrain, t0, t1, turn, wind, outcome,
+          shot: activeShotRec,
+          event: lastEvent
+        })
+      });
+    }
+    maybeScheduleAi();
+  }
+
+  // ---- 智能弹道试算 AI（真实考虑风速与地形遮挡） ----
+  function simulateAimError(angleDeg, powerPct, weaponId) {
+    const w = WEAPONS[weaponId] || WEAPONS[0];
+    const rad = (angleDeg * Math.PI) / 180;
+    let x = t1.x + Math.cos(rad) * 24;
+    let y = terrainYAt(t1.x) - 14 - Math.sin(rad) * 24;
+    let vx = Math.cos(rad) * (220 + powerPct * 5.6) * w.speedMul;
+    let vy = -Math.sin(rad) * (220 + powerPct * 5.6) * w.speedMul;
+    const tx = t0.x, ty = terrainYAt(t0.x) - 10;
+    let bestDist = 9999;
+    const dt = 0.025;
+    for (let step = 0; step < 260; step++) {
+      vx += wind * WIND_SCALE * w.windMul * dt;
+      vy += GRAVITY * dt;
+      x += vx * dt; y += vy * dt;
+      const d = Math.hypot(x - tx, y - ty);
+      if (d < bestDist) bestDist = d;
+      if (x < 0 || x > W || y >= WATER_Y || y >= terrainYAt(x)) break;
+    }
+    return bestDist;
+  }
+
+  function planAiShot() {
+    // 强风优先用穿风弹，残血/地形好选重炮或三联
+    let weapon = 0;
+    if (Math.abs(wind) >= 6 && (t1.ammo[2] || 0) > 0) weapon = 3;
+    else if (t0.hp <= 40 && (t1.ammo[1] || 0) > 0) weapon = 2;
+    else if (round % 3 === 0 && (t1.ammo[0] || 0) > 0) weapon = 1;
+
+    let best = { err: 9999, angle: 132, power: 65, weapon };
+    for (let ang = 104; ang <= 162; ang += 4) {
+      for (let pow = 34; pow <= 96; pow += 4) {
+        const err = simulateAimError(ang, pow, weapon);
+        if (err < best.err) best = { err, angle: ang, power: pow, weapon };
+      }
+    }
+    // 适度拟人微差（越往后越准）
+    const spread = Math.max(1.2, 4.5 - round * 0.45);
+    return {
+      angle: Math.max(96, Math.min(170, best.angle + (Math.random() - 0.5) * spread)),
+      power: Math.max(24, Math.min(98, best.power + (Math.random() - 0.5) * spread)),
+      weapon
+    };
+  }
+
+  function maybeScheduleAi() {
+    if (gameMode === 'single' && outcome < 0 && turn === 1 && phase === 'aim') {
+      aiPlan = planAiShot();
+      phase = 'ai_aim';
+      aiTimer = 0.85;
+      updateHud();
+    }
+  }
+
+  // 统一等比相机变换：确保竖屏/横屏下坦克、圆形弹坑与坡度 100% 真圆不拉伸，竖屏上方多出真实高空
+  function getCameraTransform() {
+    const s = Math.min(canvas.width / W, canvas.height / H);
+    const ox = (canvas.width - W * s) * 0.5;
+    const oy = canvas.height - H * s; // 岛屿与海面始终稳贴画布底部
+    return { s, ox, oy };
+  }
+
+  // ---- 渲染：水彩海岛分层崖壁 + 碧蓝海浪 + 黄铜蒸汽炮台 + 弹道预览 ----
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cam = getCameraTransform();
+    ctx.save();
+    ctx.translate(cam.ox, cam.oy);
+    ctx.scale(cam.s, cam.s);
+
+    if (shakeTimer > 0) {
+      const mag = shakeTimer * 22;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    // 1. 飘动风丝与远景海岛剪影
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 1.6;
+    if (wind !== 0) {
+      for (let i = 0; i < 6; i++) {
+        const sx = ((waveTime * wind * 24 + i * 175) % (W + 120) + (W + 120)) % (W + 120) - 60;
+        const sy = 56 + (i % 3) * 44;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.sign(wind) * (24 + Math.abs(wind) * 3), sy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // 2. 可破坏分层海岛地形（深岩层 + 暖砂岩中层 + 翡翠草皮表层）
+    if (terrain.length === SAMPLES) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let i = 0; i < SAMPLES; i++) ctx.lineTo(i * STEP_X, terrain[i]);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+
+      const rockG = ctx.createLinearGradient(0, 210, 0, H);
+      rockG.addColorStop(0, '#c89b64');
+      rockG.addColorStop(0.45, '#9d6b3f');
+      rockG.addColorStop(1, '#613f24');
+      ctx.fillStyle = rockG;
+      ctx.fill();
+
+      // 砂岩横纹地层细节
+      ctx.clip();
+      ctx.fillStyle = 'rgba(72, 42, 18, 0.14)';
+      for (let sy = 250; sy < H; sy += 26) {
+        ctx.fillRect(0, sy, W, 9);
+      }
+
+      // 顶部茂密青绿草皮边带
+      ctx.beginPath();
+      for (let i = 0; i < SAMPLES; i++) {
+        if (i === 0) ctx.moveTo(0, terrain[0]);
+        else ctx.lineTo(i * STEP_X, terrain[i]);
+      }
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = '#3b8c4a';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#6ec26b';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. 动态海浪水面（横向外延覆盖任意宽屏边距）
+    ctx.save();
+    const seaG = ctx.createLinearGradient(0, WATER_Y - 4, 0, H);
+    seaG.addColorStop(0, 'rgba(34, 134, 178, 0.86)');
+    seaG.addColorStop(1, 'rgba(18, 76, 114, 0.96)');
+    ctx.fillStyle = seaG;
+    ctx.beginPath();
+    ctx.moveTo(-400, H + 60);
+    for (let x = -400; x <= W + 400; x += 24) {
+      const wy = WATER_Y + Math.sin(x * 0.028 + waveTime * 2.6) * 3.2;
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(W + 400, H + 60);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(235, 250, 255, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = -400; x <= W + 400; x += 24) {
+      const wy = WATER_Y + Math.sin(x * 0.028 + waveTime * 2.6) * 3.2;
+      if (x === -400) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 4. 双方黄铜珐琅蒸汽炮台
+    if (t0.hp > 0) drawTank(t0, '#d93a34', '#8c1a16', turn === 0 && outcome < 0);
+    if (t1.hp > 0) drawTank(t1, '#2474cc', '#12437d', turn === 1 && outcome < 0);
+
+    // 5. 当前出炮方的初段瞄准虚线（只给近段引导，保留读风乐趣）
+    if (phase === 'aim' && canControl()) {
+      const tk = activeTank();
+      const rad = (tk.angle * Math.PI) / 180;
+      const sx = tk.x + Math.cos(rad) * 24;
+      const sy = terrainYAt(tk.x) - 14 - Math.sin(rad) * 24;
+      const w = WEAPONS[selectedWeapon] || WEAPONS[0];
+      const spd = (220 + tk.power * 5.6) * w.speedMul;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 252, 240, 0.85)';
+      for (let i = 1; i <= 7; i++) {
+        const tt = i * 0.055;
+        const px = sx + Math.cos(rad) * spd * tt + 0.5 * wind * WIND_SCALE * w.windMul * tt * tt;
+        const py = sy - Math.sin(rad) * spd * tt + 0.5 * GRAVITY * tt * tt;
+        ctx.beginPath(); ctx.arc(px, py, 3.2 - i * 0.25, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 6. 飞行炮弹与烟雾拖尾
+    projectiles.forEach(pr => {
+      pr.trail.forEach((pt, idx) => {
+        const a = ((idx + 1) / pr.trail.length) * 0.42;
+        ctx.fillStyle = `rgba(255, 248, 234, ${a})`;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 2 + (idx / pr.trail.length) * 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.fillStyle = pr.weapon === 3 ? '#3bd6f5' : pr.weapon === 2 ? '#e04224' : '#26211c';
+      ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.weapon === 2 ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff5dc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    // 7. 粒子与伤害飘字
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    popups.forEach(pp => {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, pp.life * 1.4);
+      ctx.font = '900 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(pp.text, pp.x, pp.y);
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, pp.x, pp.y);
+      ctx.restore();
+    });
+
+    ctx.restore();
+  }
+
+  function drawTank(tk, mainCol, darkCol, isTurn) {
+    const x = tk.x;
+    const y = terrainYAt(x);
+    const rad = (tk.angle * Math.PI) / 180;
+
+    ctx.save();
+    // 接地投影
+    ctx.fillStyle = 'rgba(24, 18, 10, 0.32)';
+    ctx.beginPath(); ctx.ellipse(x, y + 1, 20, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 炮管（带黄铜炮口环）
+    ctx.save();
+    ctx.translate(x, y - 14);
+    ctx.rotate(-rad);
+    ctx.fillStyle = '#3b332b';
+    ctx.fillRect(0, -3.5, 24, 7);
+    ctx.fillStyle = '#d9a441';
+    ctx.fillRect(19, -4.5, 5, 9);
+    ctx.restore();
+
+    // 装甲圆穹顶
+    ctx.fillStyle = mainCol;
+    ctx.beginPath(); ctx.arc(x, y - 12, 11, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = darkCol; ctx.lineWidth = 1.6; ctx.stroke();
+
+    // 履带车体
+    ctx.fillStyle = darkCol;
+    ctx.beginPath(); ctx.roundRect(x - 18, y - 12, 36, 11, 5); ctx.fill();
+    ctx.fillStyle = '#2d251d';
+    ctx.beginPath(); ctx.roundRect(x - 16, y - 6, 32, 7, 3.5); ctx.fill();
+    // 黄铜负重轮
+    ctx.fillStyle = '#d9a441';
+    [-10, 0, 10].forEach(wx => {
+      ctx.beginPath(); ctx.arc(x + wx, y - 2.5, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 当前行动三角浮标
+    if (isTurn) {
+      const bob = Math.sin(waveTime * 5) * 3;
+      ctx.fillStyle = '#f5c242';
+      ctx.strokeStyle = '#5c3c04';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 34 + bob);
+      ctx.lineTo(x - 6, y - 43 + bob);
+      ctx.lineTo(x + 6, y - 43 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---- 天空直拖瞄准 + 仪表按钮事件 ----
+  function updateAimFromPointer(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const dprX = canvas.width / Math.max(1, rect.width);
+    const dprY = canvas.height / Math.max(1, rect.height);
+    const cam = getCameraTransform();
+    const px = ((ev.clientX - rect.left) * dprX - cam.ox) / cam.s;
+    const py = ((ev.clientY - rect.top) * dprY - cam.oy) / cam.s;
+    const tk = activeTank();
+    const dx = px - tk.x;
+    const dy = (terrainYAt(tk.x) - 14) - py;
+    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    deg = Math.max(8, Math.min(172, deg));
+    const dist = Math.hypot(dx, dy);
+    const pow = Math.max(18, Math.min(100, dist / 2.6));
+    tk.angle = deg;
+    tk.power = pow;
+    updateHud();
+  }
+
+  canvas.addEventListener('pointerdown', (ev) => {
+    if (!canControl()) return;
+    ev.preventDefault();
+    ensureAudio();
+    canvas.setPointerCapture(ev.pointerId);
+    draggingSky = true;
+    updateAimFromPointer(ev);
+  });
+  canvas.addEventListener('pointermove', (ev) => {
+    if (!draggingSky) return;
+    ev.preventDefault();
+    updateAimFromPointer(ev);
+  });
+  function stopSky() { draggingSky = false; }
+  canvas.addEventListener('pointerup', stopSky);
+  canvas.addEventListener('pointercancel', stopSky);
+
+  document.getElementById('angRange').oninput = (e) => {
+    if (!canControl()) return;
+    activeTank().angle = Number(e.target.value);
+    updateHud();
+  };
+  document.getElementById('powRange').oninput = (e) => {
+    if (!canControl()) return;
+    activeTank().power = Number(e.target.value);
+    updateHud();
+  };
+
+  function nudgeTank(dir) {
+    if (!canControl() || fuelLeft <= 0) return;
+    const tk = activeTank();
+    const nx = Math.max(52, Math.min(W - 52, tk.x + dir * 14));
+    // 禁止爬上垂直悬崖或走入深海
+    if (terrainYAt(nx) < WATER_Y - 10 && Math.abs(terrainYAt(nx) - terrainYAt(tk.x)) < 26) {
+      tk.x = nx;
+      fuelLeft = Math.max(0, fuelLeft - 12);
+      updateHud();
+    }
+  }
+  document.getElementById('btnMoveL').onclick = () => nudgeTank(-1);
+  document.getElementById('btnMoveR').onclick = () => nudgeTank(1);
+
+  document.querySelectorAll('.w-btn').forEach(btn => {
+    btn.onclick = () => {
+      if (!canControl()) return;
+      selectedWeapon = Number(btn.dataset.w);
+      updateHud();
+    };
+  });
+
+  document.getElementById('btnFire').onclick = () => {
+    if (!canControl()) return;
+    ensureAudio();
+    const tk = activeTank();
+    fireShot(turn, tk.angle, tk.power, selectedWeapon, 'human');
+  };
+
+  function applyBoardSnapshot(b, animateRemote) {
+    if (!b || !Array.isArray(b.terrain) || b.terrain.length !== SAMPLES) return;
+    if (animateRemote && b.lastShot && terrain.length === SAMPLES && phase === 'aim') {
+      pendingSync = b;
+      const sh = b.lastShot;
+      const tk = sh.shooter === 0 ? t0 : t1;
+      tk.x = sh.startX;
+      wind = sh.wind;
+      fireShot(sh.shooter, sh.angle, sh.power, sh.weapon, 'remote');
+      return;
+    }
+    terrain = b.terrain.slice();
+    t0 = { ...b.t0, ammo: (b.t0.ammo || [3, 2, 2]).slice() };
+    t1 = { ...b.t1, ammo: (b.t1.ammo || [3, 2, 2]).slice() };
+    turn = b.turn || 0;
+    wind = b.wind || 0;
+    round = b.round || 1;
+    outcome = typeof b.outcome === 'number' ? b.outcome : -1;
+    lastEvent = b.lastEvent || lastEvent;
+    fuelLeft = 60;
+    phase = 'aim';
+    updateHud();
+    maybeScheduleAi();
+  }
+
+  function renderHostData(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.artilleryState) return;
+    try {
+      if (data.fieldValues.artilleryMode) gameMode = data.fieldValues.artilleryMode;
+      if (data.fieldValues.artilleryLocalSide) localSide = Number(data.fieldValues.artilleryLocalSide) || 0;
+      const b = JSON.parse(data.fieldValues.artilleryState);
+      if (b.revision === lastRevision && terrain.length === SAMPLES) return;
+      const isRemote = gameMode === 'lan_2p' && lastRevision >= 0 && b.revision > lastRevision && b.turn === localSide;
+      lastRevision = b.revision;
+      applyBoardSnapshot(b, isRemote);
+    } catch (_) {}
+  }
+
+  document.getElementById('btnSound').onclick = () => { soundOn = !soundOn; updateHud(); };
+  document.getElementById('btnUndo').onclick = () => {
+    if (phase === 'flight') return;
+    if (window.LifeHub) window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  };
+  function doRestart() {
+    if (window.LifeHub) {
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+    } else {
+      terrain = buildDefaultTerrain();
+      t0 = { x: 168, hp: 100, angle: 46, power: 62, ammo: [3, 2, 2] };
+      t1 = { x: 792, hp: 100, angle: 134, power: 62, ammo: [3, 2, 2] };
+      turn = 0; wind = 3; round = 1; outcome = -1; fuelLeft = 60; phase = 'aim';
+      updateHud();
+    }
+  }
+  document.getElementById('btnRestart').onclick = doRestart;
+  document.getElementById('btnRematch').onclick = doRestart;
+
+  let lastTs = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.032, (now - lastTs) / 1000);
+    lastTs = now;
+    stepSimulation(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('lifehub:data', (e) => renderHostData(e.detail));
+  terrain = buildDefaultTerrain();
+  resizeCanvas();
+  updateHud();
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderHostData);
+    renderHostData(window.LifeHub.getData());
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

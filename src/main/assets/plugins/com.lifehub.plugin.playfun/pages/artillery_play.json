@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "pageId": "artillery_play",
+  "title": "风向炮台",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "artillery"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/artillery/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

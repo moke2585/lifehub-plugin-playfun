@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "pageId": "glazetile_play",
+  "title": "琉璃花砖",
+  "immersive": true,
+  "topBarActions": [
+    {
+      "icon": "settings",
+      "contentDescription": "对局设置",
+      "action": {
+        "type": "navigate",
+        "pageId": "board_options",
+        "params": {
+          "gameId": "glazetile"
+        }
+      }
+    },
+    {
+      "icon": "chart",
+      "contentDescription": "历史记录",
+      "action": {
+        "type": "navigate",
+        "pageId": "history"
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "type": "webStage",
+      "entryAsset": "web/glazetile/index.html",
+      "sourceId": "play_state",
+      "fullScreen": true
+    }
+  ]
+}

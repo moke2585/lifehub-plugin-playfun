@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>琉璃花砖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    background:
+      linear-gradient(180deg, rgba(246, 242, 232, 0.25) 0%, rgba(212, 198, 174, 0.30) 100%),
+      url("https://plugin.lifehub.local/art/textures/azul_plaster.webp") center/cover no-repeat,
+      #ece5d6;
+    color: #26231e;
+  }
+
+  .app {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 8px 10px 10px;
+    gap: 6px;
+  }
+
+  /* 顶栏（避让宿主右上角胶囊） */
+  .topbar {
+    width: 100%; max-width: 980px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding-right: 132px; min-height: 36px; gap: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .brand-tile {
+    width: 26px; height: 26px; border-radius: 6px; flex-shrink: 0;
+    background: linear-gradient(145deg, #2166b8 0%, #144380 100%);
+    border: 1.5px solid #9ec4ee;
+    box-shadow: 0 2px 5px rgba(24, 52, 92, 0.32), inset 0 1px 0 rgba(255,255,255,0.45);
+    display: flex; align-items: center; justify-content: center; color: #f6fbff;
+  }
+  .title { font-size: 16px; font-weight: 900; letter-spacing: 0.8px; color: #1f2e42; white-space: nowrap; }
+
+  .top-btns { display: flex; align-items: center; gap: 5px; }
+  .pill-btn {
+    appearance: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 5px 9px; min-height: 30px;
+    border-radius: 8px;
+    border: 1.5px solid #b5a68e;
+    background: linear-gradient(180deg, #ffffff 0%, #efe8da 100%);
+    color: #2b241b;
+    font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 2px 0 #a3937a, inset 0 1px 0 rgba(255,255,255,0.92);
+  }
+  .pill-btn:active { transform: translateY(1px); }
+
+  /* 记分与回合提示条 */
+  .status-bar {
+    width: 100%; max-width: 980px;
+    display: grid; grid-template-columns: auto 1fr auto;
+    align-items: center; gap: 8px;
+    padding: 5px 10px; border-radius: 11px;
+    background: rgba(255, 252, 245, 0.92);
+    border: 1.5px solid #c9bba4;
+    box-shadow: 0 2px 8px rgba(56, 44, 28, 0.10);
+  }
+  .score-tag {
+    display: flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 99px;
+    font-size: 12px; font-weight: 900;
+    border: 1.5px solid #c2b6a2; background: #f3ede0; color: #362d22;
+    white-space: nowrap;
+  }
+  .score-tag.active {
+    background: #1a57a0; color: #ffffff; border-color: #103c73;
+  }
+  .score-tag.p1.active {
+    background: #b53629; color: #ffffff; border-color: #7d1f16;
+  }
+  .round-msg {
+    font-size: 11.5px; font-weight: 800; color: #3b3126;
+    text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 工坊圆盘区 + 中央池 */
+  .market-section {
+    width: 100%; max-width: 980px;
+    display: flex; flex-direction: column; gap: 6px;
+    flex-shrink: 0;
+  }
+  .factories-row {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .factory-disc {
+    background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #ede3d0 74%, #dcd0b8 100%);
+    border: 2px solid #c4b399;
+    border-bottom: 4px solid #a8967a;
+    border-radius: 18px;
+    padding: 6px;
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    justify-items: center; align-items: center;
+    min-height: 76px;
+    box-shadow: 0 4px 10px rgba(68, 52, 30, 0.14), inset 0 1px 0 rgba(255,255,255,0.92);
+    transition: border-color 0.14s, transform 0.12s;
+  }
+  .factory-disc.selected-src {
+    border-color: #1a57a0;
+    box-shadow: 0 0 0 2px rgba(26, 87, 160, 0.35), 0 6px 14px rgba(26, 87, 160, 0.22);
+  }
+  .factory-disc.empty { opacity: 0.42; }
+
+  .center-pool {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 6px 10px; min-height: 44px;
+    border-radius: 12px;
+    background: rgba(246, 239, 224, 0.88);
+    border: 1.5px dashed #b3a084;
+  }
+  .center-label {
+    font-size: 11px; font-weight: 900; color: #544533; margin-right: 2px; white-space: nowrap;
+  }
+
+  /* 烤釉立体瓷砖 */
+  .tile {
+    width: 30px; height: 30px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative;
+    border: 1.5px solid rgba(255,255,255,0.72);
+    border-bottom: 3px solid rgba(0,0,0,0.32);
+    box-shadow: 0 2px 5px rgba(32, 24, 14, 0.28), inset 0 1.5px 1px rgba(255,255,255,0.45);
+    transition: transform 0.12s, box-shadow 0.12s;
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+  .tile svg { width: 17px; height: 17px; display: block; opacity: 0.92; }
+  .tile.picked {
+    transform: translateY(-4px) scale(1.1);
+    box-shadow: 0 0 0 2.5px #d4961a, 0 6px 12px rgba(124, 82, 10, 0.36);
+    z-index: 2;
+  }
+  .tile.c0 { background: linear-gradient(145deg, #256ec2 0%, #144785 100%); }
+  .tile.c1 { background: linear-gradient(145deg, #c9860e 0%, #8f5904 100%); }
+  .tile.c2 { background: linear-gradient(145deg, #cc372d 0%, #8f1d16 100%); }
+  .tile.c3 { background: linear-gradient(145deg, #3a4654 0%, #1f2630 100%); }
+  .tile.c4 { background: linear-gradient(145deg, #16827c 0%, #0b5752 100%); }
+  .tile.first-tok {
+    background: linear-gradient(145deg, #1b4f91 0%, #103566 100%);
+    color: #ffffff; border-color: #d8e8fa; border-bottom-color: #092040;
+    font-size: 12px; font-weight: 900; cursor: default;
+  }
+
+  /* 双方花砖工作台（自适应横排或竖排） */
+  .boards-area {
+    flex: 1; width: 100%; max-width: 980px; min-height: 0;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .player-board {
+    background: linear-gradient(180deg, rgba(255, 253, 248, 0.96) 0%, rgba(242, 234, 218, 0.96) 100%);
+    border: 2px solid #c5b49a;
+    border-bottom: 5px solid #a8967a;
+    border-radius: 16px;
+    padding: 8px 10px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    gap: 6px;
+    box-shadow: 0 8px 18px rgba(58, 44, 24, 0.14);
+    min-width: 0; min-height: 0;
+  }
+  .player-board.active-board {
+    border-color: #1b5ca8;
+    box-shadow: 0 0 0 2px rgba(27, 92, 168, 0.22), 0 10px 22px rgba(27, 92, 168, 0.16);
+  }
+  .player-board.p1.active-board {
+    border-color: #b53629;
+    box-shadow: 0 0 0 2px rgba(181, 54, 41, 0.22), 0 10px 22px rgba(181, 54, 41, 0.16);
+  }
+  .pb-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; font-weight: 900; color: #2b2319;
+  }
+  .pb-score {
+    padding: 2px 9px; border-radius: 99px;
+    background: #233245; color: #ffffff; font-variant-numeric: tabular-nums;
+  }
+
+  .pb-grid {
+    flex: 1; display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; gap: 6px; min-height: 0;
+  }
+  .pattern-col, .wall-col {
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .pattern-row {
+    display: flex; justify-content: flex-end; align-items: center; gap: 4px;
+    padding: 3px 5px; border-radius: 8px;
+    border: 1.5px solid transparent;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .pattern-row.targetable {
+    background: rgba(235, 186, 58, 0.24);
+    border-color: #c28612;
+    cursor: pointer;
+  }
+  .wall-row {
+    display: flex; justify-content: flex-start; align-items: center; gap: 4px;
+    padding: 3px 2px;
+  }
+  .arrow-col {
+    display: flex; flex-direction: column; gap: 5px; align-items: center;
+    color: #4a3c2c; font-size: 14px; font-weight: 900;
+  }
+  .arrow-step { height: 42px; display: flex; align-items: center; padding: 0 3px; }
+
+  .slot {
+    width: 36px; height: 36px; border-radius: 7px;
+    border: 1.5px solid #cabba4;
+    background: rgba(226, 215, 194, 0.52);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; flex-shrink: 0;
+  }
+  .slot .tile { width: 34px; height: 34px; cursor: default; }
+  .slot .tile svg { width: 19px; height: 19px; }
+  /* 墙面预设淡色提示底纹 */
+  .slot.ghost-0 { background: rgba(37, 110, 194, 0.16); border-color: rgba(37, 110, 194, 0.35); }
+  .slot.ghost-1 { background: rgba(201, 134, 14, 0.18); border-color: rgba(201, 134, 14, 0.38); }
+  .slot.ghost-2 { background: rgba(204, 55, 45, 0.16); border-color: rgba(204, 55, 45, 0.35); }
+  .slot.ghost-3 { background: rgba(58, 70, 84, 0.16); border-color: rgba(58, 70, 84, 0.35); }
+  .slot.ghost-4 { background: rgba(22, 130, 124, 0.16); border-color: rgba(22, 130, 124, 0.35); }
+
+  /* 地板扣分行 */
+  .floor-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 4px 6px; border-radius: 9px;
+    background: rgba(224, 212, 192, 0.56);
+    border: 1.5px solid #c9b99e;
+  }
+  .floor-bar.targetable {
+    background: rgba(204, 55, 45, 0.16);
+    border-color: #b83028; cursor: pointer;
+  }
+  .floor-slots { display: flex; gap: 4px; align-items: center; }
+  .f-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+  }
+  .f-pen { font-size: 10px; font-weight: 900; color: #5e1914; line-height: 1.2; padding: 0 2px; }
+  .f-box {
+    width: 24px; height: 24px; border-radius: 5px;
+    border: 1.5px dashed #b09e82; background: rgba(255,252,245,0.65);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .f-box .tile { width: 22px; height: 22px; font-size: 10px; }
+  .f-box .tile svg { width: 12px; height: 12px; }
+  .floor-cap { font-size: 10.5px; font-weight: 800; color: #5c4b36; white-space: nowrap; }
+
+  /* 弹窗 */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 30;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(28, 22, 16, 0.68); padding: 18px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 340px;
+    background: linear-gradient(180deg, #fffdf8 0%, #efe6d4 100%);
+    color: #262018; border: 2px solid #b5a387; border-bottom: 6px solid #8c7b62;
+    border-radius: 16px; padding: 20px 18px 16px; text-align: center;
+    box-shadow: 0 20px 44px rgba(0,0,0,0.45);
+  }
+  .modal-title { font-size: 20px; font-weight: 900; margin-bottom: 8px; }
+  .modal-desc { font-size: 13px; font-weight: 700; color: #4d4030; line-height: 1.55; margin-bottom: 14px; text-align: left; }
+  .modal-btn {
+    width: 100%; padding: 10px 16px; border-radius: 10px;
+    border: 1.5px solid #134480;
+    background: linear-gradient(180deg, #256ec2 0%, #174f94 100%);
+    color: #ffffff; font-size: 14.5px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 3px 0 #0e3363;
+  }
+
+  @media (max-width: 920px) {
+    .boards-area { grid-template-columns: 1fr; gap: 8px; overflow-y: auto; }
+  }
+
+  @media (max-width: 720px) {
+    .app { padding: 6px 8px 8px; gap: 5px; }
+    .status-bar { grid-template-columns: auto auto; gap: 4px; padding: 4px 8px; }
+    .round-msg { grid-column: 1 / -1; order: 3; font-size: 11px; }
+    .factories-row { gap: 4px; }
+    .factory-disc { padding: 4px; min-height: 58px; border-radius: 12px; gap: 3px; }
+    .tile { width: 23px; height: 23px; border-radius: 5px; }
+    .tile svg { width: 13px; height: 13px; }
+    .boards-area { grid-template-columns: 1fr; gap: 6px; overflow-y: auto; }
+    .player-board { padding: 6px 8px; gap: 4px; }
+    .slot { width: 23px; height: 23px; border-radius: 5px; }
+    .slot .tile { width: 21px; height: 21px; }
+    .slot .tile svg { width: 12px; height: 12px; }
+    .arrow-step { height: 29px; }
+    .f-box { width: 21px; height: 21px; }
+    .f-box .tile { width: 19px; height: 19px; }
+    .pattern-row { gap: 3px; padding: 2px 3px; }
+    .wall-row { gap: 3px; padding: 2px 1px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-tile" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 3 21 12 12 21 3 12 12 3z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+        </svg>
+      </div>
+      <div class="title">琉璃花砖</div>
+    </div>
+    <div class="top-btns">
+      <button class="pill-btn" id="btnGuide">计分</button>
+      <button class="pill-btn" id="btnUndo">撤销</button>
+      <button class="pill-btn" id="btnRestart">新局</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="score-tag active" id="tagP0"><span id="nameP0">玩家 1</span><span id="scP0">0</span></div>
+    <div class="round-msg" id="roundMsg">第 1 轮：先点工坊里的一种花砖，再点右侧备砖行</div>
+    <div class="score-tag p1" id="tagP1"><span id="nameP1">AI 对手</span><span id="scP1">0</span></div>
+  </div>
+
+  <div class="market-section">
+    <div class="factories-row" id="factoriesRow"></div>
+    <div class="center-pool" id="centerPool"></div>
+  </div>
+
+  <div class="boards-area" id="boardsArea"></div>
+</div>
+
+<div class="modal-mask" id="guideModal">
+  <div class="modal-card">
+    <div class="modal-title">琉璃花砖 · 计分规则</div>
+    <div class="modal-desc">
+      1. 每回合从任一工坊圆盘或中央池拿走<strong>同色全部花砖</strong>，放入右侧 1–5 号备砖行之一。<br>
+      2. 备砖行装满后在每轮结束自动贴上 5×5 花砖墙：单块 +1 分，与已有花砖横/纵相连按连片总数计分。<br>
+      3. 多余放不下的花砖落入地板区按 -1/-2/-3 扣分；首取中央池获下轮先手但占 1 格地板。<br>
+      4. 任一方贴满 1 条完整横行触发终局：<strong>每横行 +2、每纵列 +7、同色集齐 5 块 +10</strong>。
+    </div>
+    <button class="modal-btn" id="btnCloseGuide">知道了</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="winModal">
+  <div class="modal-card">
+    <div class="modal-title" id="winTitle">玩家 1 获胜！</div>
+    <div class="modal-desc" id="winDesc" style="text-align:center;">终局结算完成</div>
+    <button class="modal-btn" id="btnRematch">再来一局</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const MOTIFS = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 21 12 12 21 3 12 12 3z"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.4L21 9l-5 4.4 1.5 6.6L12 16.5 6.5 20 8 13.4 3 9l6.4-.6L12 2z"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/><path d="M12 5v14M5 12h14"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h6v6H5V5zm8 0h6v6h-6V5zM5 13h6v6H5v-6zm8 0h6v6h-6v-6z"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3c4 4 7 6.5 7 10a7 7 0 1 1-14 0c0-3.5 3-6 7-10z"/></svg>'
+  ];
+  const PENALTIES = [-1, -1, -2, -2, -2, -3, -3];
+
+  let gameMode = 'single';
+  let localSide = 0;
+  let picked = null; // { source: 0..4 | -1, color: 0..4 }
+
+  // 默认离线演示局面
+  let board = {
+    round: 1,
+    factories: [[0, 0, 2, 4], [1, 1, 3, 0], [2, 2, 4, 1], [3, 4, 4, 0], [1, 2, 3, 3]],
+    center: [-1],
+    p0: { score: 0, patternColors: [-1, 0, -1, -1, -1], patternCounts: [0, 1, 0, 0, 0], wall: '#........................', floor: [] },
+    p1: { score: 0, patternColors: [2, -1, -1, -1, -1], patternCounts: [1, 0, 0, 0, 0], wall: '.........................', floor: [] },
+    turn: 0, outcome: -1, revision: 0,
+    lastEvent: '第 1 轮：先点选工坊圆盘里的任意一种花砖，再点己方备砖行'
+  };
+
+  function wallColFor(row, color) { return (row + color) % 5; }
+  function wallColorAt(row, col) { return (col - row + 5) % 5; }
+
+  function canInteract() {
+    if (board.outcome >= 0) return false;
+    if (gameMode === 'single') return board.turn === 0;
+    if (gameMode === 'lan_2p') return board.turn === localSide;
+    return true;
+  }
+
+  function canPlace(pb, color, row) {
+    if (row === -1) return true;
+    const col = wallColFor(row, color);
+    if (pb.wall.charAt(row * 5 + col) === '#') return false;
+    if (pb.patternCounts[row] >= row + 1) return false;
+    return pb.patternColors[row] === -1 || pb.patternColors[row] === color;
+  }
+
+  function tileHtml(color, extraCls, attrs) {
+    if (color === -1) {
+      return `<div class="tile first-tok ${extraCls || ''}" ${attrs || ''}>先</div>`;
+    }
+    return `<div class="tile c${color} ${extraCls || ''}" ${attrs || ''}>${MOTIFS[color] || ''}</div>`;
+  }
+
+  function sendTake(source, color, row) {
+    picked = null;
+    if (window.LifeHub) {
+      window.LifeHub.callAction('com.lifehub.plugin.playfun.play_tap', {
+        kind: 'take', source: String(source), color: String(color), row: String(row)
+      });
+    }
+  }
+
+  function renderPlayerBoard(side, label) {
+    const pb = side === 0 ? board.p0 : board.p1;
+    const isMyTurnBoard = canInteract() && board.turn === side;
+    const showTargets = isMyTurnBoard && picked !== null;
+
+    let patHtml = '';
+    let arrHtml = '';
+    let wallHtml = '';
+
+    for (let r = 0; r < 5; r++) {
+      const cap = r + 1;
+      const legal = showTargets && canPlace(pb, picked.color, r);
+      let rowSlots = '';
+      for (let k = 0; k < cap; k++) {
+        const filled = k >= cap - pb.patternCounts[r];
+        rowSlots += `<div class="slot">${filled ? tileHtml(pb.patternColors[r]) : ''}</div>`;
+      }
+      patHtml += `<div class="pattern-row ${legal ? 'targetable' : ''}" data-side="${side}" data-row="${r}">${rowSlots}</div>`;
+      arrHtml += `<div class="arrow-step">›</div>`;
+
+      let wSlots = '';
+      for (let c = 0; c < 5; c++) {
+        const colColor = wallColorAt(r, c);
+        const placed = pb.wall.charAt(r * 5 + c) === '#';
+        wSlots += `<div class="slot ghost-${colColor}">${placed ? tileHtml(colColor) : ''}</div>`;
+      }
+      wallHtml += `<div class="wall-row">${wSlots}</div>`;
+    }
+
+    let floorHtml = '';
+    for (let i = 0; i < 7; i++) {
+      const t = i < pb.floor.length ? pb.floor[i] : null;
+      floorHtml += `
+        <div class="f-cell">
+          <span class="f-pen">${PENALTIES[i]}</span>
+          <div class="f-box">${t !== null ? tileHtml(t) : ''}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="player-board ${side === 1 ? 'p1' : ''} ${board.outcome < 0 && board.turn === side ? 'active-board' : ''}">
+        <div class="pb-head">
+          <span>${label}</span>
+          <span class="pb-score">${pb.score} 分</span>
+        </div>
+        <div class="pb-grid">
+          <div class="pattern-col">${patHtml}</div>
+          <div class="arrow-col">${arrHtml}</div>
+          <div class="wall-col">${wallHtml}</div>
+        </div>
+        <div class="floor-bar ${showTargets ? 'targetable' : ''}" data-side="${side}" data-row="-1">
+          <span class="floor-cap">地板扣分</span>
+          <div class="floor-slots">${floorHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const p0Label = gameMode === 'lan_2p' ? (localSide === 0 ? '你（先手）' : '对手（先手）') : '玩家 1';
+    const p1Label = gameMode === 'single' ? 'AI 对手' : (gameMode === 'lan_2p' ? (localSide === 1 ? '你（后手）' : '对手（后手）') : '玩家 2');
+
+    document.getElementById('nameP0').textContent = p0Label;
+    document.getElementById('nameP1').textContent = p1Label;
+    document.getElementById('scP0').textContent = String(board.p0.score);
+    document.getElementById('scP1').textContent = String(board.p1.score);
+    document.getElementById('tagP0').classList.toggle('active', board.outcome < 0 && board.turn === 0);
+    document.getElementById('tagP1').classList.toggle('active', board.outcome < 0 && board.turn === 1);
+    document.getElementById('roundMsg').textContent = board.lastEvent || `第 ${board.round} 轮`;
+    document.getElementById('btnUndo').style.display = gameMode === 'lan_2p' ? 'none' : 'inline-flex';
+
+    // 工坊圆盘
+    const fRow = document.getElementById('factoriesRow');
+    let fHtml = '';
+    for (let i = 0; i < 5; i++) {
+      const pile = board.factories[i] || [];
+      const isSrc = picked && picked.source === i;
+      const tiles = pile.map(c => tileHtml(c, isSrc && picked.color === c ? 'picked' : '', `data-src="${i}" data-col="${c}"`)).join('');
+      fHtml += `<div class="factory-disc ${pile.length === 0 ? 'empty' : ''} ${isSrc ? 'selected-src' : ''}">${tiles}</div>`;
+    }
+    fRow.innerHTML = fHtml;
+
+    // 中央池
+    const cPool = document.getElementById('centerPool');
+    const isCenterSrc = picked && picked.source === -1;
+    const cTiles = (board.center || []).map(c =>
+      tileHtml(c, isCenterSrc && picked.color === c && c >= 0 ? 'picked' : '', c >= 0 ? `data-src="-1" data-col="${c}"` : '')
+    ).join('');
+    cPool.innerHTML = `<span class="center-label">中央池</span>${cTiles || '<span style="font-size:11px;color:#73624c;font-weight:700;">暂无余砖</span>'}`;
+
+    document.querySelectorAll('.market-section .tile[data-src]').forEach(el => {
+      el.onclick = () => {
+        if (!canInteract()) return;
+        const src = Number(el.dataset.src);
+        const col = Number(el.dataset.col);
+        if (picked && picked.source === src && picked.color === col) {
+          picked = null;
+        } else {
+          picked = { source: src, color: col };
+        }
+        render();
+      };
+    });
+
+    // 双方工作台（单人/联机把己方放在前位）
+    const area = document.getElementById('boardsArea');
+    const firstSide = (gameMode === 'lan_2p' && localSide === 1) ? 1 : 0;
+    const secondSide = 1 - firstSide;
+    area.innerHTML =
+      renderPlayerBoard(firstSide, firstSide === 0 ? p0Label : p1Label) +
+      renderPlayerBoard(secondSide, secondSide === 0 ? p0Label : p1Label);
+
+    area.querySelectorAll('.targetable').forEach(el => {
+      el.onclick = () => {
+        if (!picked) return;
+        const row = Number(el.dataset.row);
+        sendTake(picked.source, picked.color, row);
+      };
+    });
+
+    const wm = document.getElementById('winModal');
+    if (board.outcome >= 0) {
+      document.getElementById('winTitle').textContent = board.outcome === 0 ? `${p0Label} 获胜！` : (board.outcome === 1 ? `${p1Label} 获胜！` : '双方战平');
+      document.getElementById('winDesc').textContent = board.lastEvent;
+      wm.classList.add('show');
+    } else {
+      wm.classList.remove('show');
+    }
+  }
+
+  function renderHostData(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.glazetileState) return;
+    try {
+      if (data.fieldValues.glazetileMode) gameMode = data.fieldValues.glazetileMode;
+      if (data.fieldValues.glazetileLocalSide) localSide = Number(data.fieldValues.glazetileLocalSide) || 0;
+      board = JSON.parse(data.fieldValues.glazetileState);
+      picked = null;
+      render();
+    } catch (_) {}
+  }
+
+  document.getElementById('btnGuide').onclick = () => document.getElementById('guideModal').classList.add('show');
+  document.getElementById('btnCloseGuide').onclick = () => document.getElementById('guideModal').classList.remove('show');
+  document.getElementById('btnUndo').onclick = () => {
+    if (window.LifeHub) window.LifeHub.callAction('com.lifehub.plugin.playfun.play_undo', {});
+  };
+  function doRestart() {
+    picked = null;
+    if (window.LifeHub) window.LifeHub.callAction('com.lifehub.plugin.playfun.play_restart', {});
+  }
+  document.getElementById('btnRestart').onclick = doRestart;
+  document.getElementById('btnRematch').onclick = doRestart;
+
+  window.addEventListener('lifehub:data', (e) => renderHostData(e.detail));
+  if (window.LifeHub) {
+    window.LifeHub.onData(renderHostData);
+    renderHostData(window.LifeHub.getData());
+  }
+  render();
+})();
+</script>
+</body>
+</html>
