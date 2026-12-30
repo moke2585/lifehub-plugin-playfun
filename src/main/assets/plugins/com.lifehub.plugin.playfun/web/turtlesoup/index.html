@@ -1,0 +1,1781 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>深夜海龟汤</title>
+<style>
+  :root {
+    --wood-deep: #241812;
+    --wood-mid: #332219;
+    --wood-border: rgba(235, 206, 165, 0.22);
+    --paper-base: #f8f2e6;
+    --paper-soft: #f2e8d6;
+    --paper-line: rgba(112, 85, 58, 0.20);
+    --ink: #241a13;
+    --ink-soft: #54463a;
+    --ink-muted: #665749;
+    --cream: #faf2e3;
+    --cream-soft: #e2d2ba;
+    --accent: #9c3d28;
+    --accent-dark: #7d2c1b;
+    --gold: #9a6010;
+    --gold-bg: #f6e7c6;
+    --yes: #1b5e3c;
+    --yes-bg: #dff2e7;
+    --no: #9e2a2b;
+    --no-bg: #fae3e2;
+    --irr: #564c42;
+    --irr-bg: #ebe4d8;
+    --key: #8c4500;
+    --key-bg: #fceac7;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background-color: var(--wood-deep);
+    background-image:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 214, 150, 0.14), transparent 62%),
+      url("../../art/textures/turtlesoup_wood.webp");
+    background-size: cover, 360px 360px;
+    background-position: center, center;
+    user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom)) 12px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  /* 顶栏（右侧留白避开宿主沉浸式返回胶囊） */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 84px 6px 10px;
+    background: rgba(31, 20, 14, 0.86);
+    border: 1px solid var(--wood-border);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 232, 198, 0.12);
+    min-height: 48px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand-emblem {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex: 0 0 34px;
+    background: var(--paper-base);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36);
+  }
+
+  .brand-text {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--cream);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  .mode-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    background: rgba(246, 224, 184, 0.18);
+    color: #f6e1bc;
+    border: 1px solid rgba(246, 224, 184, 0.28);
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+
+  .top-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(242, 217, 179, 0.28);
+    background: rgba(66, 45, 33, 0.92);
+    color: var(--cream);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+
+  .top-btn:active {
+    transform: scale(0.96);
+  }
+
+  .top-btn svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
+
+  /* 主体容器：平板横屏双栏，手机与竖屏上下双区 */
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  @media (min-width: 860px) {
+    .stage {
+      grid-template-columns: minmax(340px, 44%) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 14px;
+    }
+  }
+
+  /* 实体手札纸卡片 */
+  .paper-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background-color: var(--paper-base);
+    background-image: url("../../art/textures/turtlesoup_paper.webp");
+    background-size: 320px 320px;
+    border-radius: 16px;
+    border: 1px solid rgba(235, 214, 182, 0.65);
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    overflow: hidden;
+  }
+
+  /* 左侧汤本卡 */
+  .story-card {
+    padding: 12px 14px;
+    gap: 9px;
+    overflow-y: auto;
+    max-height: 46vh;
+  }
+
+  @media (min-width: 860px) {
+    .story-card {
+      max-height: none;
+      padding: 16px 18px;
+      gap: 12px;
+    }
+  }
+
+  .story-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--paper-line);
+  }
+
+  .story-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .story-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fffaf2;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    flex: 0 0 auto;
+  }
+
+  .story-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .story-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+  }
+
+  .genre-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #ece0cb;
+    color: #4f3d2c;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  .stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--gold);
+  }
+
+  .stars svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* 汤面正文 */
+  .surface-box {
+    position: relative;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: rgba(255, 252, 245, 0.84);
+    border: 1px solid rgba(156, 114, 72, 0.24);
+    box-shadow: inset 0 1px 3px rgba(90, 62, 34, 0.06);
+  }
+
+  .surface-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.8px;
+    margin-bottom: 5px;
+  }
+
+  .surface-hint-mini {
+    font-weight: 500;
+    color: var(--ink-muted);
+    letter-spacing: 0;
+  }
+
+  .surface-text {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.72;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .kw-inline {
+    display: inline;
+    padding: 1px 4px;
+    margin: 0 1px;
+    border-radius: 5px;
+    background: #f4e2bc;
+    color: #5b3100;
+    font-weight: 700;
+    border-bottom: 1.5px solid #b5771e;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .kw-inline.active {
+    background: #8c4500;
+    color: #fff9ef;
+    border-bottom-color: #5b2c00;
+  }
+
+  /* 真相拼图进度槽 */
+  .milestones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mile-slot {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px dashed rgba(114, 88, 60, 0.36);
+    background: rgba(238, 226, 206, 0.55);
+    color: var(--ink-soft);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    min-height: 36px;
+    text-align: left;
+    cursor: default;
+  }
+
+  .mile-slot.clickable {
+    cursor: pointer;
+  }
+
+  .mile-slot.lit {
+    border-style: solid;
+    border-color: rgba(164, 108, 24, 0.55);
+    background: var(--gold-bg);
+    color: #5a3400;
+    box-shadow: 0 2px 6px rgba(154, 96, 16, 0.14);
+  }
+
+  .mile-slot svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
+
+  .mile-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 锦囊条与汤主秘档 */
+  .hint-drawer {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #f5ebd4;
+    border: 1px solid rgba(168, 122, 48, 0.34);
+  }
+
+  .hint-line {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #4b320d;
+    font-weight: 500;
+  }
+
+  .truth-drawer {
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: #f6e7e3;
+    border: 1px solid rgba(156, 61, 40, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .truth-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .truth-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--accent-dark);
+  }
+
+  .truth-toggle {
+    padding: 3px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(156, 61, 40, 0.4);
+    background: #fff9f5;
+    color: var(--accent-dark);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .truth-body {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--ink);
+  }
+
+  .truth-body.masked {
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+
+  /* 汤主口头快捷盖章栏（同屏模式） */
+  .host-stamp-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .stamp-btn {
+    padding: 7px 6px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.25;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: transform 0.1s ease;
+  }
+
+  .stamp-btn:active { transform: scale(0.95); }
+  .stamp-btn.yes { background: var(--yes-bg); color: var(--yes); border-color: rgba(27, 94, 60, 0.42); }
+  .stamp-btn.no { background: var(--no-bg); color: var(--no); border-color: rgba(158, 42, 43, 0.42); }
+  .stamp-btn.irr { background: var(--irr-bg); color: var(--irr); border-color: rgba(86, 76, 66, 0.36); }
+  .stamp-btn.key { background: var(--key-bg); color: var(--key); border-color: rgba(140, 69, 0, 0.45); }
+
+  /* 底部主操作栏 */
+  .story-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+
+  .btn-primary {
+    flex: 1 1 auto;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 11px;
+    border: none;
+    background: linear-gradient(180deg, #ab452e 0%, #872e1c 100%);
+    color: #fffaf2;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(135, 46, 28, 0.28);
+    white-space: nowrap;
+  }
+
+  .btn-primary:active { transform: translateY(1px); }
+
+  .btn-secondary {
+    flex: 0 0 auto;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(114, 88, 60, 0.36);
+    background: #efe3cf;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn-secondary:active { transform: translateY(1px); }
+
+  /* 右侧推理手札区 */
+  .desk-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .event-strip {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    background: #efe3ce;
+    border-bottom: 1px solid var(--paper-line);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #463527;
+    line-height: 1.4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .event-msg {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .qa-count {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e2d1b5;
+    color: #3f2f21;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  /* 问答记录墙 */
+  .log-pane {
+    flex: 1 1 46%;
+    min-height: 84px;
+    overflow-y: auto;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-bottom: 1px dashed var(--paper-line);
+  }
+
+  .log-empty {
+    margin: auto 0;
+    text-align: center;
+    padding: 14px 10px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .qa-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 11px;
+    border-radius: 11px;
+    background: rgba(255, 253, 248, 0.88);
+    border: 1px solid rgba(132, 102, 70, 0.22);
+    box-shadow: 0 1px 3px rgba(60, 38, 16, 0.05);
+  }
+
+  .qa-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .qa-q {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.45;
+  }
+
+  /* 实体复古橡皮印章 */
+  .stamp {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.6px;
+    border: 1.5px solid currentColor;
+    transform: rotate(-3deg);
+    white-space: nowrap;
+  }
+
+  .stamp.YES { color: var(--yes); background: var(--yes-bg); }
+  .stamp.NO { color: var(--no); background: var(--no-bg); }
+  .stamp.IRRELEVANT { color: var(--irr); background: var(--irr-bg); }
+  .stamp.KEY { color: var(--key); background: var(--key-bg); }
+  .stamp.PENDING { color: #7a4c00; background: #faeccc; border-style: dashed; transform: none; }
+
+  .qa-note {
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+
+  .pending-reply-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+  }
+
+  .rec-hint {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-right: auto;
+  }
+
+  /* 提问控制台 */
+  .ask-pane {
+    flex: 1 1 54%;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 14px 12px 14px;
+    gap: 8px;
+    overflow: hidden;
+    background: rgba(242, 232, 214, 0.56);
+  }
+
+  .kw-filter-row {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .kw-filter-row::-webkit-scrollbar { display: none; }
+
+  .kw-pill {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(114, 88, 60, 0.3);
+    background: #fbf6ec;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .kw-pill.active {
+    background: #3d2a1e;
+    color: var(--cream);
+    border-color: #3d2a1e;
+  }
+
+  .custom-form {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 6px;
+  }
+
+  .custom-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(114, 88, 60, 0.38);
+    background: #fffdf8;
+    color: var(--ink);
+    font-size: 13px;
+    outline: none;
+  }
+
+  .custom-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(156, 61, 40, 0.16);
+  }
+
+  .custom-send {
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: none;
+    background: #3d2a1e;
+    color: var(--cream);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .q-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    align-content: start;
+  }
+
+  @media (min-width: 1080px) {
+    .q-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .q-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(124, 96, 66, 0.28);
+    background: #fffdf8;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+
+  .q-card:active { transform: scale(0.98); }
+  .q-card:hover { border-color: var(--accent); }
+
+  .q-card.asked {
+    opacity: 0.62;
+    background: #efe6d7;
+    cursor: default;
+  }
+
+  .q-tag {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #efe3cf;
+    color: #544232;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  /* 弹窗层 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(18, 11, 8, 0.68);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 40;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-box {
+    width: min(520px, 100%);
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--paper-base);
+    background-image: url("../../art/textures/turtlesoup_paper.webp");
+    border-radius: 18px;
+    border: 1px solid rgba(235, 214, 182, 0.8);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 16px;
+    background: #efe2cb;
+    border-bottom: 1px solid var(--paper-line);
+  }
+
+  .modal-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  .modal-close {
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(114, 88, 60, 0.35);
+    background: #fbf6ec;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .story-picker-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .story-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(124, 96, 66, 0.28);
+    background: #fffdf8;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .story-opt.current {
+    border-color: var(--accent);
+    background: #faeae5;
+  }
+
+  .story-opt-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .story-opt-sub {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .quiz-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 253, 248, 0.9);
+    border: 1px solid rgba(124, 96, 66, 0.24);
+  }
+
+  .quiz-prompt {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.45;
+  }
+
+  .quiz-opt {
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(124, 96, 66, 0.28);
+    background: #f9f3e8;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    line-height: 1.4;
+  }
+
+  .quiz-opt.selected {
+    border-color: var(--accent);
+    background: #f8dfd7;
+    color: var(--accent-dark);
+  }
+
+  .result-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f4e4c4;
+    border: 1px solid rgba(164, 108, 24, 0.45);
+  }
+
+  .grade-seal {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 2.5px solid var(--accent);
+    background: #fff8ee;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 900;
+    flex: 0 0 52px;
+    transform: rotate(-8deg);
+  }
+
+  /* 宽屏左栏手绘汤碗装饰与品汤进度徽章 */
+  .wide-emblem-card {
+    display: none;
+  }
+
+  @media (min-width: 860px) {
+    .wide-emblem-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: auto 0;
+      padding: 14px 12px;
+      border-radius: 14px;
+      background: rgba(255, 252, 245, 0.56);
+      border: 1px dashed rgba(138, 106, 72, 0.24);
+      text-align: center;
+    }
+    .wide-emblem-img {
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 12px rgba(64, 38, 18, 0.16));
+    }
+    .wide-emblem-caption {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.45;
+    }
+    .wide-emblem-sub {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .app { padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px; gap: 8px; }
+    .topbar { padding: 5px 68px 5px 8px; gap: 6px; }
+    .brand { gap: 7px; }
+    .brand-emblem { width: 28px; height: 28px; flex: 0 0 28px; }
+    .brand-text { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .brand-title { font-size: 13.5px; line-height: 1.15; }
+    .mode-chip { font-size: 10px; padding: 1px 6px; }
+    .top-actions { gap: 5px; }
+    .top-btn span { display: none; }
+    .top-btn { width: 32px; height: 32px; padding: 0; }
+    .story-card { padding: 10px 11px; max-height: 44vh; }
+    .story-title { font-size: 15.5px; }
+    .surface-text { font-size: 13.5px; line-height: 1.62; }
+    .milestones { gap: 5px; }
+    .mile-slot { padding: 5px 6px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-emblem" src="../../art/textures/turtlesoup_bowl.webp" alt="深夜海龟汤" />
+      <div class="brand-text">
+        <h1 class="brand-title">深夜海龟汤</h1>
+        <span class="mode-chip" id="modeChip">单人推理</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn" id="btnStories" type="button" title="切换汤本">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>汤单</span>
+      </button>
+      <button class="top-btn" id="btnHint" type="button" title="开启锦囊提示">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+        <span id="hintLabel">锦囊 0/3</span>
+      </button>
+      <button class="top-btn" id="btnRestart" type="button" title="新开一碗">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span>新局</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 左/上：汤面与真相拼图卡片 -->
+    <section class="paper-card story-card" aria-label="汤本手札">
+      <div class="story-head">
+        <div class="story-title-group">
+          <span class="story-no" id="storyNo">汤 01</span>
+          <h2 class="story-title" id="storyTitle">凌晨三点的电梯</h2>
+        </div>
+        <div class="story-badges">
+          <span class="genre-pill" id="storyGenre">悬疑反转</span>
+          <span class="stars" id="storyStars" aria-label="难度"></span>
+        </div>
+      </div>
+
+      <div class="surface-box">
+        <div class="surface-label">
+          <span>汤面谜题</span>
+          <span class="surface-hint-mini">轻触高亮词可筛选线索问法</span>
+        </div>
+        <p class="surface-text" id="surfaceText"></p>
+      </div>
+
+      <div class="milestones" id="milestonesRow"></div>
+
+      <div class="wide-emblem-card" id="wideEmblemCard">
+        <img class="wide-emblem-img" src="../../art/textures/turtlesoup_bowl.webp" alt="青瓷海龟汤" />
+        <div class="wide-emblem-caption" id="wideEmblemCaption">点亮 1 / 3 枚真相拼图</div>
+        <div class="wide-emblem-sub">从右侧手札追问「是 / 否 / 无关 / 关键！」线索，凑齐思路后即可点击下方还原汤底</div>
+      </div>
+
+      <div class="hint-drawer" id="hintDrawer" style="display:none"></div>
+
+      <div class="truth-drawer" id="truthDrawer" style="display:none">
+        <div class="truth-drawer-head">
+          <span class="truth-title" id="truthDrawerTitle">完整汤底</span>
+          <button class="truth-toggle" id="btnToggleTruth" type="button">按此显示汤底</button>
+        </div>
+        <p class="truth-body" id="truthBody"></p>
+      </div>
+
+      <div class="host-stamp-bar" id="hostStampBar" style="display:none">
+        <button class="stamp-btn yes" data-stamp="YES" type="button">盖章 · 是</button>
+        <button class="stamp-btn no" data-stamp="NO" type="button">盖章 · 否</button>
+        <button class="stamp-btn irr" data-stamp="IRRELEVANT" type="button">无关</button>
+        <button class="stamp-btn key" data-stamp="KEY" type="button">关键！</button>
+      </div>
+
+      <div class="story-footer" id="storyFooter"></div>
+    </section>
+
+    <!-- 右/下：问答手札墙 + 线索追问台 -->
+    <section class="paper-card desk-card" aria-label="推理问答手札">
+      <div class="event-strip">
+        <span class="event-msg" id="eventMsg">细读汤面，点击高亮词或下方提问卡向汤主追问线索</span>
+        <span class="qa-count" id="qaCount">0 问</span>
+      </div>
+
+      <div class="log-pane" id="logPane"></div>
+
+      <div class="ask-pane" id="askPane">
+        <div class="kw-filter-row" id="kwFilterRow"></div>
+        <form class="custom-form" id="customForm">
+          <input class="custom-input" id="customInput" type="text" maxlength="48" placeholder="输入你想问汤主的是非题，例如：和独居老人有关吗？" autocomplete="off" />
+          <button class="custom-send" type="submit">提问</button>
+        </form>
+        <div class="q-list" id="questionList"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 换汤本弹窗 -->
+<div class="modal-backdrop" id="storiesModal" role="dialog" aria-modal="true" aria-label="选择海龟汤汤本">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title">深夜汤单（精选 20 碗）</h3>
+      <button class="modal-close" data-close="storiesModal" type="button">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="story-picker-grid" id="storiesPicker"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 还原真相弹窗 -->
+<div class="modal-backdrop" id="solveModal" role="dialog" aria-modal="true" aria-label="还原真相结案">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title">还原汤底 · 三步推演</h3>
+      <button class="modal-close" data-close="solveModal" type="button">再想想</button>
+    </div>
+    <div class="modal-body" id="solveModalBody"></div>
+  </div>
+</div>
+
+<!-- 结案揭晓弹窗 -->
+<div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true" aria-label="汤底揭晓">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="resultModalTitle">真相大白</h3>
+      <button class="modal-close" data-close="resultModal" type="button">查看手札</button>
+    </div>
+    <div class="modal-body" id="resultModalBody"></div>
+  </div>
+</div>
+
+<script src="./stories.js"></script>
+<script>
+(function () {
+  const STORIES = window.TURTLE_SOUP_STORIES || [];
+  const ACTION_TAP = "com.lifehub.plugin.playfun.play_tap";
+  const ACTION_RESTART = "com.lifehub.plugin.playfun.play_restart";
+
+  // 本地离线演示/审计兜底状态（仅在无宿主真实字段时启用，真机中以 Kotlin 引擎推送为准）
+  const fallbackTruths = [
+    "14 楼住着一位视力很差的独居老奶奶，每晚听到电梯声总会顺手下楼丢垃圾并放热包子。今晚楼道飘出煤气味而电梯没停，他立刻报警救了煤气中毒晕倒的奶奶。",
+    "男孩先天重度听障，闹钟三年来每天七点都在准时响，只是毕业前夕他用妈妈留下的积蓄完成人工耳蜗开机，第一次听见了它的铃声。",
+    "窃贼趁暴雨从天窗潜入，折了一张白纸罩套在红外探头上伪装成纸鹤。细心保安每晚数 12 只，数出第 13 只瞬间反锁展厅报警瓮中捉鳖。",
+    "老人的儿子在南极科考站越冬，除夕夜通信中断有时差。老人架手机录下年夜饭家常，等明天早上连线时热好饺子隔屏同吃。",
+    "保险箱密码贴在重型防盗暗扣画框背面，装裱师趁收藏家晕倒拆画偷看密码，因画中雪山湖泊上下对称慌乱挂倒，签名与暗扣暴露了他。",
+    "他是附近年代剧剧组道具师，导演趁真暴雨临时加拍落魄夜戏，急需真实沧桑的破油纸伞救场，双倍价钱是给老板的加急酬谢。",
+    "他协助民警蹲守车站，买下末班高铁最后一张票并刷证进站锁死余票，彻底阻断企图潜逃的诈骗嫌犯出城路线。",
+    "舞台上的自动演奏钢琴正在精准回放已逝挚爱生前录下的最后一首未公开遗作，钢琴家垂手静坐把聚光灯与独奏舞台献给了挚爱。",
+    "旧手机电池早已老化，住隔壁的外孙连续半年每天凌晨悄悄替健忘的外婆充满电；那天低电量提示响起，说明孩子已搭早班火车去外地上大学了。",
+    "当年海难漂流荒岛时他暂时失明，挚友端来救命汤谎称是海龟汤让他活了下来；多年后尝到真海龟汤味道截然不同，瞬间明白挚友用生命最后的谎言换他活了下来。"
+  ];
+  const fallbackAnswers = [
+    [1, 0, 1], [1, 0, 1], [1, 0, 1], [1, 0, 0], [1, 1, 1],
+    [1, 1, 0], [1, 0, 0], [1, 0, 0], [1, 0, 1], [1, 0, 1]
+  ];
+
+  let hasHostPayload = false;
+  let selectedKw = "";
+  let localTruthVisible = false;
+  let lastResultShownRev = -1;
+  let solveDraft = [-1, -1, -1];
+
+  let state = {
+    storyIndex: 0,
+    mode: "SINGLE",
+    role: "solo",
+    hostSide: 0,
+    milestones: [false, false, false],
+    unlockedHints: 0,
+    solveAttempts: 0,
+    outcome: -1,
+    grade: "",
+    score: 0,
+    revision: 0,
+    pendingCount: 0,
+    steps: 0,
+    askedIds: [],
+    event: "细读汤面，点击高亮词或下方提问卡向汤主追问线索",
+    truth: "",
+    qaLog: [
+      { id: 1, qId: "q1", text: "14 楼平时有邻居按电梯吗？", verdict: "KEY", milestone: 0, note: "是的，14 楼有一位每天固定时间等电梯的邻居。" },
+      { id: 2, qId: "q3", text: "电梯里出现灵异或鬼怪现象吗？", verdict: "NO", milestone: -1, note: "完全没有灵异成分，是真实生活推理。" }
+    ]
+  };
+  // 默认离线预览态把第一块拼图点亮，展示真实游戏画面
+  state.milestones = [true, false, false];
+  state.askedIds = ["q1", "q3"];
+
+  // 轻量物理印章与纸页音效
+  let audioCtx = null;
+  function playStampSound(kind) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      if (kind === "KEY" || kind === "WIN") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(780, now + 0.14);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.08);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.10);
+      }
+    } catch (_) {}
+  }
+
+  function haptic(type) {
+    try {
+      if (window.LifeHub && typeof window.LifeHub.haptic === "function") {
+        window.LifeHub.haptic(type || "light");
+      }
+    } catch (_) {}
+  }
+
+  function sendTap(token) {
+    haptic("light");
+    if (hasHostPayload && window.LifeHub && typeof window.LifeHub.triggerAction === "function") {
+      window.LifeHub.triggerAction(ACTION_TAP, { itemId: token });
+      return;
+    }
+    applyLocalDemoToken(token);
+  }
+
+  function sendRestart() {
+    haptic("medium");
+    if (hasHostPayload && window.LifeHub && typeof window.LifeHub.triggerAction === "function") {
+      window.LifeHub.triggerAction(ACTION_RESTART, {});
+      return;
+    }
+    const nextIdx = (state.storyIndex + 1) % STORIES.length;
+    applyLocalDemoToken("story:" + nextIdx);
+  }
+
+  function applyLocalDemoToken(token) {
+    const story = STORIES[state.storyIndex] || STORIES[0];
+    if (token.startsWith("story:")) {
+      const idx = parseInt(token.slice(6), 10) || 0;
+      state = {
+        ...state,
+        storyIndex: idx % STORIES.length,
+        milestones: [false, false, false],
+        unlockedHints: 0,
+        solveAttempts: 0,
+        outcome: -1,
+        grade: "",
+        score: 0,
+        revision: state.revision + 1,
+        askedIds: [],
+        qaLog: [],
+        truth: "",
+        event: "已端上第 " + (idx + 1) + " 碗《" + STORIES[idx % STORIES.length].title + "》"
+      };
+      selectedKw = "";
+      render();
+      return;
+    }
+    if (token.startsWith("ask:")) {
+      const qId = token.slice(4);
+      const q = story.questions.find(x => x.id === qId);
+      if (!q || state.askedIds.includes(qId)) return;
+      const nextId = (state.qaLog.length ? state.qaLog[state.qaLog.length - 1].id : 0) + 1;
+      const mile = q.rec === "KEY" ? Math.min(2, state.milestones.filter(Boolean).length) : -1;
+      if (mile >= 0) state.milestones[mile] = true;
+      state.askedIds.push(qId);
+      state.qaLog.push({ id: nextId, qId: q.id, text: q.text, verdict: q.rec, milestone: mile, note: q.rec === "KEY" ? "直击核心真相！" : "已盖章记录。" });
+      state.event = "【" + verdictLabel(q.rec) + "】" + q.text;
+      state.revision++;
+      playStampSound(q.rec);
+      render();
+      return;
+    }
+    if (token.startsWith("custom:")) {
+      const txt = token.slice(7).trim();
+      if (txt.length < 2) return;
+      const nextId = (state.qaLog.length ? state.qaLog[state.qaLog.length - 1].id : 0) + 1;
+      state.qaLog.push({ id: nextId, qId: "", text: txt, verdict: "YES", milestone: -1, note: "离线演示模式回复：继续沿着这条思路深挖！" });
+      state.event = "【是】" + txt;
+      state.revision++;
+      playStampSound("YES");
+      render();
+      return;
+    }
+    if (token === "hint") {
+      if (state.unlockedHints < story.hints.length) {
+        state.unlockedHints++;
+        state.event = "开启锦囊 " + state.unlockedHints + "/" + story.hints.length;
+        state.revision++;
+        render();
+      }
+      return;
+    }
+    if (token.startsWith("solve:")) {
+      const picks = token.slice(6).split(",").map(n => parseInt(n, 10));
+      const ans = fallbackAnswers[state.storyIndex] || [0, 0, 0];
+      const right = picks.filter((p, i) => p === ans[i]).length;
+      state.solveAttempts++;
+      if (right === ans.length) {
+        state.outcome = 1;
+        state.score = Math.max(40, 100 - state.unlockedHints * 12);
+        state.grade = state.score >= 86 ? "S" : (state.score >= 68 ? "A" : "B");
+        state.milestones = [true, true, true];
+        state.truth = fallbackTruths[state.storyIndex] || "";
+        state.event = "破汤成功！真相大白，推理评级 " + state.grade;
+        state.revision++;
+        playStampSound("WIN");
+        closeModal("solveModal");
+        render();
+      } else {
+        state.event = "真相还原答对 " + right + "/3 题，再多追问两条线索试试";
+        state.revision++;
+        render();
+      }
+      return;
+    }
+    if (token.startsWith("reveal")) {
+      const isWin = token === "reveal:win";
+      state.outcome = isWin ? 1 : 0;
+      state.score = isWin ? 88 : 0;
+      state.grade = isWin ? "S" : "揭晓";
+      state.truth = fallbackTruths[state.storyIndex] || "";
+      state.event = isWin ? "全员破译！完整汤底已揭晓" : "已揭晓完整汤底";
+      state.revision++;
+      render();
+    }
+  }
+
+  function parseHostData(data) {
+    if (!data || !data.fieldValues || !data.fieldValues.ts_meta) return;
+    hasHostPayload = true;
+    const fv = data.fieldValues;
+    const parts = String(fv.ts_meta).split("|");
+    if (parts.length < 13) return;
+    const prevStory = state.storyIndex;
+    const prevRev = state.revision;
+    state.storyIndex = Math.max(0, Math.min(STORIES.length - 1, parseInt(parts[0], 10) || 0));
+    state.mode = parts[1] || "SINGLE";
+    state.role = parts[2] || "solo";
+    state.hostSide = parseInt(parts[3], 10) || 0;
+    const mStr = parts[4] || "000";
+    state.milestones = [mStr[0] === "1", mStr[1] === "1", mStr[2] === "1"];
+    state.unlockedHints = parseInt(parts[5], 10) || 0;
+    state.solveAttempts = parseInt(parts[6], 10) || 0;
+    state.outcome = parseInt(parts[7], 10);
+    if (isNaN(state.outcome)) state.outcome = -1;
+    state.grade = parts[8] || "";
+    state.score = parseInt(parts[9], 10) || 0;
+    state.revision = parseInt(parts[10], 10) || 0;
+    state.pendingCount = parseInt(parts[11], 10) || 0;
+    state.steps = parseInt(parts[12], 10) || 0;
+
+    state.askedIds = fv.ts_asked ? String(fv.ts_asked).split(",").filter(Boolean) : [];
+    state.event = fv.ts_event || "";
+    state.truth = fv.ts_truth || "";
+
+    const chunks = parseInt(fv.ts_log_chunks || "0", 10) || 0;
+    const log = [];
+    for (let i = 0; i < chunks; i++) {
+      const raw = fv["ts_log_" + i];
+      if (!raw) continue;
+      String(raw).split("\n").forEach(line => {
+        if (!line) return;
+        const p = line.split("|");
+        if (p.length >= 5) {
+          log.push({
+            id: parseInt(p[0], 10) || 0,
+            qId: p[1] || "",
+            verdict: p[2] || "IRRELEVANT",
+            milestone: parseInt(p[3], 10),
+            text: p[4] || "",
+            note: p[5] || ""
+          });
+        }
+      });
+    }
+    state.qaLog = log;
+
+    if (prevStory !== state.storyIndex) {
+      selectedKw = "";
+      localTruthVisible = false;
+      solveDraft = [-1, -1, -1];
+    }
+    if (state.revision !== prevRev && log.length > 0) {
+      const last = log[log.length - 1];
+      if (state.outcome === 1) playStampSound("WIN");
+      else if (last.verdict !== "PENDING") playStampSound(last.verdict);
+    }
+    render();
+  }
+
+  function verdictLabel(v) {
+    if (v === "YES") return "是";
+    if (v === "NO") return "否";
+    if (v === "KEY") return "关键！";
+    if (v === "PENDING") return "待盖章";
+    return "无关";
+  }
+
+  function roleLabel(role) {
+    if (role === "local_host") return "同屏主持";
+    if (role === "lan_host") return "联机 · 汤主";
+    if (role === "lan_guest") return "联机 · 猜汤者";
+    return "单人推理";
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderSurfaceWithKeywords(story) {
+    let html = escapeHtml(story.surface);
+    story.keywords.forEach(kw => {
+      const esc = escapeHtml(kw);
+      const cls = selectedKw === kw ? "kw-inline active" : "kw-inline";
+      html = html.replace(esc, '<button type="button" class="' + cls + '" data-kw="' + esc + '">' + esc + "</button>");
+    });
+    return html;
+  }
+
+  function render() {
+    const story = STORIES[state.storyIndex] || STORIES[0];
+    if (!story) return;
+
+    document.getElementById("modeChip").textContent = roleLabel(state.role);
+    document.getElementById("hintLabel").textContent = "锦囊 " + state.unlockedHints + "/" + story.hints.length;
+    document.getElementById("storyNo").textContent = "汤 " + String(story.id + 1).padStart(2, "0");
+    document.getElementById("storyTitle").textContent = story.title;
+    document.getElementById("storyGenre").textContent = story.genre;
+
+    // 难度星级 SVG
+    let starsHtml = "";
+    for (let i = 1; i <= 3; i++) {
+      const fill = i <= story.difficulty ? "currentColor" : "none";
+      starsHtml += '<svg viewBox="0 0 24 24" fill="' + fill + '" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+    }
+    document.getElementById("storyStars").innerHTML = starsHtml;
+
+    // 汤面与高亮关键词
+    const surfaceEl = document.getElementById("surfaceText");
+    surfaceEl.innerHTML = renderSurfaceWithKeywords(story);
+    surfaceEl.querySelectorAll("[data-kw]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const kw = btn.getAttribute("data-kw") || "";
+        selectedKw = selectedKw === kw ? "" : kw;
+        render();
+      });
+    });
+
+    // 真相拼图 3 槽位
+    const canToggleMile = state.outcome === -1 && (state.role === "local_host" || state.role === "lan_host");
+    const mileEl = document.getElementById("milestonesRow");
+    mileEl.innerHTML = story.milestones.map((m, idx) => {
+      const lit = !!state.milestones[idx];
+      const icon = lit
+        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+      return '<button type="button" class="mile-slot' + (lit ? " lit" : "") + (canToggleMile ? " clickable" : "") + '" data-mile="' + idx + '">' +
+        icon + '<span class="mile-text">' + escapeHtml(m) + "</span></button>";
+    }).join("");
+    if (canToggleMile) {
+      mileEl.querySelectorAll("[data-mile]").forEach(el => {
+        el.addEventListener("click", () => sendTap("mile:" + el.getAttribute("data-mile")));
+      });
+    }
+
+    const finished = state.outcome !== -1;
+
+    // 宽屏汤碗装饰卡（当无秘档且无锦囊展开时填充左栏留白）
+    const wideCard = document.getElementById("wideEmblemCard");
+    if (wideCard) {
+      const litCount = state.milestones.filter(Boolean).length;
+      document.getElementById("wideEmblemCaption").textContent =
+        "已点亮 " + litCount + " / 3 枚真相拼图 · 已追问 " + state.qaLog.length + " 次";
+      const hasSecretPanel = (finished && !!state.truth) ||
+        ((state.role === "lan_host" || state.role === "local_host") && !!state.truth);
+      wideCard.style.display = (hasSecretPanel || state.unlockedHints >= 2) ? "none" : "";
+    }
+
+    // 锦囊区
+    const hintDrawer = document.getElementById("hintDrawer");
+    if (state.unlockedHints > 0) {
+      hintDrawer.style.display = "flex";
+      hintDrawer.innerHTML = story.hints.slice(0, state.unlockedHints).map((h, i) =>
+        '<div class="hint-line"><strong>锦囊 ' + (i + 1) + "：</strong>" + escapeHtml(h) + "</div>"
+      ).join("");
+    } else {
+      hintDrawer.style.display = "none";
+    }
+
+    // 汤底秘档（严格权限隔离）
+    const truthDrawer = document.getElementById("truthDrawer");
+    const truthTitle = document.getElementById("truthDrawerTitle");
+    const truthToggle = document.getElementById("btnToggleTruth");
+    const truthBody = document.getElementById("truthBody");
+
+    if (finished && state.truth) {
+      truthDrawer.style.display = "flex";
+      truthTitle.textContent = state.outcome === 1 ? "完整汤底 · 破汤评级 " + state.grade : "完整汤底（已揭晓）";
+      truthToggle.style.display = "none";
+      truthBody.className = "truth-body";
+      truthBody.textContent = state.truth;
+    } else if (state.role === "lan_host" && state.truth) {
+      truthDrawer.style.display = "flex";
+      truthTitle.textContent = "汤主专属秘档（搭档不可见）";
+      truthToggle.style.display = "none";
+      truthBody.className = "truth-body";
+      truthBody.textContent = state.truth;
+    } else if (state.role === "local_host" && state.truth) {
+      truthDrawer.style.display = "flex";
+      truthTitle.textContent = "汤主秘档（防偷瞄保护）";
+      truthToggle.style.display = "inline-block";
+      truthToggle.textContent = localTruthVisible ? "隐藏汤底" : "偷看汤底";
+      truthBody.className = localTruthVisible ? "truth-body" : "truth-body masked";
+      truthBody.textContent = localTruthVisible ? state.truth : "汤底已遮罩防偷瞄，请仅由汤主点击右上角查看。";
+    } else {
+      truthDrawer.style.display = "none";
+    }
+
+    // 同屏主持快捷印章栏
+    document.getElementById("hostStampBar").style.display =
+      (!finished && state.role === "local_host") ? "grid" : "none";
+
+    // 左下角主操作行
+    const footer = document.getElementById("storyFooter");
+    if (finished) {
+      footer.innerHTML =
+        '<button type="button" class="btn-primary" id="btnNextSoup">再端下一碗汤</button>' +
+        '<button type="button" class="btn-secondary" id="btnShowResult">查看结案</button>';
+      document.getElementById("btnNextSoup").onclick = () => sendRestart();
+      document.getElementById("btnShowResult").onclick = () => openResultModal(story);
+    } else if (state.role === "lan_host") {
+      footer.innerHTML =
+        '<button type="button" class="btn-primary" id="btnHostWin">全员破译 · 揭晓汤底</button>' +
+        '<button type="button" class="btn-secondary" id="btnSwapRole">互换汤主</button>';
+      document.getElementById("btnHostWin").onclick = () => sendTap("reveal:win");
+      document.getElementById("btnSwapRole").onclick = () => sendTap("swap_role");
+    } else if (state.role === "local_host") {
+      footer.innerHTML =
+        '<button type="button" class="btn-primary" id="btnLocalWin">猜中真相 · 揭晓汤底</button>' +
+        '<button type="button" class="btn-secondary" id="btnLocalGiveup">直接公布</button>';
+      document.getElementById("btnLocalWin").onclick = () => sendTap("reveal:win");
+      document.getElementById("btnLocalGiveup").onclick = () => sendTap("reveal:giveup");
+    } else {
+      footer.innerHTML =
+        '<button type="button" class="btn-primary" id="btnOpenSolve">还原真相（结案）</button>' +
+        '<button type="button" class="btn-secondary" id="btnGiveUp">直接看汤底</button>';
+      document.getElementById("btnOpenSolve").onclick = () => openSolveModal(story);
+      document.getElementById("btnGiveUp").onclick = () => sendTap("reveal:giveup");
+    }
+
+    // 右栏事件条与问答记录墙
+    document.getElementById("eventMsg").textContent = state.event || "细读汤面，展开你的推理";
+    document.getElementById("qaCount").textContent = state.qaLog.length + " 问";
+
+    const logPane = document.getElementById("logPane");
+    if (!state.qaLog.length) {
+      logPane.innerHTML = '<div class="log-empty">' +
+        (state.role === "lan_host"
+          ? "已将汤面发给搭档，等待对方发来第一道提问…"
+          : "手札尚空：点选下方精选线索卡，或直接输入是非题向汤主追问。") +
+        "</div>";
+    } else {
+      const canReply = !finished && (state.role === "lan_host" || state.role === "local_host");
+      logPane.innerHTML = state.qaLog.slice().reverse().map(entry => {
+        const refQ = entry.qId ? story.questions.find(q => q.id === entry.qId) : null;
+        let replyBar = "";
+        if (entry.verdict === "PENDING" && canReply) {
+          const recText = refQ ? ("参考建议：" + verdictLabel(refQ.rec)) : "请汤主据汤底盖章";
+          replyBar = '<div class="pending-reply-bar">' +
+            '<span class="rec-hint">' + escapeHtml(recText) + "</span>" +
+            '<button type="button" class="stamp-btn yes" data-reply="' + entry.id + ':YES">是</button>' +
+            '<button type="button" class="stamp-btn no" data-reply="' + entry.id + ':NO">否</button>' +
+            '<button type="button" class="stamp-btn irr" data-reply="' + entry.id + ':IRRELEVANT">无关</button>' +
+            '<button type="button" class="stamp-btn key" data-reply="' + entry.id + ':KEY">关键！</button>' +
+            "</div>";
+        }
+        return '<div class="qa-row">' +
+          '<div class="qa-top"><div class="qa-q">#' + entry.id + " " + escapeHtml(entry.text) + "</div>" +
+          '<span class="stamp ' + escapeHtml(entry.verdict) + '">' + verdictLabel(entry.verdict) + "</span></div>" +
+          (entry.note ? '<div class="qa-note">' + escapeHtml(entry.note) + "</div>" : "") +
+          replyBar +
+          "</div>";
+      }).join("");
+
+      logPane.querySelectorAll("[data-reply]").forEach(btn => {
+        btn.addEventListener("click", () => sendTap("reply:" + btn.getAttribute("data-reply")));
+      });
+    }
+
+    // 右栏下方提问面板（联机汤主无需向自己提问，显示精选线索速查与等待提示）
+    const askPane = document.getElementById("askPane");
+    if (state.role === "lan_host") {
+      askPane.style.display = "none";
+    } else {
+      askPane.style.display = "flex";
+      const kwRow = document.getElementById("kwFilterRow");
+      const allKws = [""].concat(story.keywords);
+      kwRow.innerHTML = allKws.map(kw =>
+        '<button type="button" class="kw-pill' + (selectedKw === kw ? " active" : "") + '" data-fkw="' + escapeHtml(kw) + '">' +
+        (kw ? escapeHtml(kw) : "全部线索") + "</button>"
+      ).join("");
+      kwRow.querySelectorAll("[data-fkw]").forEach(b => {
+        b.addEventListener("click", () => {
+          selectedKw = b.getAttribute("data-fkw") || "";
+          render();
+        });
+      });
+
+      const listEl = document.getElementById("questionList");
+      const filtered = story.questions
+        .filter(q => !selectedKw || q.kw === selectedKw)
+        .sort((a, b) => (state.askedIds.includes(a.id) ? 1 : 0) - (state.askedIds.includes(b.id) ? 1 : 0));
+
+      listEl.innerHTML = filtered.map(q => {
+        const asked = state.askedIds.includes(q.id);
+        return '<button type="button" class="q-card' + (asked ? " asked" : "") + '" data-ask="' + q.id + '"' + (asked || finished ? " disabled" : "") + '>' +
+          "<span>" + escapeHtml(q.text) + "</span>" +
+          '<span class="q-tag">' + (asked ? "已问" : escapeHtml(q.kw)) + "</span>" +
+          "</button>";
+      }).join("");
+      listEl.querySelectorAll("[data-ask]").forEach(b => {
+        b.addEventListener("click", () => sendTap("ask:" + b.getAttribute("data-ask")));
+      });
+    }
+
+    // 首次破汤/揭晓自动弹出结案手札
+    if (finished && lastResultShownRev !== state.revision) {
+      lastResultShownRev = state.revision;
+      openResultModal(story);
+    }
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.add("open");
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function openStoriesModal() {
+    const picker = document.getElementById("storiesPicker");
+    picker.innerHTML = STORIES.map(s => {
+      const cur = s.id === state.storyIndex;
+      return '<button type="button" class="story-opt' + (cur ? " current" : "") + '" data-pick-story="' + s.id + '">' +
+        '<div><div class="story-opt-title">' + String(s.id + 1).padStart(2, "0") + " · " + escapeHtml(s.title) + "</div>" +
+        '<div class="story-opt-sub">' + escapeHtml(s.genre) + " · 难度 " + "★".repeat(s.difficulty) + "</div></div>" +
+        '<span class="genre-pill">' + (cur ? "当前在桌" : "端上桌") + "</span></button>";
+    }).join("");
+    picker.querySelectorAll("[data-pick-story]").forEach(b => {
+      b.addEventListener("click", () => {
+        closeModal("storiesModal");
+        sendTap("story:" + b.getAttribute("data-pick-story"));
+      });
+    });
+    openModal("storiesModal");
+  }
+
+  function openSolveModal(story) {
+    solveDraft = story.quiz.map(() => -1);
+    renderSolveBody(story);
+    openModal("solveModal");
+  }
+
+  function renderSolveBody(story) {
+    const body = document.getElementById("solveModalBody");
+    body.innerHTML = story.quiz.map((q, qi) =>
+      '<div class="quiz-block">' +
+      '<div class="quiz-prompt">' + (qi + 1) + ". " + escapeHtml(q.prompt) + "</div>" +
+      q.options.map((opt, oi) =>
+        '<button type="button" class="quiz-opt' + (solveDraft[qi] === oi ? " selected" : "") + '" data-qi="' + qi + '" data-oi="' + oi + '">' +
+        String.fromCharCode(65 + oi) + ". " + escapeHtml(opt) + "</button>"
+      ).join("") +
+      "</div>"
+    ).join("") +
+      '<button type="button" class="btn-primary" id="btnSubmitSolve">提交真相还原</button>';
+
+    body.querySelectorAll("[data-qi]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const qi = parseInt(btn.getAttribute("data-qi"), 10);
+        const oi = parseInt(btn.getAttribute("data-oi"), 10);
+        solveDraft[qi] = oi;
+        renderSolveBody(story);
+      });
+    });
+    document.getElementById("btnSubmitSolve").onclick = () => {
+      if (solveDraft.some(v => v < 0)) {
+        document.getElementById("eventMsg").textContent = "请先完整勾选全部 3 道推演选项";
+        return;
+      }
+      closeModal("solveModal");
+      sendTap("solve:" + solveDraft.join(","));
+    };
+  }
+
+  function openResultModal(story) {
+    const won = state.outcome === 1;
+    document.getElementById("resultModalTitle").textContent = won ? "破汤成功 · 《" + story.title + "》" : "汤底揭晓 · 《" + story.title + "》";
+    const body = document.getElementById("resultModalBody");
+    body.innerHTML =
+      '<div class="result-banner">' +
+      '<div><div style="font-size:15px;font-weight:800;color:#241a13">' + (won ? "推理得分 " + state.score + " 分" : "本碗汤底已揭晓") + "</div>" +
+      '<div style="font-size:12px;color:#54463a;margin-top:4px">共追问 ' + state.qaLog.length + " 次 · 锦囊 " + state.unlockedHints + "/3 · 拼图 " + state.milestones.filter(Boolean).length + "/3</div></div>" +
+      '<div class="grade-seal">' + escapeHtml(state.grade || (won ? "A" : "解")) + "</div>" +
+      "</div>" +
+      '<div class="surface-box"><div class="surface-label"><span>完整汤底</span></div><p class="surface-text">' + escapeHtml(state.truth || "汤底已揭晓。") + "</p></div>" +
+      '<button type="button" class="btn-primary" id="btnResultNext">再开一碗新汤</button>';
+    document.getElementById("btnResultNext").onclick = () => {
+      closeModal("resultModal");
+      sendRestart();
+    };
+    openModal("resultModal");
+  }
+
+  // 事件绑定
+  document.getElementById("btnStories").addEventListener("click", openStoriesModal);
+  document.getElementById("btnHint").addEventListener("click", () => sendTap("hint"));
+  document.getElementById("btnRestart").addEventListener("click", sendRestart);
+  document.getElementById("btnToggleTruth").addEventListener("click", () => {
+    localTruthVisible = !localTruthVisible;
+    render();
+  });
+  document.querySelectorAll("[data-stamp]").forEach(btn => {
+    btn.addEventListener("click", () => sendTap("stamp:" + btn.getAttribute("data-stamp")));
+  });
+  document.getElementById("customForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = document.getElementById("customInput");
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    sendTap("custom:" + text);
+  });
+  document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(bd => {
+    bd.addEventListener("click", e => {
+      if (e.target === bd) bd.classList.remove("open");
+    });
+  });
+
+  // 接入宿主数据事件
+  window.addEventListener("lifehub:data", e => {
+    if (e && e.detail) parseHostData(e.detail);
+  });
+  try {
+    if (window.LifeHub && typeof window.LifeHub.getData === "function") {
+      const initial = window.LifeHub.getData();
+      if (initial) parseHostData(initial);
+    }
+  } catch (_) {}
+
+  render();
+})();
+</script>
+<script src="../shared/tutorial-data.js"></script>
+<script src="../shared/tutorial.js" data-game="turtlesoup"></script>
+</body>
+</html>

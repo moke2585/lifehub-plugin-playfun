@@ -20,8 +20,13 @@ class RedactedGameTest {
      */
     @Test
     fun allHandcraftedCasesPassOfflineSolvabilityLinter() {
-        assertTrue("至少包含 4 宗独立案件", RedactedCaseLibrary.cases.size >= 4)
+        assertEquals("应包含 8 宗独立案件", 8, RedactedCaseLibrary.cases.size)
+        val assetsRoot = java.io.File("src/main/assets/plugins/com.lifehub.plugin.playfun")
         for (caseData in RedactedCaseLibrary.cases) {
+            assertTrue("封面资产必须存在：${caseData.coverAsset}", java.io.File(assetsRoot, caseData.coverAsset).exists())
+            caseData.suspects.forEach { s ->
+                assertTrue("嫌疑人头像必须存在：${s.portraitAsset}", java.io.File(assetsRoot, s.portraitAsset).exists())
+            }
             assertEquals("每案固定 4 名嫌疑人：${caseData.id}", 4, caseData.suspects.size)
             val suspectIds = caseData.suspects.map { it.id }.toSet()
             assertTrue("真凶必须在嫌疑人列表中：${caseData.id}", caseData.culpritId in suspectIds)

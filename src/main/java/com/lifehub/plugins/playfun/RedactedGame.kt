@@ -30,9 +30,10 @@ internal data class RedactedSuspect(
     val name: String,
     val role: String,
     val alibiSummary: String,
+    val portraitId: String = id,
 ) {
     val portraitAsset: String
-        get() = "art/redacted/suspect_$id.webp"
+        get() = "art/redacted/suspect_$portraitId.webp"
 }
 
 internal data class RedactedClue(
@@ -121,6 +122,10 @@ internal object RedactedCaseLibrary {
     const val CASE_EXPRESS = "case_express"
     const val CASE_THEATER = "case_theater"
     const val CASE_MANOR = "case_manor"
+    const val CASE_GREENHOUSE = "case_greenhouse"
+    const val CASE_SUBMARINE = "case_submarine"
+    const val CASE_AUCTION = "case_auction"
+    const val CASE_LIGHTHOUSE = "case_lighthouse"
 
     const val ART_DESK = "art/redacted/desk_noir.webp"
     const val ART_CORKBOARD = "art/redacted/corkboard.webp"
@@ -567,6 +572,439 @@ internal object RedactedCaseLibrary {
             ),
             correctMotiveId = "mn_v1",
             truthSummary = "真凶是【吴教授】。受竞争药企重金收买，他假装服安眠药入睡，实则踩着 41 码防滑皮靴绕行雪地露台潜入书房盗取配方，并匆忙在壁炉焚烧匿名信以混淆视听，却被完好的药板、雪地脚印与烟灰手帕彻底出卖。",
+        ),
+        RedactedCase(
+            id = CASE_GREENHOUSE,
+            code = "案卷 #05",
+            title = "玻璃花房的毒玫瑰",
+            subtitle = "恒温密室 · 喷淋液位与蓝光示踪剂",
+            coverAsset = "art/redacted/case_manor.webp",
+            briefing = "20:30 植物学泰斗陆教授被发现昏迷倒在全玻璃反锁的恒温兰花房内，死于高浓度乌头碱雾化吸入中毒。19:50–20:30 间花房正门电子锁从未开启，四名相关者均坚称未踏足花房，但定时喷淋系统恰好在 20:10 启动了 3 分钟。",
+            timeline = listOf(
+                "19:45  齐博士声称离开花房返回二楼标本室整理资料",
+                "19:52  毒理试剂柜刷卡记录有人领走乌头碱母液与示踪剂",
+                "19:56  花房北侧工具间换气百叶窗触发微弱磁控告警",
+                "19:58  恒温喷淋主药箱液位传感曲线突增 450mL",
+                "20:10  自动喷淋系统按设定启动 3 分钟，雾气笼罩花房",
+                "20:30  众人破开反锁玻璃门，发现陆教授中毒遇害",
+            ),
+            suspects = listOf(
+                RedactedSuspect("g_qi", "齐博士", "首席研究员 · 陆教授助手", "声称 19:45 后一直在 2F 实验室整理标本，未碰任何药剂。", portraitId = "s_xu"),
+                RedactedSuspect("g_han", "韩园丁", "花房恒温设备主管", "声称 19:40–20:25 一直在地下锅炉房盯表并签名值班。", portraitId = "s_lin"),
+                RedactedSuspect("g_wen", "温小姐", "科研基金投资代表", "声称 19:50–20:20 一直在前台门厅打跨洋电话。", portraitId = "s_ye"),
+                RedactedSuspect("g_du", "杜教授", "植物所学术竞争对手", "声称 19:55 已刷闸驾车离开园区。", portraitId = "s_gu"),
+            ),
+            clues = listOf(
+                RedactedClue(
+                    id = "g1", code = "证词 A-01", source = "齐博士口供",
+                    redactedHint = "关于 19:45–20:30 实验室行动与药剂接触自述",
+                    text = "齐博士坚称：「19:45 离开花房后我就锁在 2F 实验室整理兰花标本，整晚根本没进过毒理试剂间，也没碰过喷淋药箱。」",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "g2", code = "物证 B-02", source = "喷淋液位曲线图",
+                    redactedHint = "恒温花房自动喷淋主药箱传感日志",
+                    text = "液位曲线显示：喷淋药箱在 19:58 异常突增 450mL 液体，20:10 自动喷淋启动 3 分钟将毒液雾化释放到密闭花房内。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "g3", code = "物证 A-03", source = "喷头残液光谱报告",
+                    redactedHint = "花房喷淋喷头与空气采样的化学成分检测",
+                    text = "毒理光谱显示：20:10 喷出的水雾含致死量乌头碱，并混有罕见的蓝色实验示踪剂 Indigo-7（紫外灯下呈亮蓝荧光）。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "g4", code = "物证 B-04", source = "毒理试剂柜刷卡表",
+                    redactedHint = "19:50–20:00 剧毒试剂柜电子门禁与领用明细",
+                    text = "门禁系统记录：19:52 工牌 ID-02（齐博士）刷卡打开毒理柜，一次性领走 500mL 乌头碱母液与 Indigo-7 蓝色示踪剂。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "g5", code = "物证 A-05", source = "花房玻璃幕墙勘验图",
+                    redactedHint = "正门锁芯与北侧换气百叶窗的密室勘查",
+                    text = "正门电子锁当晚确未开启，但北侧通往喷淋药箱的 40cm 换气百叶窗滤网有新拧动痕迹，滤网钩挂着一枚刻有「Q」字的银袖扣。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "g6", code = "物证 B-06", source = "其余三人不在场核验",
+                    redactedHint = "韩园丁、温小姐与杜教授的客观时间轨迹",
+                    text = "核验确认：韩园丁 19:40–20:25 在锅炉房每十分钟手签压力表；温小姐 19:50–20:20 通话基站位于门厅；杜教授 19:55 已驾车离园。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "g7", code = "物证 B-07", source = "齐博士衣袖荧光检测",
+                    redactedHint = "对嫌疑人衣物袖口进行的细节勘查",
+                    text = "勘查发现齐博士西装左袖恰好缺失一枚银色袖扣（右袖刻字为「Q」），且袖口边缘在紫外灯下显出微弱 Indigo-7 蓝色荧光渍。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "g8", code = "物证 A-08", source = "国际期刊撤稿草稿",
+                    redactedHint = "陆教授书桌抽屉中尚未发出的邮件打印稿",
+                    text = "打印稿载明：陆教授查实齐博士主笔的核心论文实验数据造假，决定明早正式致函撤稿并撤销其副所长提名。",
+                    ownerSide = 0,
+                ),
+            ),
+            contradictions = listOf(
+                RedactedContradiction(
+                    id = "gx1", clueA = "g1", clueB = "g4",
+                    title = "试剂柜刷卡铁证",
+                    explanation = "齐博士谎称 19:45 后一直待在标本室未进毒理间，但电子门禁清清楚楚记录他 19:52 刷工牌领走了乌头碱与示踪剂！",
+                    confrontationLine = "「齐博士，你说整晚没进过毒理试剂间，可 19:52 刷工牌 ID-02 领走 500mL 乌头碱和 Indigo-7 示踪剂的正是你！」",
+                    implicatesSuspectId = "g_qi",
+                ),
+                RedactedContradiction(
+                    id = "gx2", clueA = "g3", clueB = "g4",
+                    title = "蓝色示踪剂同源",
+                    explanation = "喷淋喷头检出「乌头碱 + Indigo-7 蓝色示踪剂」罕见组合，与齐博士 19:52 领走的试剂完全一致！",
+                    confrontationLine = "「花房喷淋头检出了乌头碱和罕见的 Indigo-7 蓝色示踪剂——正好就是你 19:52 领走的那一套药剂！」",
+                    implicatesSuspectId = "g_qi",
+                ),
+                RedactedContradiction(
+                    id = "gx3", clueA = "g5", clueB = "g7",
+                    title = "百叶窗袖扣与荧光渍",
+                    explanation = "通往喷淋箱的北侧百叶窗滤网勾下了刻有「Q」字的银袖扣，齐博士左袖恰好缺失同款且沾有 Indigo-7 蓝光渍！",
+                    confrontationLine = "「通往喷淋药箱的百叶窗滤网勾着你的『Q』字银袖扣，你左袖口上还闪着 Indigo-7 蓝光——你还能抵赖吗？」",
+                    implicatesSuspectId = "g_qi",
+                ),
+            ),
+            culpritId = "g_qi",
+            methodOptions = listOf(
+                RedactedChoice("gh_m1", "19:52 领毒液从北侧换气百叶窗注入喷淋箱，借 20:10 定时喷淋毒杀"),
+                RedactedChoice("gh_m2", "19:40 在锅炉房调高蒸汽压力令花房缺氧窒息"),
+                RedactedChoice("gh_m3", "将毒粉涂抹在兰花花瓣上由陆教授徒手触碰吸收"),
+            ),
+            correctMethodId = "gh_m1",
+            motiveOptions = listOf(
+                RedactedChoice("gh_v1", "核心论文造假败露，即将被陆教授发函撤稿并取消副所长提名"),
+                RedactedChoice("gh_v2", "投资方削减经费，试图侵吞科研基金账户尾款"),
+                RedactedChoice("gh_v3", "因花房修缮回扣问题被陆教授勒令停职"),
+            ),
+            correctMotiveId = "gh_v1",
+            truthSummary = "真凶是【齐博士】。因核心论文数据造假即将被陆教授发函撤稿，他在 19:52 刷卡领走乌头碱与蓝光示踪剂，19:58 从花房北侧换气百叶窗将毒液倒入自动喷淋药箱，借 20:10 定时喷淋制造完美恒温密室，却在窗网遗落「Q」字银袖扣并被刷卡与液位日志彻底戳穿。",
+        ),
+        RedactedCase(
+            id = CASE_SUBMARINE,
+            code = "案卷 #06",
+            title = "深海潜艇的失踪黑匣子",
+            subtitle = "千米潜航 · 热成像与压载舱增重之谜",
+            coverAsset = "art/redacted/case_express.webp",
+            briefing = "科考潜艇「海渊七号」下潜至深海 1200 米时，重 4.8kg 的核心海底矿脉黑匣子在 02:15–02:35 间从密码舱失窃。水密隔舱全程处于闭锁潜航状态，黑匣子绝不可能带离潜艇，窃贼就在四名值班人员之中。",
+            timeline = listOf(
+                "02:10  雷艇长与白研究员共同核验黑匣子封条完好",
+                "02:15  主声呐进入 12 分钟例行校准盲区",
+                "02:21  密码舱门禁出现一次使用万能检修卡的静默开启",
+                "02:24  艇尾 3 号备用压载箱电子称重读数骤增 4.8kg",
+                "02:35  白研究员复检发现黑匣子失踪，全艇拉响警报",
+            ),
+            suspects = listOf(
+                RedactedSuspect("u_lei", "雷艇长", "海渊七号指挥官", "声称 02:10–02:35 全程在舰桥操控台盯着深度仪表。", portraitId = "s_zhou"),
+                RedactedSuspect("u_fang", "方轮机长", "动力与液压首席工程师", "声称 02:10–02:35 一直守在高温轮机舱维修水泵，一步未离。", portraitId = "s_mo"),
+                RedactedSuspect("u_song", "宋声呐员", "声呐与通信值班员", "声称 02:15–02:35 都在声呐室做例行频段校准。", portraitId = "s_he"),
+                RedactedSuspect("u_bai", "白研究员", "深海测绘项目负责人", "声称 02:12 回宿舍取记录本，02:35 返回密码舱发现失窃。", portraitId = "s_su"),
+            ),
+            clues = listOf(
+                RedactedClue(
+                    id = "u1", code = "证词 A-01", source = "方轮机长口供",
+                    redactedHint = "关于 02:10–02:35 轮机舱值守与检修卡去向",
+                    text = "方轮机长坚称：「02:10 到 02:35 我一直闷在 42°C 的轮机舱抢修循环泵，根本没出过舱门；我的万能检修卡早就在上潜前锁进抽屉了。」",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "u2", code = "物证 B-02", source = "轮机舱红外热成像日志",
+                    redactedHint = "动力舱自动安全监控的人体热源曲线",
+                    text = "热成像日志铁证：轮机舱内唯一人体热源在 02:17 离开舱室，直到 02:29 才重新出现，中间空岗整整 12 分钟！",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "u3", code = "物证 A-03", source = "密码舱防盗锁勘验",
+                    redactedHint = "02:21 静默开门记录与锁扣残留物检测",
+                    text = "电子锁读取显示 02:21 由编号 ENG-01 万能检修卡静默解锁；固定黑匣子的钛合金卡扣上沾有新鲜白色特氟龙高压密封脂。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "u4", code = "物证 B-04", source = "艇内耗材领用清单",
+                    redactedHint = "特种润滑脂与万能检修卡归属核查",
+                    text = "清单显示：编号 ENG-01 万能检修卡归方轮机长个人持有；全艇仅轮机舱高压水泵使用白色特氟龙密封脂，其余舱室均无配发。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "u5", code = "物证 A-05", source = "3 号压载箱称重曲线",
+                    redactedHint = "艇尾压载箱异常增重与封口螺栓记录",
+                    text = "称重曲线显示 02:24 艇尾 3 号备用压载箱突然增重 4.8kg（与黑匣子净重分毫不差），且箱盖六角螺栓刚被 18mm 扭矩扳手拧紧过。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "u6", code = "物证 B-06", source = "舰桥与声呐舱互证日志",
+                    redactedHint = "雷艇长、宋声呐员与白研究员的轨迹核验",
+                    text = "航行仪与通话录音证实：雷艇长与宋声呐员 02:15–02:32 全程保持内线语音同步校准；白研究员刷卡进宿舍后直到 02:34 才刷卡出门。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "u7", code = "物证 B-07", source = "轮机工具箱扭矩扳手",
+                    redactedHint = "方轮机长随身工具的微量痕迹检验",
+                    text = "方轮机长工具腰包里的 18mm 扭矩扳手钳口卡着碎裂的蓝色防拆铅封漆片——与 3 号压载箱刚被拧开的封口漆完全同批次。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "u8", code = "物证 A-08", source = "加密卫星短报残页",
+                    redactedHint = "方轮机长私人储物柜夹层发现的交易暗语",
+                    text = "短报写明：某境外深海采矿财团愿出价五百万收购海渊七号矿脉黑匣子，要求在返港检修时趁拆洗 3 号压载箱夹带交货。",
+                    ownerSide = 0,
+                ),
+            ),
+            contradictions = listOf(
+                RedactedContradiction(
+                    id = "ux1", clueA = "u1", clueB = "u2",
+                    title = "热成像空岗十二分钟",
+                    explanation = "方轮机长谎称 02:10–02:35 寸步未离轮机舱，但红外热成像清楚记录他在 02:17–02:29 整整空岗 12 分钟！",
+                    confrontationLine = "「方轮机长，轮机舱的红外热成像不会说谎——02:17 到 02:29 你根本不在舱里，那十二分钟你去哪了？！」",
+                    implicatesSuspectId = "u_fang",
+                ),
+                RedactedContradiction(
+                    id = "ux2", clueA = "u3", clueB = "u4",
+                    title = "检修卡与特氟龙密封脂",
+                    explanation = "02:21 静默打开密码舱的正是他持有的 ENG-01 检修卡，黑匣子卡扣还沾着只有轮机舱才有的白色特氟龙密封脂！",
+                    confrontationLine = "「ENG-01 检修卡和白色特氟龙密封脂全艇只有你轮机舱独有，02:21 潜进密码舱拆走黑匣子的就是你！」",
+                    implicatesSuspectId = "u_fang",
+                ),
+                RedactedContradiction(
+                    id = "ux3", clueA = "u5", clueB = "u7",
+                    title = "压载箱增重与铅封漆片",
+                    explanation = "02:24 艇尾 3 号压载箱刚好增重 4.8kg，方轮机长的 18mm 扭矩扳手上还卡着压载箱防拆铅封的同批次碎漆片！",
+                    confrontationLine = "「3 号压载箱 02:24 凭空重了 4.8 公斤，你腰包里 18mm 扳手还卡着压载箱的蓝色封口漆片——黑匣子就在里面！」",
+                    implicatesSuspectId = "u_fang",
+                ),
+            ),
+            culpritId = "u_fang",
+            methodOptions = listOf(
+                RedactedChoice("sb_m1", "02:17 离岗刷 ENG-01 检修卡潜入密码舱盗取，藏入 3 号备用压载箱待返港夹带"),
+                RedactedChoice("sb_m2", "通过鱼雷发射管将黑匣子装入浮标提前释放到海面"),
+                RedactedChoice("sb_m3", "借声呐校准黑屏瞬间拆走主控台芯片并伪造失窃"),
+            ),
+            correctMethodId = "sb_m1",
+            motiveOptions = listOf(
+                RedactedChoice("sb_v1", "与境外深海采矿财团勾结，收受五百万重金盗卖矿脉数据"),
+                RedactedChoice("sb_v2", "不满艇长排班苛刻，蓄意破坏科考任务迫使提前返航"),
+                RedactedChoice("sb_v3", "隐瞒轮机舱重大机械故障，销毁航行数据免责"),
+            ),
+            correctMotiveId = "sb_v1",
+            truthSummary = "真凶是【方轮机长】。为境外采矿财团盗卖深海矿脉黑匣子，他趁 02:15 声呐校准空窗离开轮机舱，刷自己的 ENG-01 检修卡进入密码舱拆下 4.8kg 黑匣子，迅速锁进艇尾 3 号备用压载箱图谋返港拆洗时夹带出艇，最终被红外热成像、特氟龙密封脂与压载箱称重曲线彻底锁死。",
+        ),
+        RedactedCase(
+            id = CASE_AUCTION,
+            code = "案卷 #07",
+            title = "拍卖行的真假星月夜",
+            subtitle = "众目睽睽调包 · 恒湿曲线与双层画筒",
+            coverAsset = "art/redacted/case_theater.webp",
+            briefing = "20:00 压轴名画《雾港星月》在万众瞩目下从防弹恒湿箱取出上拍，专家用紫外灯复核时却惊呼画作竟是赝品！恒湿箱 19:30 封箱上锁后一直停在后台准备室，究竟谁在短短 30 分钟内完成了惊天调包？",
+            timeline = listOf(
+                "19:30  鉴定专家核验真迹无误，装入防弹恒湿箱并锁死",
+                "19:38  肖修复师拎着自带画筒进入准备室，称仅做箱外除尘",
+                "19:42  恒湿箱内部湿度传感器出现 90 秒骤降异常波谷",
+                "19:50  罗保安队长完成换岗交接并护送展箱推向舞台",
+                "20:00  开箱揭幕，紫外灯检出画作颜料系现代钛白赝品",
+            ),
+            suspects = listOf(
+                RedactedSuspect("a_cheng", "程拍卖师", "首席主拍官", "声称 19:30–19:58 一直在前台主持前序拍品，全场目睹。", portraitId = "s_qin"),
+                RedactedSuspect("a_xiao", "肖修复师", "特聘油画修复顾问", "声称 19:38 进准备室只擦了玻璃箱外框，绝未开箱也没碰画作。", portraitId = "s_bai"),
+                RedactedSuspect("a_luo", "罗保安队长", "展厅安保负责人", "声称 19:30–19:50 在门外走廊值守，仅见肖修复师进出一次。", portraitId = "s_wu"),
+                RedactedSuspect("a_meng", "孟收藏家", "特邀 VIP 竞拍嘉宾", "声称 19:25 起一直在二楼贵宾包厢品酒，有侍者作证。", portraitId = "s_jiang"),
+            ),
+            clues = listOf(
+                RedactedClue(
+                    id = "a1", code = "证词 A-01", source = "肖修复师口供",
+                    redactedHint = "关于 19:38 进入准备室与手提画筒的供述",
+                    text = "肖修复师一口咬定：「19:38 我进去只是拿鹿皮布擦了擦玻璃外壳反光，恒湿箱门我连碰都没碰；我背的画筒里只装了几张空保护纸。」",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "a2", code = "物证 B-02", source = "恒湿箱温湿度曲线",
+                    redactedHint = "19:30–20:00 密闭展箱内部湿度传感记录",
+                    text = "传感器曲线显示：19:30 封箱后箱内恒定 50% RH，但在 19:42 骤降至与室内一致的 34% RH 持续 90 秒——证明展箱在 19:42 被实实在在打开过！",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "a3", code = "物证 A-03", source = "赝品紫外光谱分析",
+                    redactedHint = "台上假《雾港星月》颜料与快干剂检测",
+                    text = "光谱分析显示：假画并非旧仿品，右下角补笔处检出未彻底挥发的「快干亚麻油 + 编号 TW-9 钛白荧光剂」，干燥时间不足 12 小时。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "a4", code = "物证 B-04", source = "修复工具箱成分核查",
+                    redactedHint = "肖修复师随身修复颜料管与备份钥匙检查",
+                    text = "稽查人员在肖修复师工具包里查获整管「编号 TW-9 钛白荧光剂」与同款快干亚麻油，且在准备室门框上方磁铁盒内发现了配制的备用展箱钥匙。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "a5", code = "物证 A-05", source = "手提画筒 X 光透视图",
+                    redactedHint = "对肖修复师随身碳纤维画筒的安检透视",
+                    text = "X 光透视震撼曝光：肖修复师声称只装保护纸的画筒竟是双层夹壁结构，内胆暗格里严丝合缝卷着一张带 19 世纪铅白底层的油画真迹！",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "a6", code = "物证 B-06", source = "前台与贵宾席核验表",
+                    redactedHint = "程拍卖师、罗保安与孟收藏家的时间证明",
+                    text = "录像核验确认：程拍卖师 19:30–19:58 全程站在聚光灯台上落槌；孟收藏家未离包厢；准备室走廊监控证实 19:30–19:50 仅肖修复师独自入室 7 分钟。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "a7", code = "物证 B-07", source = "画框暗扣微痕比对",
+                    redactedHint = "恒湿箱内衬与备用钥匙齿痕鉴定",
+                    text = "显微镜检出恒湿箱铜锁芯有新配黄铜钥匙刮痕，箱底绒布掉落一根与肖修复师白手套纤维完全吻合的蚕丝线头。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "a8", code = "物证 A-08", source = "地下画廊抵押催债函",
+                    redactedHint = "肖修复师手机备份中恢复的加密函件",
+                    text = "催债函披露：肖修复师因投资艺术品期货爆仓欠下八百万巨债，债主限他今晚交出《雾港星月》真迹抵债，否则将其移送法办。",
+                    ownerSide = 0,
+                ),
+            ),
+            contradictions = listOf(
+                RedactedContradiction(
+                    id = "ax1", clueA = "a1", clueB = "a2",
+                    title = "19:42 开箱湿度骤降",
+                    explanation = "肖修复师声称 19:38 进准备室只擦外壳未曾开箱，但 19:42 恒湿箱湿度从 50% 骤降至室内 34%，证明箱门在他独处时被打开了整整 90 秒！",
+                    confrontationLine = "「肖修复师，恒湿箱 19:42 湿度瞬间从 50% 跌到 34% 整整 90 秒——当时屋里只有你一个人，你还敢说没开过箱？！」",
+                    implicatesSuspectId = "a_xiao",
+                ),
+                RedactedContradiction(
+                    id = "ax2", clueA = "a3", clueB = "a4",
+                    title = "TW-9 钛白颜料同源",
+                    explanation = "台上刚干不到 12 小时的假画检出特有 TW-9 钛白荧光剂，正是肖修复师随身工具箱里的独门颜料！",
+                    confrontationLine = "「赝品上刚干不到半天的 TW-9 钛白荧光剂，和你工具包里那管颜料成分分毫不差——假画就是你亲手画的！」",
+                    implicatesSuspectId = "a_xiao",
+                ),
+                RedactedContradiction(
+                    id = "ax3", clueA = "a1", clueB = "a5",
+                    title = "双层画筒暗格藏真迹",
+                    explanation = "肖修复师谎称画筒里只有空保护纸，X 光却直接照出双层夹壁暗格里卷着 19 世纪铅白真迹！",
+                    confrontationLine = "「你说画筒里只装了空保护纸？X 光清清楚楚照出你双层暗格里卷着的 19 世纪铅白真迹——人赃并获！」",
+                    implicatesSuspectId = "a_xiao",
+                ),
+            ),
+            culpritId = "a_xiao",
+            methodOptions = listOf(
+                RedactedChoice("ac_m1", "19:42 借除尘独处用私配钥匙开恒湿箱，将亲绘赝品换入并把真迹卷藏进双层画筒"),
+                RedactedChoice("ac_m2", "20:00 推车上台经过幕布暗角时由保安顺手抽换画框"),
+                RedactedChoice("ac_m3", "提前三天在仓库把赝品装入展箱并篡改鉴定证书"),
+            ),
+            correctMethodId = "ac_m1",
+            motiveOptions = listOf(
+                RedactedChoice("ac_v1", "艺术品期货爆仓欠下八百万巨债，被迫盗取真迹抵债"),
+                RedactedChoice("ac_v2", "受孟收藏家重金收买故意搅黄拍卖压低流拍价"),
+                RedactedChoice("ac_v3", "不满拍卖行拖欠修复顾问费，企图公开羞辱主拍官"),
+            ),
+            correctMotiveId = "ac_v1",
+            truthSummary = "真凶是【肖修复师】。因期货爆仓背负八百万巨债，他连夜用自带 TW-9 钛白颜料赶制高仿赝品，19:38 借口给防弹恒湿箱除尘支开众人，19:42 用私配钥匙开箱完成调包，并把真迹卷入双层碳纤维画筒夹层，却被湿度曲线、颜料光谱与 X 光透视图彻底揭穿。",
+        ),
+        RedactedCase(
+            id = CASE_LIGHTHOUSE,
+            code = "案卷 #08",
+            title = "孤岛灯塔的第七次雾笛",
+            subtitle = "潮汐时间差 · 远程雾笛与高潮鞋印",
+            coverAsset = "art/redacted/case_clocktower.webp",
+            briefing = "大雾封岛夜，灯塔收藏家老严被发现遇害于码头货仓。岛上众人在 22:00 听见刺耳的第七次雾笛并随后发现尸体，四名登岛者在 22:00 时均身处餐厅互相作证——可码头潮汐水位线却揭露了一个令人震惊的时间差诡计！",
+            timeline = listOf(
+                "21:15  赵船长独自离开餐厅，称去检查防波堤缆绳",
+                "21:20  孤岛迎来当晚最高满潮水位（+3.2m，淹没码头低阶）",
+                "21:35  赵船长浑身带着水汽回到餐厅，与众人喝茶聊天",
+                "22:00  灯塔第七次雾笛突然反常拉响长鸣，随后潮水已退至 +2.1m",
+                "22:06  众人闻声赶往码头货仓，发现老严早已倒地身亡",
+            ),
+            suspects = listOf(
+                RedactedSuspect("l_yan", "严少爷", "老严侄子 · 唯一亲属", "声称 21:00 起一直在餐厅弹琴，22:00 雾笛响时众人都在。", portraitId = "s_shen"),
+                RedactedSuspect("l_zhao", "赵船长", "补给船船长 · 老严合伙人", "声称 21:15 仅在北防波堤绑缆绳，22:00 雾笛响时人在餐厅。", portraitId = "s_tang"),
+                RedactedSuspect("l_ning", "宁医生", "驻岛随行医师", "声称 21:00–22:00 在医务室整理药柜，21:50 进入餐厅。", portraitId = "s_lu"),
+                RedactedSuspect("l_mei", "梅厨娘", "灯塔老管家", "声称 21:00–22:00 在厨房与餐厅准备宵夜，从未去过码头。", portraitId = "s_chen"),
+            ),
+            clues = listOf(
+                RedactedClue(
+                    id = "l1", code = "证词 A-01", source = "赵船长口供",
+                    redactedHint = "关于 21:15 外出路线与 22:00 案发时间的辩解",
+                    text = "赵船长冷笑辩称：「22:00 雾笛拉响那会儿我正和大家坐在餐厅喝茶！至于 21:15 我只去了北侧防波堤紧缆绳，根本没靠近过南码头货仓！」",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "l2", code = "物证 B-02", source = "孤岛潮汐水位曲线图",
+                    redactedHint = "海事局实测 21:00–22:30 潮位升降记录",
+                    text = "潮汐曲线证实：当晚 21:20 迎来最高满潮（+3.2m，刚好漫过南码头货仓门前石阶），到 22:00 潮水已退落至 +2.1m，石阶完全干涸！",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "l3", code = "物证 A-03", source = "南码头货仓勘验图",
+                    redactedHint = "死前挣扎水痕、血迹冲刷线与铁钩残漆",
+                    text = "现场勘验惊现铁证：货仓门口石阶上的凶手撤离脚印边缘被海水冲刷半融，水线高达 +3.1m；凶器船用铁钩柄上蹭落着一块鲜红防锈漆。",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "l4", code = "物证 B-04", source = "雾笛控制箱电路勘验",
+                    redactedHint = "灯塔第七次雾笛为何在 22:00 自动长鸣",
+                    text = "电工拆检发现雾笛开关箱被人并联了一块延时 40 分钟的船用机械定时继电器（设定于 21:20 触发、22:00 准时拉响长鸣误导众人听觉时间）。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "l5", code = "物证 A-05", source = "补给船工具间与漆面核查",
+                    redactedHint = "赵船长补给船甲板漆色与定时继电器来源",
+                    text = "核查发现：岛上唯有赵船长的补给船使用同型号船用定时继电器（备件箱恰好少了一块），且其船舷与铁钩收纳架涂的正是同批号鲜红防锈漆！",
+                    ownerSide = 0,
+                ),
+                RedactedClue(
+                    id = "l6", code = "物证 B-06", source = "餐厅与北防波堤核验",
+                    redactedHint = "其余三人不在场证明及北防波堤缆绳状态",
+                    text = "查验确认：21:10–21:40 严少爷、梅厨娘与宁医生均有互证；北防波堤缆绳结上积满干盐霜，当晚根本无人触碰过！",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "l7", code = "物证 B-07", source = "赵船长胶靴泥沙检验",
+                    redactedHint = "21:35 回餐厅时靴底残留的海砂成分",
+                    text = "赵船长 21:35 脱在门口的防滑胶靴齿缝里嵌着南码头独有的黑玄武岩碎砂与湿润铁锈末，与北防波堤白砂完全不同。",
+                    ownerSide = 1,
+                ),
+                RedactedClue(
+                    id = "l8", code = "物证 A-08", source = "走私账册与举报信草稿",
+                    redactedHint = "老严锁在货仓铁盒里的海运审计记录",
+                    text = "审计草稿揭露：老严查实赵船长长期借补给船名义走私珍贵海洋文物并虚报保险，准备明早雾散后向海事警方实名举报。",
+                    ownerSide = 0,
+                ),
+            ),
+            contradictions = listOf(
+                RedactedContradiction(
+                    id = "lx1", clueA = "l2", clueB = "l3",
+                    title = "高潮水线戳穿死亡时间",
+                    explanation = "货仓门口凶手脚印被 +3.1m 海水冲刷，但 22:00 潮位已退到 +2.1m！证明真正行凶时间是 21:20 满潮时分，22:00 的雾笛纯属时间诡计！",
+                    confrontationLine = "「22:00 潮水早就退到 2.1 米了！货仓门口那串被 3.1 米高潮冲融的脚印铁证如山——真正案发是在 21:20，正是你离席的那段时间！」",
+                    implicatesSuspectId = "l_zhao",
+                ),
+                RedactedContradiction(
+                    id = "lx2", clueA = "l4", clueB = "l5",
+                    title = "40 分钟定时雾笛继电器",
+                    explanation = "雾笛控制箱被并联了 40 分钟延时船用继电器，恰好与赵船长补给船备件箱丢失的型号完全一致！",
+                    confrontationLine = "「雾笛箱里多出一块 40 分钟延时船用继电器，正好和你船上少掉的那块同型号——是你 21:20 行凶后定时制造了 22:00 的假警报！」",
+                    implicatesSuspectId = "l_zhao",
+                ),
+                RedactedContradiction(
+                    id = "lx3", clueA = "l1", clueB = "l7",
+                    title = "南码头玄武岩黑砂靴印",
+                    explanation = "赵船长谎称 21:15 只去过白砂北防波堤，胶靴齿缝里却嵌着南码头货仓独有的玄武岩黑砂与铁锈末！",
+                    confrontationLine = "「北防波堤全是白砂，缆绳结满干盐霜根本没人动过——你胶靴缝里的南码头黑玄武岩砂已经彻底出卖了你！」",
+                    implicatesSuspectId = "l_zhao",
+                ),
+            ),
+            culpritId = "l_zhao",
+            methodOptions = listOf(
+                RedactedChoice("lh_m1", "21:20 满潮时在南码头货仓行凶，并在雾笛箱接入 40 分钟延时继电器伪造 22:00 不在场证明"),
+                RedactedChoice("lh_m2", "22:00 趁大雾用渔网从灯塔顶层将老严推落防波堤"),
+                RedactedChoice("lh_m3", "21:50 在老严的夜间安神茶中下入河豚毒素"),
+            ),
+            correctMethodId = "lh_m1",
+            motiveOptions = listOf(
+                RedactedChoice("lh_v1", "借补给船走私海洋文物败露，阻止老严明早向海事警方实名举报"),
+                RedactedChoice("lh_v2", "觊觎灯塔古董藏品，企图抢走家族继承权"),
+                RedactedChoice("lh_v3", "因医疗费结算纠纷怀恨在心报复老严"),
+            ),
+            correctMotiveId = "lh_v1",
+            truthSummary = "真凶是【赵船长】。为掩盖走私海洋文物罪行，他趁 21:15 借口查缆绳潜赴南码头货仓在 21:20 满潮时杀害老严，同时在灯塔雾笛控制箱接入 40 分钟船用延时继电器，21:35 回到餐厅与众人同坐，借 22:00 响起的第七次雾笛伪造不在场证明，却被潮汐高水位冲刷线与南码头黑砂胶靴彻底击破。",
         ),
     )
 

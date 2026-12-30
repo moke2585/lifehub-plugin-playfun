@@ -511,5 +511,382 @@ window.REDACTED_EXHIBITS = (function () {
         rows: [['当日下午', '仅吴教授一人', '借口翻阅数据独留桌前，并用墨绿钢笔记录一串数字']],
       },
     },
+
+    /* ======================== 案卷 #05：玻璃花房的毒玫瑰 ======================== */
+    g1: {
+      kindTag: '📋 自述时间表',
+      caption: '齐博士口供 · 19:45–20:30 实验室滞留声明',
+      table: {
+        headers: ['自述时段', '申报位置', '药剂接触声明'],
+        rows: [
+          ['19:45 - 20:30', '2F 兰花标本室', '坚称未进毒理试剂间，未碰喷淋药箱'],
+        ],
+      },
+    },
+    g2: {
+      kindTag: '📈 喷淋液位曲线 SVG',
+      caption: '恒温兰花房自动喷淋主药箱液位监控（19:40–20:20）',
+      svg: svgWrap('0 0 360 144', `
+        <rect x="4" y="4" width="352" height="136" rx="6" fill="#16211e" stroke="#4f8274" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#a8e6cf">GREENHOUSE MIST TANK LEVEL (mL)</text>
+        <line x1="36" y1="116" x2="338" y2="116" stroke="#6d9c8e" stroke-width="1"/>
+        <line x1="36" y1="30" x2="36" y2="116" stroke="#6d9c8e" stroke-width="1"/>
+        <polyline points="40,88 150,88 168,46 245,46 276,104 334,104" fill="none" stroke="#ff8a65" stroke-width="2.4"/>
+        <circle cx="168" cy="46" r="4.5" fill="#ff5252"/>
+        <text x="176" y="42" font-size="9" font-weight="700" fill="#ffcdd2">19:58 异常突增 +450mL</text>
+        <circle cx="245" cy="46" r="4" fill="#ffd54f"/>
+        <text x="234" y="64" font-size="8.5" fill="#ffe082">20:10 定时喷淋</text>
+        <text x="40" y="130" font-size="8.5" fill="#9bc7b9">19:40</text>
+        <text x="152" y="130" font-size="8.5" fill="#ffab91">19:58</text>
+        <text x="240" y="130" font-size="8.5" fill="#ffe082">20:10</text>
+        <text x="314" y="130" font-size="8.5" fill="#9bc7b9">20:20</text>
+      `),
+    },
+    g3: {
+      kindTag: '🧪 毒理光谱仪报告',
+      caption: '20:10 花房喷头残液 + 空气采样质谱分析',
+      svg: svgWrap('0 0 360 132', `
+        <rect x="4" y="4" width="352" height="124" rx="6" fill="#181c28" stroke="#5c6bc0" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#c5cae9">UV-MS SPECTRUM · NOZZLE RESIDUE</text>
+        <line x1="26" y1="104" x2="338" y2="104" stroke="#7986cb" stroke-width="1"/>
+        <path d="M30 104 L105 104 L120 34 L135 104 L220 104 L236 48 L252 104 L334 104" fill="none" stroke="#64b5f6" stroke-width="2.2"/>
+        <text x="120" y="29" text-anchor="middle" font-size="9" font-weight="700" fill="#ff8a80">峰值#1: 乌头碱 (致死量)</text>
+        <text x="244" y="43" text-anchor="middle" font-size="9" font-weight="700" fill="#82b1ff">峰值#2: Indigo-7 蓝光示踪</text>
+      `),
+    },
+    g4: {
+      kindTag: '📊 毒理试剂柜刷卡日志',
+      caption: '剧毒试剂电子柜门禁与领用记录（19:30–20:10）',
+      table: {
+        headers: ['时间', '工牌编号', '领用人', '领用试剂明细'],
+        rows: [
+          ['19:52:14', 'ID-02', '齐博士', '乌头碱母液 500mL + Indigo-7 蓝色示踪剂'],
+        ],
+      },
+    },
+    g5: {
+      kindTag: '📐 玻璃花房密室平面图',
+      caption: '正门电子锁闭锁，北侧 40cm 换气百叶窗发现遗落物',
+      svg: svgWrap('0 0 360 144', `
+        <rect x="4" y="4" width="352" height="136" rx="6" fill="#f7eed9" stroke="#8a714d" stroke-width="1.5"/>
+        <rect x="24" y="26" width="206" height="98" fill="#e6efe4" stroke="#425e46" stroke-width="2"/>
+        <text x="34" y="44" font-size="10" font-weight="700" fill="#1e3522">恒温兰花玻璃房</text>
+        <rect x="96" y="120" width="60" height="8" fill="#5d4037"/>
+        <text x="126" y="136" text-anchor="middle" font-size="8.5" fill="#4e342e">正门电子锁（未开启）</text>
+        <rect x="108" y="22" width="46" height="8" fill="#c62828"/>
+        <text x="240" y="42" font-size="9" font-weight="700" fill="#b71c1c">北侧 40cm 换气百叶窗</text>
+        <text x="240" y="56" font-size="8.5" fill="#4e342e">直通喷淋主药箱注液口</text>
+        <text x="240" y="72" font-size="8.5" font-weight="700" fill="#8b1b17">滤网勾挂：「Q」字银袖扣</text>
+        <circle cx="131" cy="76" r="14" fill="rgba(198,40,40,0.16)" stroke="#c62828" stroke-dasharray="3 2"/>
+        <text x="131" y="79" text-anchor="middle" font-size="8.5" font-weight="700" fill="#8b1b17">陆教授</text>
+      `),
+    },
+    g6: {
+      kindTag: '📊 其余三人轨迹核验表',
+      caption: '锅炉房、门厅基站与出园闸机交叉核验',
+      table: {
+        headers: ['人员', '19:40–20:25 核验位置', '客观佐证'],
+        rows: [
+          ['韩园丁', '地下锅炉房', '每 10 分钟手签压力表记录'],
+          ['温小姐', '前台门厅', '跨洋通话基站锁定门厅'],
+          ['杜教授', '已离园', '19:55 停车场闸机放行照片'],
+        ],
+      },
+    },
+    g7: {
+      kindTag: '🔍 西装袖口紫外勘验',
+      caption: '齐博士左右袖扣对比与紫外蓝光反应',
+      table: {
+        headers: ['勘验项', '右袖现状', '左袖现状'],
+        rows: [
+          ['银色袖扣', '完好（刻字「Q」）', '缺失（撕扯线头新鲜）'],
+          ['365nm 紫外照检', '无荧光', '袖口边缘显 Indigo-7 亮蓝荧光'],
+        ],
+      },
+    },
+    g8: {
+      kindTag: '📄 期刊撤稿草稿残页',
+      caption: '陆教授抽屉查获的待发国际期刊邮件打印稿',
+      table: {
+        headers: ['收件方', '涉事作者', '处理决定'],
+        rows: [['《国际植物学季刊》编辑部', '齐博士（第一作者）', '实名举证数据造假撤稿，取消副所长提名']],
+      },
+    },
+
+    /* ======================== 案卷 #06：深海潜艇的失踪黑匣子 ======================== */
+    u1: {
+      kindTag: '📋 轮机长值班供述',
+      caption: '方轮机长关于 02:10–02:35 动力舱值守与门卡去向口供',
+      table: {
+        headers: ['时段', '自称所在舱室', 'ENG-01 检修卡声明'],
+        rows: [['02:10 - 02:35', '42°C 轮机舱修水泵（一步未离）', '声称上潜前已锁抽屉']],
+      },
+    },
+    u2: {
+      kindTag: '🌡️ 轮机舱红外热成像日志',
+      caption: '动力舱自动安全监控人体热源状态（02:10–02:35）',
+      svg: svgWrap('0 0 360 132', `
+        <rect x="4" y="4" width="352" height="124" rx="6" fill="#171421" stroke="#7e57c2" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#d1c4e9">ENGINE ROOM THERMAL SENSOR (36.5°C)</text>
+        <rect x="24" y="48" width="90" height="30" rx="3" fill="#ff7043"/>
+        <text x="69" y="67" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">02:10-02:17 在岗</text>
+        <rect x="118" y="48" width="126" height="30" rx="3" fill="#2a223b" stroke="#ef5350" stroke-dasharray="4 3"/>
+        <text x="181" y="67" text-anchor="middle" font-size="9" font-weight="700" fill="#ff8a80">02:17-02:29 空岗 12m</text>
+        <rect x="248" y="48" width="88" height="30" rx="3" fill="#ff7043"/>
+        <text x="292" y="67" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">02:29-02:35 返岗</text>
+      `),
+    },
+    u3: {
+      kindTag: '🔐 密码舱门禁与物证单',
+      caption: '02:21 静默解锁日志 + 钛合金卡扣化验',
+      table: {
+        headers: ['项目', '检出读数 / 成分'],
+        rows: [
+          ['02:21 静默开门刷卡', '万能检修卡 ENG-01'],
+          ['黑匣子卡扣残留物', '新鲜白色特氟龙高压密封脂'],
+        ],
+      },
+    },
+    u4: {
+      kindTag: '📊 全艇工牌与耗材配发簿',
+      caption: '万能检修卡与特种密封脂领用归属',
+      table: {
+        headers: ['物资 / 卡片', '唯一归属舱室', '责任人'],
+        rows: [
+          ['万能检修卡 ENG-01', '动力与液压部', '方轮机长个人持有'],
+          ['白色特氟龙高压密封脂', '仅轮机舱高压泵配发', '方轮机长领用保管'],
+        ],
+      },
+    },
+    u5: {
+      kindTag: '📐 潜艇剖面 + 压载称重',
+      caption: '艇尾 3 号备用压载箱 02:24 称重突变记录',
+      svg: svgWrap('0 0 360 138', `
+        <rect x="4" y="4" width="352" height="130" rx="6" fill="#13222e" stroke="#4fc3f7" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#b3e5fc">HAIYUAN-7 BALLAST #3 WEIGHT LOG</text>
+        <rect x="20" y="34" width="320" height="44" rx="22" fill="#1e3648" stroke="#81d4fa" stroke-width="1.5"/>
+        <text x="72" y="60" text-anchor="middle" font-size="9" fill="#e1f5fe">舰桥 / 声呐</text>
+        <text x="176" y="60" text-anchor="middle" font-size="9" fill="#ffe082">密码舱 (02:21)</text>
+        <rect x="242" y="42" width="84" height="28" rx="4" fill="#4a1e1e" stroke="#ff5252" stroke-width="1.5"/>
+        <text x="284" y="60" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffcdd2">3#压载 +4.8kg</text>
+        <text x="24" y="102" font-size="9" fill="#ffab91">02:24 读数骤增 +4.8kg（与黑匣子净重一致）· 18mm 螺栓新拧紧</text>
+        <text x="24" y="118" font-size="8.5" fill="#b3e5fc">防拆蓝色铅封碎裂脱落</text>
+      `),
+    },
+    u6: {
+      kindTag: '📊 其余三人值班互证表',
+      caption: '航行仪通话与宿舍门禁核验',
+      table: {
+        headers: ['船员', '02:15–02:34 轨迹', '互证记录'],
+        rows: [
+          ['雷艇长 & 宋声呐员', '舰桥 / 声呐室', '内线语音全程同步校准录音'],
+          ['白研究员', '船员宿舍', '02:12 刷进、02:34 刷出（门禁连续）'],
+        ],
+      },
+    },
+    u7: {
+      kindTag: '🔧 扭矩扳手钳口微观检测',
+      caption: '方轮机长腰包 18mm 扳手附着物比对',
+      table: {
+        headers: ['检材', '附着微粒', '色谱比对结论'],
+        rows: [['18mm 扭矩扳手钳口', '碎裂蓝色防拆铅封漆片', '与 3 号压载箱封口漆 100% 同批次']],
+      },
+    },
+    u8: {
+      kindTag: '📄 加密卫星短报残页',
+      caption: '方轮机长储物柜暗格截获的境外交易暗语',
+      table: {
+        headers: ['买方', '目标标的', '交货方式', '报酬'],
+        rows: [['境外深海采矿财团', '海渊七号矿脉黑匣子', '返港拆洗 3# 压载箱夹带', '五百万美元']],
+      },
+    },
+
+    /* ======================== 案卷 #07：拍卖行的真假星月夜 ======================== */
+    a1: {
+      kindTag: '📋 修复师口供表',
+      caption: '肖修复师关于准备室除尘与画筒物品声明',
+      table: {
+        headers: ['时段', '自称操作', '画筒内容申报'],
+        rows: [['19:38 - 19:45', '仅擦拭防弹展箱外玻璃，未开箱', '仅装数张空白保护纸']],
+      },
+    },
+    a2: {
+      kindTag: '📈 恒湿箱湿度曲线 SVG',
+      caption: '防弹展箱内部湿度传感（19:30 封箱 → 20:00 揭幕）',
+      svg: svgWrap('0 0 360 138', `
+        <rect x="4" y="4" width="352" height="130" rx="6" fill="#1b1c24" stroke="#90a4ae" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#cfd8dc">HUMIDITY BOX SENSOR (%RH · TARGET 50%)</text>
+        <line x1="34" y1="112" x2="338" y2="112" stroke="#607d8b"/>
+        <polyline points="36,44 136,44 152,96 206,96 226,48 334,48" fill="none" stroke="#4dd0e1" stroke-width="2.4"/>
+        <rect x="148" y="34" width="62" height="72" fill="rgba(239,83,80,0.18)" stroke="#ef5350" stroke-dasharray="3 2"/>
+        <text x="179" y="64" text-anchor="middle" font-size="9" font-weight="700" fill="#ffcdd2">19:42 开箱</text>
+        <text x="179" y="78" text-anchor="middle" font-size="8.5" fill="#ff8a80">50%→34% 90s</text>
+        <text x="36" y="125" font-size="8.5" fill="#90a4ae">19:30 封箱</text>
+        <text x="300" y="125" font-size="8.5" fill="#90a4ae">20:00</text>
+      `),
+    },
+    a3: {
+      kindTag: '🧪 赝品紫外光谱单',
+      caption: '台上假《雾港星月》颜料与干燥度鉴定',
+      table: {
+        headers: ['检测部位', '检出成分', '干燥时长'],
+        rows: [
+          ['右下角星辉笔触', 'TW-9 钛白荧光剂 + 快干亚麻油', '不足 12 小时（新鲜赶制）'],
+        ],
+      },
+    },
+    a4: {
+      kindTag: '📊 修复工具包查获清单',
+      caption: '肖修复师工具包与准备室门框暗盒核查',
+      table: {
+        headers: ['查获位置', '物证名称', '特征比对'],
+        rows: [
+          ['肖修复师工具包', 'TW-9 钛白荧光剂 + 快干亚麻油', '与赝品颜料光谱完全一致'],
+          ['准备室门框磁铁盒', '私配黄铜展箱备用钥匙', '齿痕吻合恒湿箱铜锁'],
+        ],
+      },
+    },
+    a5: {
+      kindTag: '🩻 画筒 X 光透视图 SVG',
+      caption: '碳纤维手提画筒双层夹壁安检透视影像',
+      svg: svgWrap('0 0 360 132', `
+        <rect x="4" y="4" width="352" height="124" rx="6" fill="#0f1b24" stroke="#4dd0e1" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#80deea">X-RAY SCAN · CARBON ART TUBE</text>
+        <rect x="28" y="38" width="304" height="58" rx="8" fill="#173042" stroke="#4dd0e1" stroke-width="2"/>
+        <rect x="42" y="48" width="276" height="16" rx="3" fill="#21465e" stroke="#80deea" stroke-dasharray="3 2"/>
+        <text x="180" y="59" text-anchor="middle" font-size="8.5" fill="#b2ebf2">表层：空白保护纸（伪装层）</text>
+        <rect x="42" y="68" width="276" height="20" rx="3" fill="#4a1c1c" stroke="#ffab40" stroke-width="1.6"/>
+        <text x="180" y="81" text-anchor="middle" font-size="9" font-weight="700" fill="#ffe082">双层暗格：卷藏 19 世纪铅白油画真迹！</text>
+        <text x="28" y="114" font-size="8.5" fill="#80deea">高密度铅白底层吸收 X 光呈显著亮带，与真迹画幅尺寸一致</text>
+      `),
+    },
+    a6: {
+      kindTag: '📊 走廊监控与前台核验',
+      caption: '19:30–19:58 全员在场位置交叉确认',
+      table: {
+        headers: ['人员', '19:30–19:58 核验状态'],
+        rows: [
+          ['程拍卖师', '前台聚光灯下连续主拍，全程有录像'],
+          ['孟收藏家', '二楼 VIP 包厢内未离开'],
+          ['准备室走廊监控', '19:38–19:45 仅肖修复师一人独自在室内'],
+        ],
+      },
+    },
+    a7: {
+      kindTag: '🔍 展箱铜锁与纤维鉴定',
+      caption: '恒湿箱锁芯刮痕及箱底掉落纤维比对',
+      table: {
+        headers: ['痕迹部位', '检验结论'],
+        rows: [
+          ['铜锁芯内壁', '新配黄铜钥匙新鲜划痕'],
+          ['展箱绒布底部', '掉落白色蚕丝手套纤维（与肖修复师手套同源）'],
+        ],
+      },
+    },
+    a8: {
+      kindTag: '📄 地下画廊催债函',
+      caption: '从肖修复师手机备份恢复的加密债务通牒',
+      table: {
+        headers: ['债务人', '欠款金额', '到期要求'],
+        rows: [['肖修复师', '八百万元（期货爆仓）', '今晚交出《雾港星月》真迹抵债']],
+      },
+    },
+
+    /* ======================== 案卷 #08：孤岛灯塔的第七次雾笛 ======================== */
+    l1: {
+      kindTag: '📋 赵船长口供表',
+      caption: '关于 21:15 外出路线与 22:00 餐厅在场自述',
+      table: {
+        headers: ['时段', '自称地点', '行动声明'],
+        rows: [
+          ['21:15 - 21:35', '北侧防波堤（白砂区）', '声称仅紧固缆绳，未去南码头货仓'],
+          ['22:00 雾笛响', '灯塔餐厅', '与众人同坐喝茶（不在场证明）'],
+        ],
+      },
+    },
+    l2: {
+      kindTag: '🌊 孤岛潮汐水位曲线 SVG',
+      caption: '海事局实测 21:00–22:30 潮位高度（南码头基准）',
+      svg: svgWrap('0 0 360 140', `
+        <rect x="4" y="4" width="352" height="132" rx="6" fill="#10202e" stroke="#4fc3f7" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#b3e5fc">ISLAND TIDE LEVEL CURVE (METERS)</text>
+        <line x1="32" y1="112" x2="338" y2="112" stroke="#546e7a"/>
+        <line x1="32" y1="42" x2="338" y2="42" stroke="#ef5350" stroke-dasharray="4 3"/>
+        <text x="228" y="37" font-size="8.5" fill="#ff8a80">货仓石阶水线 +3.1m</text>
+        <path d="M36 68 Q106 24 148 40 T268 88 L334 102" fill="none" stroke="#29b6f6" stroke-width="2.5"/>
+        <circle cx="116" cy="37" r="4.5" fill="#ff5252"/>
+        <text x="116" y="60" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffcdd2">21:20 满潮 +3.2m</text>
+        <circle cx="258" cy="85" r="4.5" fill="#ffd54f"/>
+        <text x="258" y="75" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffe082">22:00 退潮 +2.1m</text>
+      `),
+    },
+    l3: {
+      kindTag: '📐 南码头货仓水线勘验',
+      caption: '石阶脚印海水冲刷高度 + 凶器铁钩残漆记录',
+      table: {
+        headers: ['勘验位置', '关键物理特征'],
+        rows: [
+          ['货仓门口石阶', '撤离脚印被海水冲融，清晰潮湿水线高达 +3.1m'],
+          ['凶器船用铁钩', '木柄蹭落鲜红色防锈船漆'],
+        ],
+      },
+    },
+    l4: {
+      kindTag: '⚡ 雾笛控制箱电路图 SVG',
+      caption: '灯塔雾笛开关箱非法并联的船用延时继电器',
+      svg: svgWrap('0 0 360 132', `
+        <rect x="4" y="4" width="352" height="124" rx="6" fill="#182026" stroke="#ffca28" stroke-width="1.5"/>
+        <text x="14" y="20" font-size="10" font-weight="700" fill="#ffe082">FOGHORN RELAY TAMPER SCHEMATIC</text>
+        <rect x="20" y="44" width="84" height="44" rx="4" fill="#263238" stroke="#90a4ae"/>
+        <text x="62" y="64" text-anchor="middle" font-size="9" fill="#eceff1">21:20 手动</text>
+        <text x="62" y="78" text-anchor="middle" font-size="8.5" fill="#b0bec5">拨动启动</text>
+        <line x1="104" y1="66" x2="136" y2="66" stroke="#ffca28" stroke-width="2"/>
+        <rect x="136" y="40" width="110" height="52" rx="4" fill="#4a1e1e" stroke="#ff5252" stroke-width="1.8"/>
+        <text x="191" y="61" text-anchor="middle" font-size="9" font-weight="700" fill="#ffcdd2">船用机械延时继电器</text>
+        <text x="191" y="78" text-anchor="middle" font-size="8.5" fill="#ff8a80">延时 +40 分钟</text>
+        <line x1="246" y1="66" x2="274" y2="66" stroke="#ffca28" stroke-width="2"/>
+        <rect x="274" y="44" width="66" height="44" rx="4" fill="#1e3a2f" stroke="#66bb6a"/>
+        <text x="307" y="64" text-anchor="middle" font-size="9" fill="#c8e6c9">22:00</text>
+        <text x="307" y="78" text-anchor="middle" font-size="8.5" fill="#a5d6a7">准时鸣笛</text>
+      `),
+    },
+    l5: {
+      kindTag: '📊 补给船备件与船漆核查',
+      caption: '赵船长补给船工具间缺件及漆料批号比对',
+      table: {
+        headers: ['核查项', '补给船现状', '现场物证比对'],
+        rows: [
+          ['船用机械延时继电器', '备件箱缺损 1 块', '与雾笛箱非法并联件同型号'],
+          ['船舷防锈红漆', '同批号鲜红防锈漆', '与凶器铁钩残漆 100% 吻合'],
+        ],
+      },
+    },
+    l6: {
+      kindTag: '📊 餐厅互证与北堤勘验',
+      caption: '21:10–21:40 其余三人互证 + 北防波堤缆绳状态',
+      table: {
+        headers: ['核验对象', '客观结论'],
+        rows: [
+          ['严少爷 / 宁医生 / 梅厨娘', '21:10–21:40 在餐厅及医务室互相印证'],
+          ['北防波堤缆绳结', '表面积满干盐霜，当晚彻底无人触碰'],
+        ],
+      },
+    },
+    l7: {
+      kindTag: '🔍 防滑胶靴砂粒检验',
+      caption: '赵船长 21:35 脱于门口胶靴齿缝采样',
+      table: {
+        headers: ['采样部位', '检出成分', '岛内产地分布'],
+        rows: [['赵船长胶靴齿缝', '黑玄武岩碎砂 + 湿铁锈末', '仅南码头货仓滩涂独有（北堤为白砂）']],
+      },
+    },
+    l8: {
+      kindTag: '📄 走私账册与实名举报稿',
+      caption: '老严锁在货仓铁盒内的海运审计档案',
+      table: {
+        headers: ['被举报人', '涉嫌罪行', '举报计划'],
+        rows: [['赵船长（补给船）', '长期走私珍贵海洋文物并虚报海运保险', '明早雾散后向海事警方实名提交']],
+      },
+    },
   };
 })();
