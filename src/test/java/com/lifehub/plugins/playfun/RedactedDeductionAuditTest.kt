@@ -24,7 +24,7 @@ class RedactedDeductionAuditTest {
     @Test
     fun allCasesPassDoubleBlindDeductionGraphAndVisualExhibitAudit() {
         val cases = RedactedCaseLibrary.cases
-        assertEquals("应包含 4 起案件", 4, cases.size)
+        assertEquals("应包含 8 起案件", 8, cases.size)
 
         val exhibitsFile = locateExhibitsJs()
         val exhibitsJs = exhibitsFile.readText()
