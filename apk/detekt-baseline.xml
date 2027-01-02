@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:PlayFunApkProvider.kt$PlayFunApkProvider$override fun call(method: String, arg: String?, extras: Bundle?): Bundle</ID>
+    <ID>LongMethod:PlayFunApkProvider.kt$PlayFunApkProvider$override fun call(method: String, arg: String?, extras: Bundle?): Bundle</ID>
+    <ID>LoopWithTooManyJumpStatements:PlayFunApkStorage.kt$PlayFunApkStorage$while</ID>
+    <ID>UseCheckOrError:ContentResolverLanBridge.kt$ContentResolverLanBridge$throw IllegalStateException("宿主无响应：$method")</ID>
+    <ID>UseCheckOrError:ContentResolverLanBridge.kt$ContentResolverLanBridge$throw IllegalStateException("未找到 LifeHub 宿主 provider")</ID>
+    <ID>UseCheckOrError:PlayFunApkStorage.kt$PlayFunApkStorage$throw IllegalStateException( "集合 $collection 的记录数达到上限 ${PluginStorageLimits.MAX_RECORDS_PER_COLLECTION}", )</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -1,0 +1,197 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$(f &gt; 0 &amp;&amp; b.flags[f - 1].owner == 0) || (f &lt; 8 &amp;&amp; b.flags[f + 1].owner == 0)</ID>
+    <ID>ComplexCondition:BattleLine.kt$BattleLineEngine$troopDeck.isEmpty() &amp;&amp; tacticDeck.isEmpty() &amp;&amp; h0.isEmpty() &amp;&amp; h1.isEmpty()</ID>
+    <ID>ComplexCondition:Battleship.kt$BattleshipEngine$(hasHoriz &amp;&amp; dr == 0) || (hasVert &amp;&amp; dc == 0)</ID>
+    <ID>ComplexCondition:Chess.kt$ChessEngine$'K' in castling &amp;&amp; chars[63] == 'R' &amp;&amp; chars[61] == '.' &amp;&amp; chars[62] == '.' &amp;&amp; !isSquareAttacked(chars, 61, enemy) &amp;&amp; !isSquareAttacked(chars, 62, enemy)</ID>
+    <ID>ComplexCondition:Chess.kt$ChessEngine$'Q' in castling &amp;&amp; chars[56] == 'R' &amp;&amp; chars[57] == '.' &amp;&amp; chars[58] == '.' &amp;&amp; chars[59] == '.' &amp;&amp; !isSquareAttacked(chars, 59, enemy) &amp;&amp; !isSquareAttacked(chars, 58, enemy)</ID>
+    <ID>ComplexCondition:Chess.kt$ChessEngine$'k' in castling &amp;&amp; chars[7] == 'r' &amp;&amp; chars[5] == '.' &amp;&amp; chars[6] == '.' &amp;&amp; !isSquareAttacked(chars, 5, enemy) &amp;&amp; !isSquareAttacked(chars, 6, enemy)</ID>
+    <ID>ComplexCondition:Chess.kt$ChessEngine$'q' in castling &amp;&amp; chars[0] == 'r' &amp;&amp; chars[1] == '.' &amp;&amp; chars[2] == '.' &amp;&amp; chars[3] == '.' &amp;&amp; !isSquareAttacked(chars, 3, enemy) &amp;&amp; !isSquareAttacked(chars, 2, enemy)</ID>
+    <ID>ComplexCondition:Chess.kt$ChessEngine$wMinors.size == 1 &amp;&amp; bMinors.size == 1 &amp;&amp; wMinors[0].first == 'B' &amp;&amp; bMinors[0].first == 'B' &amp;&amp; wMinors[0].second == bMinors[0].second</ID>
+    <ID>ComplexCondition:CoopLabyrinthLevelSolverTest.kt$CoopLabyrinthLevelSolverTest$(x &gt; 0 &amp;&amp; lv.rows[y][x - 1] == '#') || (x + 1 &lt; COLS &amp;&amp; lv.rows[y][x + 1] == '#')</ID>
+    <ID>ComplexCondition:CoopLabyrinthLevelSolverTest.kt$CoopLabyrinthLevelSolverTest$x in l.x until (l.x + l.w) &amp;&amp; (y + 1 == l.y || (active &amp;&amp; y + 1 == l.ty))</ID>
+    <ID>ComplexCondition:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$(x &gt; 0 &amp;&amp; lv.rows[y][x - 1] == '#') || (x + 1 &lt; 16 &amp;&amp; lv.rows[y][x + 1] == '#')</ID>
+    <ID>ComplexCondition:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$x in l.x until (l.x + l.w) &amp;&amp; (y + 1 == l.y || (active &amp;&amp; y + 1 == l.ty))</ID>
+    <ID>ComplexCondition:PlayFunLobbyHandlers.kt$session.role == PlayFunLan.ROLE_HOST &amp;&amp; session.phase == PlayFunLan.PHASE_LOBBY &amp;&amp; session.addresses.isNotEmpty() &amp;&amp; session.port &gt; 0</ID>
+    <ID>ComplexCondition:PlayFunQrCode.kt$PlayFunQrCode$host.isBlank() || host.any { it.isWhitespace() || it == '/' || it == '\\' }</ID>
+    <ID>ComplexCondition:PlayFunRealtimeBus.kt$PlayFunRealtimeBus$seq &lt;= 0L || payload.isEmpty() || (latestGameId.isNotEmpty() &amp;&amp; latestGameId != gameId)</ID>
+    <ID>ComplexCondition:Quoridor.kt$QuoridorEngine$nr in 0 until BOARD_SIZE &amp;&amp; nc in 0 until BOARD_SIZE &amp;&amp; dist[nr][nc] == -1 &amp;&amp; !isBlockedBetween(walls, r, c, nr, nc)</ID>
+    <ID>ComplexCondition:SpiderSolitaire.kt$SpiderSolitaireEngine$!isSlot &amp;&amp; idx in targetPile.indices &amp;&amp; targetPile[idx].faceUp &amp;&amp; isValidDescendingRun(targetPile, idx)</ID>
+    <ID>ComplexCondition:SpiderSolitaire.kt$SpiderSolitaireEngine$idx != selIdx &amp;&amp; idx in pile.indices &amp;&amp; pile[idx].faceUp &amp;&amp; isValidDescendingRun(pile, idx)</ID>
+    <ID>ComplexCondition:Splendor.kt$SplendorEngine$topNeed &gt;= 2 &amp;&amp; board.bank[topColor] &gt;= 4 &amp;&amp; (ranked.size &lt; 3 || rng.nextInt(3) == 0)</ID>
+    <ID>ComplexCondition:TurtleSoup.kt$TurtleSoupEngine$state.mode == GameMode.LAN_2P &amp;&amp; !isRemote &amp;&amp; isLanGuest &amp;&amp; isWin</ID>
+    <ID>ComplexCondition:Xiangqi.kt$XiangqiEngine$fromRow !in 0 until XIANGQI_ROWS || fromCol !in 0 until XIANGQI_COLS || toRow !in 0 until XIANGQI_ROWS || toCol !in 0 until XIANGQI_COLS</ID>
+    <ID>ComplexCondition:Xiangqi.kt$XiangqiEngine$type == 'K' &amp;&amp; (c == col || (r == row &amp;&amp; abs(c - col) == 1))</ID>
+    <ID>CyclomaticComplexMethod:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickBattleLinePlay( engine: BattleLineEngine, b: BattleLineEngine.Board, tier: Tier, rng: Random, ): Map&lt;String, String&gt;?</ID>
+    <ID>CyclomaticComplexMethod:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickDotsMove(b: DotsAndBoxesEngine.Board, tier: Tier, rng: Random): Map&lt;String, String&gt;?</ID>
+    <ID>CyclomaticComplexMethod:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickPatchworkMove( engine: PatchworkEngine, b: PatchworkEngine.Board, tier: Tier, rng: Random, ): Map&lt;String, String&gt;</ID>
+    <ID>CyclomaticComplexMethod:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickTacticalGomoku(cells: String, empties: List&lt;Int&gt;, rng: Random): Int</ID>
+    <ID>CyclomaticComplexMethod:Batch8ChessTest.kt$Batch8ChessTest$@Test fun chessThreeTierAiDifficultyCalibration()</ID>
+    <ID>CyclomaticComplexMethod:BattleLine.kt$BattleLineEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:BattleLine.kt$BattleLineEngine$private fun chooseAiToken(board: Board): String?</ID>
+    <ID>CyclomaticComplexMethod:BattleLine.kt$BattleLineEngine$private fun handlePlay( state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:BattleLine.kt$BattleLineEngine$private fun maxPossibleScore( existing: List&lt;String&gt;, req: Int, fog: Boolean, unseen: List&lt;String&gt;, ): FormationScore</ID>
+    <ID>CyclomaticComplexMethod:Battleship.kt$BattleshipEngine$private fun chooseAiShot(board: Board, random: Random): Pair&lt;Int, Int&gt;?</ID>
+    <ID>CyclomaticComplexMethod:BlindClock.kt$BlindClockEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Chess.kt$ChessEngine$fun applyMove(board: Board, move: Move): Board?</ID>
+    <ID>CyclomaticComplexMethod:Chess.kt$ChessEngine$fun isSquareAttacked(chars: CharArray, sq: Int, bySide: Int): Boolean</ID>
+    <ID>CyclomaticComplexMethod:Chess.kt$ChessEngine$private fun genCastling( chars: CharArray, side: Int, castling: String, out: MutableList&lt;Move&gt;, )</ID>
+    <ID>CyclomaticComplexMethod:Codenames.kt$CodenamesEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:Codenames.kt$CodenamesEngine$override fun handleAction( state: GameStateEnvelope, action: String, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:CoopLabyrinthLevelSolverTest.kt$CoopLabyrinthLevelSolverTest$private fun reachableCells( lv: ParsedLevel, isFire: Boolean, openG1: Boolean, openG2: Boolean, extra: Set&lt;String&gt;, ): Set&lt;Pair&lt;Int, Int&gt;&gt;</ID>
+    <ID>CyclomaticComplexMethod:DotsAndBoxes.kt$DotsAndBoxesEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:DotsAndBoxes.kt$DotsAndBoxesEngine$private fun handleEdgePlay( state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:DrawGuess.kt$DrawGuessEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Emberstorm.kt$EmberstormEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:GlazeTile.kt$GlazeTileEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:Gomoku.kt$GomokuEngine$private fun scorePlacement(cells: CharArray, idx: Int, side: Int): Double</ID>
+    <ID>CyclomaticComplexMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun bfsShortestPlan( lv: ParsedLevel, isFire: Boolean, openG1: Boolean, openG2: Boolean, extra: Set&lt;String&gt;, ): BfsPlan</ID>
+    <ID>CyclomaticComplexMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun chooseSpiderGreedyMove(b: SpiderBoardState, seen: Set&lt;String&gt;): Triple&lt;Int, Int, Int&gt;?</ID>
+    <ID>CyclomaticComplexMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun evaluateCoopLabyrinthCurve(): SectionResult</ID>
+    <ID>CyclomaticComplexMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun evaluateMinesweeperLogic(): SectionResult</ID>
+    <ID>CyclomaticComplexMethod:LostCities.kt$LostCitiesEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:LostCities.kt$LostCitiesEngine$private fun chooseAiToken(board: Board): String?</ID>
+    <ID>CyclomaticComplexMethod:Mancala.kt$MancalaEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:Minesweeper.kt$MinesweeperEngine$private fun tap(state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Othello.kt$OthelloEngine$private fun handleMove( state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Patchwork.kt$PatchworkEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:Patchwork.kt$PatchworkEngine$private fun chooseAiMove(board: Board): String</ID>
+    <ID>CyclomaticComplexMethod:Patchwork.kt$PatchworkEngine$private fun handlePlay( state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:PlayFunLobbyHandlers.kt$internal fun PlayFunPlugin.loadLobby(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>CyclomaticComplexMethod:PlayFunPlugin.kt$PlayFunPlugin$internal fun playPageId(gameId: String): String</ID>
+    <ID>CyclomaticComplexMethod:PlayFunPlugin.kt$PlayFunPlugin$private fun loadPlay(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>CyclomaticComplexMethod:PlayFunRedactedHandlers.kt$internal fun PlayFunPlugin.loadRedactedBrief(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>CyclomaticComplexMethod:PlayFunRedactedHandlers.kt$internal fun PlayFunPlugin.loadRedactedSnapshot(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>CyclomaticComplexMethod:Quoridor.kt$QuoridorEngine$private fun handleMoveOrWall( state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:RedactedDeductionAuditTest.kt$RedactedDeductionAuditTest$@Test fun allCasesPassDoubleBlindDeductionGraphAndVisualExhibitAudit()</ID>
+    <ID>CyclomaticComplexMethod:RedactedGame.kt$RedactedGameEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>CyclomaticComplexMethod:SpiderSolitaire.kt$SpiderSolitaireEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>CyclomaticComplexMethod:SpiderSolitaire.kt$SpiderSolitaireEngine$private fun tap(state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Splendor.kt$SplendorEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>CyclomaticComplexMethod:TurtleSoup.kt$TurtleSoupEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>CyclomaticComplexMethod:Xiangqi.kt$XiangqiEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>CyclomaticComplexMethod:Xiangqi.kt$XiangqiEngine$private fun isKingInCheck(cells: CharArray, side: Int): Boolean</ID>
+    <ID>CyclomaticComplexMethod:Xiangqi.kt$XiangqiEngine$private fun isSquareAttacked(cells: CharArray, idx: Int, bySide: Int): Boolean</ID>
+    <ID>CyclomaticComplexMethod:Xiangqi.kt$XiangqiEngine$private fun pseudoMoves(cells: CharArray, side: Int): List&lt;Int&gt;</ID>
+    <ID>CyclomaticComplexMethod:Yahtzee.kt$YahtzeeEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>FunctionNaming:PlayFunPlugin.kt$PlayFunPlugin$internal fun Navigate(pageId: String, params: Map&lt;String, String&gt; = emptyMap()): PluginActionResult</ID>
+    <ID>LargeClass:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest</ID>
+    <ID>LargeClass:Chess.kt$ChessEngine : PlayFunGameEngine</ID>
+    <ID>LargeClass:PlayFunPlugin.kt$PlayFunPlugin : PluginModule</ID>
+    <ID>LargeClass:PlayFunPluginTest.kt$PlayFunPluginTest</ID>
+    <ID>LargeClass:RedactedGame.kt$RedactedCaseLibrary</ID>
+    <ID>LargeClass:RedactedGame.kt$RedactedGameEngine : PlayFunGameEngine</ID>
+    <ID>LongMethod:BattleLine.kt$BattleLineEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>LongMethod:BlindClock.kt$BlindClockEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>LongMethod:BoardGamesSelfPlayTest.kt$BoardGamesSelfPlayTest$@Test fun battleshipSelfPlayEnforcesNoLeakAndLanSyncConsistency()</ID>
+    <ID>LongMethod:BoardGamesSelfPlayTest.kt$BoardGamesSelfPlayTest$@Test fun codenamesSingleAndCoopSelfPlayAuditNoHiddenDeadlock()</ID>
+    <ID>LongMethod:Chess.kt$ChessEngine$fun applyMove(board: Board, move: Move): Board?</ID>
+    <ID>LongMethod:Codenames.kt$CodenamesEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>LongMethod:DrawGuess.kt$DrawGuessEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>LongMethod:Emberstorm.kt$EmberstormEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>LongMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun evaluateCoopLabyrinthCurve(): SectionResult</ID>
+    <ID>LongMethod:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun evaluateMinesweeperLogic(): SectionResult</ID>
+    <ID>LongMethod:LostCities.kt$LostCitiesEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>LongMethod:Minesweeper.kt$MinesweeperEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>LongMethod:Minesweeper.kt$MinesweeperEngine$private fun tap(state: GameStateEnvelope, params: Map&lt;String, String&gt;, nowMillis: Long): GameStepResult</ID>
+    <ID>LongMethod:PlayFunBoardGamesPluginTest.kt$PlayFunBoardGamesPluginTest$@Test fun boardDetailShowsStatsAndStartsXiangqiSingle()</ID>
+    <ID>LongMethod:PlayFunBoardGamesPluginTest.kt$PlayFunBoardGamesPluginTest$@Test fun gomokuSingleFlowPlacementUndoAndWinWritesHistoryOnce()</ID>
+    <ID>LongMethod:PlayFunBoardGamesPluginTest.kt$PlayFunBoardGamesPluginTest$@Test fun xiangqiLanCheckmateFinalizesBothSidesWithOppositeResults()</ID>
+    <ID>LongMethod:PlayFunBoardGamesPluginTest.kt$PlayFunBoardGamesPluginTest$@Test fun xiangqiLanHostClientMoveSyncAndBothSidesRecordResult()</ID>
+    <ID>LongMethod:PlayFunHistoryAndSettings.kt$internal fun PlayFunPlugin.historyItem(record: HistoryRecord, withActions: Boolean = true): PluginDataItem</ID>
+    <ID>LongMethod:PlayFunLan.kt$PlayFunLan$private fun onMessage( storage: PluginStorage, session: LanSession, payloadJson: String, nowMillis: Long, ): PluginLanEventResponse</ID>
+    <ID>LongMethod:PlayFunLobbyHandlers.kt$internal fun PlayFunPlugin.loadLobby(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:PlayFunPlugin.kt$PlayFunPlugin$private fun loadDetail(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:PlayFunPlugin.kt$PlayFunPlugin$private fun loadPlay(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:PlayFunPluginTest.kt$PlayFunPluginTest$@Test fun hubFiltersMatchSupportedModesWithoutDuplicatingCards()</ID>
+    <ID>LongMethod:PlayFunPluginTest.kt$PlayFunPluginTest$@Test fun lanClientJoinsReceivesBoardSizeAndLosesWhenOpponentFinishesFirst()</ID>
+    <ID>LongMethod:PlayFunPluginTest.kt$PlayFunPluginTest$@Test fun lobbyHostFlowSyncsBoardSizeStartProgressAndTargetWin()</ID>
+    <ID>LongMethod:PlayFunRedactedHandlers.kt$internal fun PlayFunPlugin.loadRedactedBrief(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:PlayFunRedactedHandlers.kt$internal fun PlayFunPlugin.loadRedactedClues(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:PlayFunRedactedHandlers.kt$internal fun PlayFunPlugin.loadRedactedSnapshot(context: PluginPageDataContext): PluginDataResult</ID>
+    <ID>LongMethod:RedactedGame.kt$RedactedGameEngine$internal fun buildDossierBook(state: GameStateEnvelope): PluginBookData</ID>
+    <ID>LongMethod:RedactedGame.kt$RedactedGameEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>LongMethod:SpiderSolitaire.kt$SpiderSolitaireEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>LongMethod:Splendor.kt$SplendorEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>LongMethod:TurtleSoup.kt$TurtleSoupEngine$private fun applyToken( state: GameStateEnvelope, token: String, nowMillis: Long, isRemote: Boolean, ): GameStepResult</ID>
+    <ID>LongMethod:TwentyFortyEightEngineTest.kt$TwentyFortyEightEngineTest$@Test fun catalogExposesGamesSupportingBothModes()</ID>
+    <ID>LongMethod:Xiangqi.kt$XiangqiEngine$override fun renderBoard(state: GameStateEnvelope, viewerId: String): PluginMotionBoardData</ID>
+    <ID>LongMethod:Xiangqi.kt$XiangqiEngine$private fun pseudoMoves(cells: CharArray, side: Int): List&lt;Int&gt;</ID>
+    <ID>LongMethod:Yahtzee.kt$YahtzeeEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>LoopWithTooManyJumpStatements:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$for</ID>
+    <ID>LoopWithTooManyJumpStatements:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Batch8ChessTest.kt$Batch8ChessTest$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BattleLine.kt$BattleLineEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BattleLine.kt$BattleLineEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Battleship.kt$BattleshipEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Battleship.kt$BattleshipEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:BoardGamesSelfPlayTest.kt$BoardGamesSelfPlayTest$for</ID>
+    <ID>LoopWithTooManyJumpStatements:CoopLabyrinthLevelSolverTest.kt$CoopLabyrinthLevelSolverTest$for</ID>
+    <ID>LoopWithTooManyJumpStatements:DotsAndBoxes.kt$DotsAndBoxesEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:GlazeTile.kt$GlazeTileEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$for</ID>
+    <ID>LoopWithTooManyJumpStatements:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$while</ID>
+    <ID>LoopWithTooManyJumpStatements:LostCities.kt$LostCitiesEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Mancala.kt$MancalaEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Othello.kt$OthelloEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Patchwork.kt$PatchworkEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PlayFunPlugin.kt$PlayFunPlugin$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Xiangqi.kt$XiangqiEngine$for</ID>
+    <ID>MatchingDeclarationName:AirHockey.kt$AirHockeyEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Artillery.kt$ArtilleryEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Ashcrypt.kt$AshcryptEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:BattleLine.kt$BattleLineEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Battleship.kt$BattleshipEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Billiards.kt$BilliardsEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:BlindClock.kt$BlindClockEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Chess.kt$ChessEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Codenames.kt$CodenamesEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:CoopLabyrinth.kt$CoopLabyrinthEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:DotsAndBoxes.kt$DotsAndBoxesEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:DrawGuess.kt$DrawGuessEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:DuelArena.kt$DuelArenaEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Emberstorm.kt$EmberstormEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:GlazeTile.kt$GlazeTileEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Lightcycle.kt$LightcycleEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:LostCities.kt$LostCitiesEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Mancala.kt$MancalaEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Othello.kt$OthelloEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Patchwork.kt$PatchworkEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Quoridor.kt$QuoridorEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Splendor.kt$SplendorEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:TurtleSoup.kt$TurtleSoupEngine : PlayFunGameEngine</ID>
+    <ID>MatchingDeclarationName:Yahtzee.kt$YahtzeeEngine : PlayFunGameEngine</ID>
+    <ID>NestedBlockDepth:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickBattleLinePlay( engine: BattleLineEngine, b: BattleLineEngine.Board, tier: Tier, rng: Random, ): Map&lt;String, String&gt;?</ID>
+    <ID>NestedBlockDepth:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickPatchworkMove( engine: PatchworkEngine, b: PatchworkEngine.Board, tier: Tier, rng: Random, ): Map&lt;String, String&gt;</ID>
+    <ID>NestedBlockDepth:AiDifficultyBenchmarkTest.kt$AiDifficultyBenchmarkTest$private fun pickTacticalQuoridor( engine: QuoridorEngine, b: QuoridorEngine.Board, moves: List&lt;Pair&lt;Int, Int&gt;&gt;, ): Map&lt;String, String&gt;</ID>
+    <ID>NestedBlockDepth:BattleLine.kt$BattleLineEngine$fun applyToken(board: Board, token: String): Board?</ID>
+    <ID>NestedBlockDepth:BattleLine.kt$BattleLineEngine$private fun chooseAiToken(board: Board): String?</ID>
+    <ID>NestedBlockDepth:BattleLine.kt$BattleLineEngine.Companion$fun evaluateFormation(cards: List&lt;String&gt;, requiredSize: Int, fog: Boolean): FormationScore</ID>
+    <ID>NestedBlockDepth:Battleship.kt$BattleshipEngine$private fun chooseAiShot(board: Board, random: Random): Pair&lt;Int, Int&gt;?</ID>
+    <ID>NestedBlockDepth:BoardGamesSelfPlayTest.kt$BoardGamesSelfPlayTest$private fun findRandomBuyParams( engine: PatchworkEngine, board: PatchworkEngine.Board, rng: Random, ): Map&lt;String, String&gt;?</ID>
+    <ID>NestedBlockDepth:Chess.kt$ChessEngine$private fun genPawn( chars: CharArray, side: Int, from: Int, r: Int, c: Int, epSquare: Int, out: MutableList&lt;Move&gt;, )</ID>
+    <ID>NestedBlockDepth:CoopLabyrinthLevelSolverTest.kt$CoopLabyrinthLevelSolverTest$private fun reachableCells( lv: ParsedLevel, isFire: Boolean, openG1: Boolean, openG2: Boolean, extra: Set&lt;String&gt;, ): Set&lt;Pair&lt;Int, Int&gt;&gt;</ID>
+    <ID>NestedBlockDepth:GlazeTile.kt$GlazeTileEngine$private fun chooseAiToken(board: Board): String?</ID>
+    <ID>NestedBlockDepth:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun bfsShortestPlan( lv: ParsedLevel, isFire: Boolean, openG1: Boolean, openG2: Boolean, extra: Set&lt;String&gt;, ): BfsPlan</ID>
+    <ID>NestedBlockDepth:LevelAndPuzzleDifficultyTest.kt$LevelAndPuzzleDifficultyTest$private fun evaluateMinesweeperLogic(): SectionResult</ID>
+    <ID>NestedBlockDepth:LostCities.kt$LostCitiesEngine$private fun chooseAiToken(board: Board): String?</ID>
+    <ID>NestedBlockDepth:Patchwork.kt$PatchworkEngine$private fun chooseAiMove(board: Board): String</ID>
+    <ID>NestedBlockDepth:Quoridor.kt$QuoridorEngine$fun validPawnMoves(board: Board, side: Int): Set&lt;Pair&lt;Int, Int&gt;&gt;</ID>
+    <ID>NestedBlockDepth:Xiangqi.kt$XiangqiEngine$private fun isKingInCheck(cells: CharArray, side: Int): Boolean</ID>
+    <ID>NestedBlockDepth:Xiangqi.kt$XiangqiEngine$private fun isSquareAttacked(cells: CharArray, idx: Int, bySide: Int): Boolean</ID>
+    <ID>NestedBlockDepth:Xiangqi.kt$XiangqiEngine$private fun pseudoMoves(cells: CharArray, side: Int): List&lt;Int&gt;</ID>
+    <ID>SpreadOperator:PlayFunPlugin.kt$PlayFunPlugin$(*playRefreshSources(ctx.gameId), SOURCE_LOBBY, message = step.message)</ID>
+    <ID>SpreadOperator:PlayFunPlugin.kt$PlayFunPlugin$(*playRefreshSources(ctx.gameId), message = "已重新开始（${engine.boardLabel(side)}）")</ID>
+    <ID>SpreadOperator:PlayFunPlugin.kt$PlayFunPlugin$(*playRefreshSources(ctx.gameId), message = step.message)</ID>
+    <ID>SpreadOperator:PlayFunRedactedHandlers.kt$( *playRefreshSources(GameCatalog.ID_REDACTED), message = "已拆封 ${selected.code}《${selected.title}》", )</ID>
+    <ID>UnusedParameter:PlayFunLan.kt$PlayFunLan$session: LanSession</ID>
+    <ID>UnusedParameter:PlayFunLobbyHandlers.kt$context: PluginActionContext</ID>
+    <ID>UnusedParameter:PlayFunPlugin.kt$PlayFunPlugin$gameId: String</ID>
+    <ID>UnusedParameter:RedactedGame.kt$RedactedGameEngine$isRemote: Boolean</ID>
+    <ID>UnusedPrivateProperty:Batch7BoardGamesTest.kt$Batch7BoardGamesTest$val testCard = SplendorEngine.CARD_MAP[3]!! // tier 1, bonus=0(白), pts=1, cost=[0,0,4,0,0]</ID>
+    <ID>UnusedPrivateProperty:Battleship.kt$BattleshipEngine$attempt</ID>
+    <ID>UnusedPrivateProperty:RedactedGameTest.kt$RedactedGameTest$val clueC3 = caseData.clues.first { it.id == "c3" } // 探员 A</ID>
+  </CurrentIssues>
+</SmellBaseline>

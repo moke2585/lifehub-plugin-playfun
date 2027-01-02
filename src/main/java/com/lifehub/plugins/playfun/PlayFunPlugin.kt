@@ -6,7 +6,6 @@ import com.lifehub.pluginapi.PluginAction
 import com.lifehub.pluginapi.PluginActionContext
 import com.lifehub.pluginapi.PluginActionHandler
 import com.lifehub.pluginapi.PluginActionResult
-import com.lifehub.pluginapi.PluginConfirmDialog
 import com.lifehub.pluginapi.PluginDataAction
 import com.lifehub.pluginapi.PluginDataItem
 import com.lifehub.pluginapi.PluginDataLimits
@@ -16,14 +15,13 @@ import com.lifehub.pluginapi.PluginMetric
 import com.lifehub.pluginapi.PluginMotionStyle
 import com.lifehub.pluginapi.PluginPageDataContext
 import com.lifehub.pluginapi.PluginPageDataHandler
-import com.lifehub.pluginapi.PluginPageDataRequest
-import com.lifehub.pluginapi.PluginQrCodeData
-import com.lifehub.pluginapi.PluginQrScanContract
 import com.lifehub.pluginapi.PluginStorage
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+
 
 /**
  * 玩趣（PlayFun）插件入口：游戏大厅、详情、联机房间、对局、对局设置、历史与设置。
@@ -36,62 +34,121 @@ import java.util.Locale
 object PlayFunPlugin : PluginModule {
 
     const val PLUGIN_ID = "com.lifehub.plugin.playfun"
-    private const val PREFIX = "com.lifehub.plugin.playfun."
+
+    internal const val PREFIX = "com.lifehub.plugin.playfun."
 
     const val SOURCE_HUB = "hub_games"
+
     const val SOURCE_DETAIL = "game_detail"
+
     const val SOURCE_LOBBY = "lobby_state"
+
     const val SOURCE_PLAY = "play_state"
+
     const val SOURCE_OPTIONS = "play_options"
+
     const val SOURCE_HISTORY = "history"
+
     const val SOURCE_SETTINGS = "settings_state"
+
+    private const val COLLECTION_PREFS = "playfun_prefs"
+    private const val PREF_FAVORITES_ID = "favorites"
+
     const val SOURCE_BOARD_OPTIONS = "board_options"
+
     const val SOURCE_REDACTED_BRIEF = "redacted_brief"
+
     const val SOURCE_REDACTED_CLUES = "redacted_clues"
+
     const val SOURCE_REDACTED_SUSPECTS = "redacted_suspects"
+
     const val SOURCE_REDACTED_CASES = "redacted_cases"
+
     const val SOURCE_REDACTED_DOSSIER = "redacted_dossier"
+
     const val SOURCE_REDACTED_SNAPSHOT = "redacted_snapshot"
 
     const val ACTION_OPEN_SETTINGS = PREFIX + "open_settings"
+
     const val ACTION_OPEN_HISTORY = PREFIX + "open_history"
+
     const val ACTION_HUB_FILTER = PREFIX + "hub_filter"
+
     const val ACTION_HUB_RESET_FILTERS = PREFIX + "hub_reset_filters"
+
+    const val ACTION_TOGGLE_FAVORITE = PREFIX + "toggle_favorite"
+
     const val ACTION_HUB_RESUME = PREFIX + "hub_resume"
+
     const val ACTION_GAME_START = PREFIX + "game_start"
+
     const val ACTION_BOARD_SIZE_SET = PREFIX + "board_size_set"
+
     const val ACTION_OPEN_LOBBY_HOST = PREFIX + "open_lobby_host"
+
     const val ACTION_OPEN_LOBBY_JOIN = PREFIX + "open_lobby_join"
+
     const val ACTION_LOBBY_CREATE = PREFIX + "lobby_create"
+
     const val ACTION_LOBBY_JOIN = PREFIX + "lobby_join"
+
     const val ACTION_LOBBY_REFRESH = PREFIX + "lobby_refresh"
+
     const val ACTION_LOBBY_BOARD_SIZE = PREFIX + "lobby_board_size"
+
     const val ACTION_LOBBY_START = PREFIX + "lobby_start"
+
     const val ACTION_LOBBY_LEAVE = PREFIX + "lobby_leave"
+
     const val ACTION_LOBBY_SCAN = PREFIX + "lobby_scan"
+
     const val ACTION_LOBBY_SCAN_RESULT = PREFIX + "lobby_scan_result"
+
     const val ACTION_PLAY_SWIPE = PREFIX + "play_swipe"
+
     const val ACTION_PLAY_TAP = PREFIX + "play_tap"
+
     const val ACTION_PLAY_DROP = PREFIX + "play_drop"
+
     const val ACTION_PLAY_TOGGLE_FLAG = PREFIX + "play_toggle_flag"
+
     const val ACTION_PLAY_DEAL = PREFIX + "play_deal"
+
     const val ACTION_REDACTED_CASE = PREFIX + "redacted_case"
+
     const val ACTION_PLAY_FINISH_LOCAL = PREFIX + "play_finish_local"
+
     /** 高频实时联机帧发送（零存储读写，供双机同房肉鸽合作使用）。 */
     const val ACTION_PLAY_RT_SEND = PREFIX + "play_rt_send"
+
     const val ACTION_AIRHOCKEY_CONFIG = PREFIX + "airhockey_config"
+
     const val ACTION_PLAY_UNDO = PREFIX + "play_undo"
+
     const val ACTION_PLAY_RESTART = PREFIX + "play_restart"
+
     const val ACTION_PLAY_END = PREFIX + "play_end"
+
     const val ACTION_PLAY_OPTIONS_END = PREFIX + "play_options_end"
+
     const val ACTION_BOARD_OPTIONS_END = PREFIX + "board_options_end"
+
     const val ACTION_BOARD_OPEN_LOBBY = PREFIX + "board_open_lobby"
+
     const val ACTION_BOARD_BACK_PLAY = PREFIX + "board_back_play"
+
     const val ACTION_HISTORY_REPLAY = PREFIX + "history_replay"
+
     const val ACTION_HISTORY_DELETE = PREFIX + "history_delete"
+
     const val ACTION_HISTORY_FILTER = PREFIX + "history_filter"
+
     const val ACTION_SETTINGS_SAVE = PREFIX + "settings_save"
+
     const val ACTION_SETTINGS_CLEAR_HISTORY = PREFIX + "settings_clear_history"
+
+    private val DATE_TIME_FORMATTER: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
     override val pluginId: String = PLUGIN_ID
 
@@ -100,6 +157,7 @@ object PlayFunPlugin : PluginModule {
         ACTION_OPEN_HISTORY to PluginActionHandler { _ -> Navigate("history") },
         ACTION_HUB_FILTER to PluginActionHandler(::hubFilter),
         ACTION_HUB_RESET_FILTERS to PluginActionHandler(::hubResetFilters),
+        ACTION_TOGGLE_FAVORITE to PluginActionHandler(::toggleFavoriteGame),
         ACTION_HUB_RESUME to PluginActionHandler(::hubResume),
         ACTION_GAME_START to PluginActionHandler(::gameStart),
         ACTION_BOARD_SIZE_SET to PluginActionHandler(::boardSizeSet),
@@ -157,12 +215,12 @@ object PlayFunPlugin : PluginModule {
     // 通用工具
     // ---------------------------------------------------------------------
 
-    private fun now(): Long = PlayFunRuntime.clock()
+    internal fun now(): Long = PlayFunRuntime.clock()
 
-    private fun Navigate(pageId: String, params: Map<String, String> = emptyMap()): PluginActionResult =
+    internal fun Navigate(pageId: String, params: Map<String, String> = emptyMap()): PluginActionResult =
         PluginActionResult.Navigate(pageId, params)
 
-    private fun okRefresh(
+    internal fun okRefresh(
         vararg sourceIds: String,
         message: String? = null,
     ): PluginActionResult = PluginActionResult.Refresh(
@@ -170,23 +228,23 @@ object PlayFunPlugin : PluginModule {
         sourceIds = sourceIds.toList(),
     )
 
-    private fun storageOrNull(context: PluginActionContext): PluginStorage? = context.storage
+    internal fun storageOrNull(context: PluginActionContext): PluginStorage? = context.storage
 
-    private fun storageOrNull(context: PluginPageDataContext): PluginStorage? = context.storage
+    internal fun storageOrNull(context: PluginPageDataContext): PluginStorage? = context.storage
 
-    private fun storageError(): PluginDataResult = PluginDataResult(
+    internal fun storageError(): PluginDataResult = PluginDataResult(
         emptyTitle = "无法读取数据",
         emptyMessage = "需要存储授权后才能使用玩趣。",
         isError = true,
     )
 
-    private fun failure(message: String): PluginActionResult = PluginActionResult.Failure(message)
+    internal fun failure(message: String): PluginActionResult = PluginActionResult.Failure(message)
 
-    private fun formatScore(score: Int): String = formatPlayFunScore(score)
+    internal fun formatScore(score: Int): String = formatPlayFunScore(score)
 
     private fun formatScoreOrDash(score: Int): String = formatPlayFunScoreOrDash(score)
 
-    private fun formatDuration(totalSeconds: Int): String {
+    internal fun formatDuration(totalSeconds: Int): String {
         val seconds = totalSeconds.coerceAtLeast(0)
         val hours = seconds / 3600
         val minutes = (seconds % 3600) / 60
@@ -198,11 +256,8 @@ object PlayFunPlugin : PluginModule {
         }
     }
 
-    private fun formatDateTime(millis: Long): String =
+    internal fun formatDateTime(millis: Long): String =
         DATE_TIME_FORMATTER.format(Instant.ofEpochMilli(millis))
-
-    private val DATE_TIME_FORMATTER: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
     private fun modeLabel(mode: GameMode): String = when (mode) {
         GameMode.SINGLE -> "单人"
@@ -241,21 +296,21 @@ object PlayFunPlugin : PluginModule {
         GameCategory.ARCADE -> "arcade"
     }
 
-    private fun resultText(result: HistoryResult?): String = when (result) {
+    internal fun resultText(result: HistoryResult?): String = when (result) {
         HistoryResult.WIN -> "胜"
         HistoryResult.LOSE -> "负"
         HistoryResult.FINISHED, null -> "完成"
     }
 
-    private fun resultFromName(name: String): HistoryResult? =
+    internal fun resultFromName(name: String): HistoryResult? =
         runCatching { HistoryResult.valueOf(name) }.getOrNull()
 
-    private fun boardSizeLabel(side: Int): String = "${side}×${side}"
+    internal fun boardSizeLabel(side: Int): String = "${side}×${side}"
 
-    private fun boardSizeValue(side: Int): String = "${side}x${side}"
+    internal fun boardSizeValue(side: Int): String = "${side}x${side}"
 
     /** 对局页路由：2048 使用滑动舞台页，棋盘/扫雷/纸牌/新双人游戏使用对应专属舞台页。 */
-    private fun playPageId(gameId: String): String = when (gameId) {
+    internal fun playPageId(gameId: String): String = when (gameId) {
         GameCatalog.ID_XIANGQI -> "xiangqi_play"
         GameCatalog.ID_GOMOKU -> "gomoku_play"
         GameCatalog.ID_MINESWEEPER -> "minesweeper_play"
@@ -304,7 +359,7 @@ object PlayFunPlugin : PluginModule {
         }
 
     /** 游戏详情页路由：按支持的模式组合分发对应详情页。 */
-    private fun detailPageId(gameId: String): String {
+    internal fun detailPageId(gameId: String): String {
         val def = GameCatalog.find(gameId)
         return when {
             gameId == GameCatalog.ID_2048 -> "game_detail"
@@ -315,11 +370,11 @@ object PlayFunPlugin : PluginModule {
         }
     }
 
-    private fun boardLabelOf(gameId: String, side: Int): String =
+    internal fun boardLabelOf(gameId: String, side: Int): String =
         GameCatalog.engine(gameId)?.boardLabel(side) ?: boardSizeLabel(side)
 
     /** 解析动作/数据请求所指向的游戏：显式参数优先，其次联机会话、最近进入的游戏，最后回落 2048。 */
-    private fun resolveGameId(
+    internal fun resolveGameId(
         storage: PluginStorage,
         params: Map<String, String>,
         session: LanSession? = null,
@@ -333,7 +388,7 @@ object PlayFunPlugin : PluginModule {
     }
 
     /** 记住最近进入的游戏，供不带参数的设置/规则页恢复上下文。 */
-    private fun rememberGame(storage: PluginStorage, gameId: String) {
+    internal fun rememberGame(storage: PluginStorage, gameId: String) {
         val settings = PlayFunStore.loadSettings(storage)
         if (settings.lastGameId != gameId) {
             PlayFunStore.saveSettings(storage, settings.copy(lastGameId = gameId))
@@ -384,7 +439,8 @@ object PlayFunPlugin : PluginModule {
         val params = context.request.params
         val current = PlayFunStore.loadSettings(storage)
         val players = params["filter_players"].orEmpty()
-            .takeIf { it in setOf("all", "single", "local", "lan") } ?: current.hubPlayers
+            .takeIf { it in setOf("all", "single", "local", "lan", "recent", "favorite") }
+            ?: current.hubPlayers
         val category = params["filter_category"].orEmpty()
             .takeIf { it in setOf("all", "puzzle", "deduction", "board", "card", "arcade") } ?: current.hubCategory
         PlayFunStore.saveSettings(storage, current.copy(hubPlayers = players, hubCategory = category))
@@ -466,31 +522,57 @@ object PlayFunPlugin : PluginModule {
             resumeItem(storage)?.let { items.add(it) }
         }
 
-        // 按「是否支持」过滤：同时支持单人+双人的游戏在三个筛选项下都能命中，且只出现一次。
+        val favorites = loadFavoriteGameIds(storage)
+        val recentTop4 = history.map { it.gameId }.distinct().take(4)
+        val recentOrder = recentTop4.withIndex().associate { (index, id) -> id to index }
+
+        // 按「是否支持 / 最近常玩 / 我的收藏」过滤，收藏置顶，其次最近常玩。
         val filtered = GameCatalog.definitions.filter { definition ->
             val playersMatch = when (settings.hubPlayers) {
                 "single" -> definition.supportsSingle
                 "local" -> definition.supportsLocal2P
                 "lan" -> definition.supportsLan
+                "recent" -> definition.id in recentOrder
+                "favorite" -> definition.id in favorites
                 else -> true
             }
             val categoryMatch = settings.hubCategory == "all" ||
                 categoryValue(definition.category) == settings.hubCategory
             playersMatch && categoryMatch
-        }
+        }.sortedWith(
+            compareByDescending<GameDefinition> { it.id in favorites }
+                .thenBy { recentOrder[it.id] ?: Int.MAX_VALUE },
+        )
         filtered.forEach { definition ->
             val records = history.filter { it.gameId == definition.id }
+            val isFav = definition.id in favorites
+            val isRecent = definition.id in recentOrder
+            val prefixBadge = when {
+                isFav -> "⭐ 收藏 · "
+                isRecent -> "🔥 常玩 · "
+                else -> ""
+            }
             items.add(
                 PluginDataItem(
                     id = "game_${definition.id}",
                     title = definition.name,
                     subtitle = definition.summary,
                     leadingText = definition.icon,
-                    badge = "${definition.playerBadge} · ${categoryLabel(definition.category)}",
+                    badge = "$prefixBadge${definition.playerBadge} · ${categoryLabel(definition.category)}",
                     footer = "已玩 ${records.size} 局",
                     clickAction = PluginAction.Navigate(
                         detailPageId(definition.id),
                         mapOf("gameId" to definition.id),
+                    ),
+                    actionsInMenu = true,
+                    actions = listOf(
+                        PluginDataAction(
+                            label = if (isFav) "取消收藏" else "收藏置顶",
+                            action = PluginAction.Host(
+                                ACTION_TOGGLE_FAVORITE,
+                                mapOf("gameId" to definition.id),
+                            ),
+                        ),
                     ),
                 ),
             )
@@ -500,6 +582,35 @@ object PlayFunPlugin : PluginModule {
             items = items,
             emptyTitle = "没有符合条件的游戏",
             emptyMessage = "换个筛选条件试试，或重置筛选。",
+        )
+    }
+
+    private fun loadFavoriteGameIds(storage: PluginStorage): Set<String> {
+        val raw = storage.get(COLLECTION_PREFS, PREF_FAVORITES_ID)?.payload ?: return emptySet()
+        return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    private fun toggleFavoriteGame(context: PluginActionContext): PluginActionResult {
+        val storage = storageOrNull(context) ?: return failure("需要存储授权")
+        val gameId = context.request.params["gameId"].orEmpty().trim()
+        val def = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
+        val current = loadFavoriteGameIds(storage).toMutableSet()
+        val added = if (current.contains(gameId)) {
+            current.remove(gameId)
+            false
+        } else {
+            current.add(gameId)
+            true
+        }
+        val payload = current.sorted().joinToString(",")
+        if (storage.get(COLLECTION_PREFS, PREF_FAVORITES_ID) == null) {
+            storage.insert(COLLECTION_PREFS, payload, PREF_FAVORITES_ID)
+        } else {
+            storage.update(COLLECTION_PREFS, PREF_FAVORITES_ID, payload)
+        }
+        return okRefresh(
+            SOURCE_HUB,
+            message = if (added) "已收藏置顶「${def.name}」" else "已取消收藏「${def.name}」",
         )
     }
 
@@ -704,465 +815,6 @@ object PlayFunPlugin : PluginModule {
             metrics = metrics,
             items = items,
             fieldValues = if (engine?.hasBoardSizeOption == true) {
-                mapOf("board_size" to boardSizeValue(side))
-            } else {
-                emptyMap()
-            },
-        )
-    }
-
-    // ---------------------------------------------------------------------
-    // 联机房间
-    // ---------------------------------------------------------------------
-
-    private fun lobbyCreate(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val session = PlayFunStore.loadLanSession(storage)
-        val gameId = resolveGameId(storage, params, session)
-        val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (!definition.supportsLan) return failure("该游戏不支持联机")
-        val engine = GameCatalog.engine(gameId)
-        val settings = PlayFunStore.loadSettings(storage)
-        val side = if (engine?.hasBoardSizeOption == true) {
-            TwentyFortyEightEngine.sanitizeBoardSize(
-                TwentyFortyEightEngine.parseBoardSize(params["board_size"]) ?: settings.boardSize,
-            )
-        } else {
-            engine?.sanitizeBoardSize(0) ?: 0
-        }
-        return try {
-            val status = PlayFunLan.bridge().startHost(gameId.take(40))
-            PlayFunStore.clearLanSession(storage)
-            if (engine?.hasBoardSizeOption == true && settings.boardSize != side) {
-                PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
-            }
-            rememberGame(storage, gameId)
-            PlayFunStore.saveLanSession(
-                storage,
-                LanSession(
-                    role = PlayFunLan.ROLE_HOST,
-                    gameId = gameId,
-                    phase = PlayFunLan.PHASE_LOBBY,
-                    port = status.port,
-                    addresses = status.addresses,
-                    lastError = status.lastError.orEmpty(),
-                    boardSize = side,
-                ),
-            )
-            okRefresh(SOURCE_LOBBY, message = "房间已创建：端口 ${status.port}")
-        } catch (error: Exception) {
-            failure(error.message ?: "创建房间失败")
-        }
-    }
-
-    private fun lobbyJoin(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val host = params["host"].orEmpty().trim()
-        if (host.isBlank()) return failure("请填写房主 IP 地址")
-        val portText = params["port"].orEmpty().trim()
-        val port = portText.toIntOrNull() ?: return failure("端口必须是数字，例如 19090")
-        val session = PlayFunStore.loadLanSession(storage)
-        val gameId = resolveGameId(storage, params, session)
-        val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        if (!definition.supportsLan) return failure("该游戏不支持联机")
-        val engine = GameCatalog.engine(gameId)
-
-        var settings = PlayFunStore.loadSettings(storage)
-        val token = settings.playerToken.ifBlank {
-            "guest-" + (1000..9999).random()
-        }
-        if (token != settings.playerToken) {
-            settings = PlayFunStore.saveSettings(storage, settings.copy(playerToken = token))
-        }
-        val side = if (engine?.hasBoardSizeOption == true) {
-            TwentyFortyEightEngine.sanitizeBoardSize(settings.boardSize)
-        } else {
-            engine?.sanitizeBoardSize(0) ?: 0
-        }
-        return try {
-            PlayFunLan.bridge().join(host, port, token)
-            PlayFunStore.clearLanSession(storage)
-            rememberGame(storage, gameId)
-            PlayFunStore.saveLanSession(
-                storage,
-                LanSession(
-                    role = PlayFunLan.ROLE_CLIENT,
-                    gameId = gameId,
-                    phase = PlayFunLan.PHASE_LOBBY,
-                    host = host,
-                    port = port,
-                    playerToken = token,
-                    boardSize = side,
-                ),
-            )
-            okRefresh(SOURCE_LOBBY, message = "正在加入 $host:$port")
-        } catch (error: Exception) {
-            failure(error.message ?: "加入房间失败")
-        }
-    }
-
-    /** 请求宿主打开内置扫码页；旧宿主没有扫码能力时提示手动输入。 */
-    private fun lobbyScan(context: PluginActionContext): PluginActionResult {
-        if (!PlayFunRuntime.qrScanSupported()) {
-            return failure("当前 LifeHub 版本不支持扫码加入，请手动输入房主 IP 与端口")
-        }
-        return PluginActionResult.RequestQrScan(
-            onResultActionId = ACTION_LOBBY_SCAN_RESULT,
-            title = "扫码加入房间",
-            hint = "将房主屏幕上的房间二维码放入取景框",
-        )
-    }
-
-    /** 宿主扫码回调：解析房间二维码并复用与手动输入完全相同的加入流程。 */
-    private fun lobbyScanResult(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val payload = context.request.params[PluginQrScanContract.PARAM_PAYLOAD]
-        val target = PlayFunQrCode.parse(payload)
-            ?: return failure("二维码不是有效的玩趣房间码")
-        val engine = GameCatalog.engine(target.gameId)
-        val settings = PlayFunStore.loadSettings(storage)
-        if (engine?.hasBoardSizeOption == true && target.boardSize != null &&
-            settings.boardSize != target.boardSize
-        ) {
-            PlayFunStore.saveSettings(storage, settings.copy(boardSize = target.boardSize))
-        }
-        val joinParams = mapOf(
-            "host" to target.host,
-            "port" to target.port.toString(),
-            "gameId" to target.gameId,
-        )
-        return lobbyJoin(context.copy(request = context.request.copy(params = joinParams)))
-    }
-
-    private fun lobbyBoardSize(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val side = TwentyFortyEightEngine.parseBoardSize(context.request.params["board_size"])
-            ?: return failure("不支持的棋盘规格")
-        val session = PlayFunStore.loadLanSession(storage)
-        val gameId = session?.gameId ?: PlayFunStore.loadSettings(storage).lastGameId
-        val engine = GameCatalog.engine(gameId)
-        if (engine != null && !engine.hasBoardSizeOption) {
-            return failure("该游戏棋盘规格固定，无需切换")
-        }
-        if (session != null) {
-            if (session.role != PlayFunLan.ROLE_HOST) {
-                return failure("棋盘规格由房主选定")
-            }
-            if (session.phase != PlayFunLan.PHASE_LOBBY) {
-                return failure("对局开始后不能修改棋盘规格")
-            }
-            PlayFunStore.saveLanSession(storage, session.copy(boardSize = side))
-        }
-        val settings = PlayFunStore.loadSettings(storage)
-        if (settings.boardSize != side) {
-            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
-        }
-        return okRefresh(SOURCE_LOBBY, message = "棋盘规格：${boardSizeLabel(side)}")
-    }
-
-    private fun lobbyRefresh(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val session = PlayFunStore.loadLanSession(storage) ?: return failure("当前没有联机房间")
-        return try {
-            val status = PlayFunLan.bridge().status()
-            val peerId = status.connectedPeers.firstOrNull().orEmpty()
-            val connected = if (session.role == PlayFunLan.ROLE_HOST) {
-                status.connectedPeers.isNotEmpty()
-            } else {
-                status.active
-            }
-            PlayFunStore.saveLanSession(
-                storage,
-                session.copy(
-                    port = if (status.port > 0) status.port else session.port,
-                    addresses = if (session.role == PlayFunLan.ROLE_HOST && status.addresses.isNotEmpty()) {
-                        status.addresses
-                    } else {
-                        session.addresses
-                    },
-                    peerId = if (session.role == PlayFunLan.ROLE_HOST && peerId.isNotBlank()) {
-                        peerId
-                    } else {
-                        session.peerId
-                    },
-                    connected = connected,
-                    lastError = status.lastError ?: session.lastError,
-                ),
-            )
-            okRefresh(SOURCE_LOBBY, message = "状态已刷新")
-        } catch (error: Exception) {
-            failure(error.message ?: "刷新联机状态失败")
-        }
-    }
-
-    private fun lobbyStart(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val session = PlayFunStore.loadLanSession(storage) ?: return failure("请先创建或加入房间")
-        if (session.phase == PlayFunLan.PHASE_PLAYING) {
-            return Navigate(playPageId(session.gameId), mapOf("gameId" to session.gameId, "mode" to "lan"))
-        }
-        if (session.phase == PlayFunLan.PHASE_FINISHED) {
-            return failure("本局已结束，请重新创建房间")
-        }
-        if (session.role == PlayFunLan.ROLE_CLIENT) {
-            return failure("等待房主开始对局，开始后再次点击进入对局")
-        }
-        if (!session.connected) return failure("等待对手加入房间")
-        if (!session.opponentReady) return failure("等待对手准备完成")
-        val engine = GameCatalog.engine(session.gameId) ?: return failure("玩法引擎不可用")
-        val startedAt = now()
-        val seed = PlayFunRuntime.seedGenerator()
-        val side = engine.sanitizeBoardSize(session.boardSize)
-        PlayFunRealtimeBus.clear()
-        val state = engine.startNew(
-            seed,
-            startedAt,
-            playFunOptions(GameMode.LAN_2P, side, localSide = 0),
-        )
-        PlayFunStore.saveActive(storage, PlayFunStore.LAN_GAME_ID, state)
-        PlayFunStore.saveLanSession(
-            storage,
-            session.copy(
-                phase = PlayFunLan.PHASE_PLAYING,
-                seed = seed,
-                startedAt = startedAt,
-                boardSize = side,
-                matchFinished = false,
-                localResult = "",
-                finishedReason = "",
-                opponentScore = 0,
-                opponentMaxTile = 0,
-                lastError = "",
-            ),
-        )
-        PlayFunLan.sendMessage(
-            session,
-            PlayFunLan.PeerMessage(
-                type = PlayFunLan.MSG_START,
-                gameId = session.gameId,
-                seed = seed,
-                startedAt = startedAt,
-                boardSize = side,
-            ),
-        )
-        return Navigate(playPageId(session.gameId), mapOf("gameId" to session.gameId, "mode" to "lan"))
-    }
-
-    private fun lobbyLeave(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val session = PlayFunStore.loadLanSession(storage)
-        if (session != null) {
-            endLanSession(storage, session, now())
-        }
-        return okRefresh(SOURCE_LOBBY, message = "已离开房间")
-    }
-
-    /** 结束当前联机会话：进行中的对局按主动结束记为负并通知对手（回合制由对端据断线判胜），然后停止/离开宿主会话。 */
-    private fun endLanSession(storage: PluginStorage, session: LanSession, nowMillis: Long) {
-        PlayFunRealtimeBus.clear()
-        if (session.phase == PlayFunLan.PHASE_PLAYING && !session.matchFinished) {
-            val state = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
-            val engine = GameCatalog.engine(session.gameId)
-            if (engine?.lanSyncMode == LanSyncMode.TURN_BASED) {
-                if (state != null) {
-                    PlayFunLan.finalizeTurnBasedMatch(
-                        storage = storage,
-                        session = session,
-                        state = state,
-                        result = HistoryResult.LOSE,
-                        reason = PlayFunLan.REASON_END,
-                        nowMillis = nowMillis,
-                        noteOverride = "主动结束",
-                    )
-                }
-            } else {
-                val finished = state?.copy(
-                    finished = true,
-                    result = HistoryResult.LOSE,
-                    elapsedMs = (nowMillis - state.startedAt).coerceAtLeast(0L),
-                )
-                PlayFunLan.finalizeMatch(
-                    storage = storage,
-                    session = session,
-                    envelope = finished,
-                    result = HistoryResult.LOSE,
-                    reason = PlayFunLan.REASON_END,
-                    nowMillis = nowMillis,
-                    notifyOpponent = true,
-                )
-            }
-        }
-        runCatching {
-            if (session.role == PlayFunLan.ROLE_HOST) {
-                PlayFunLan.bridge().stopHost()
-            } else {
-                PlayFunLan.bridge().leave()
-            }
-        }
-        PlayFunStore.clearLanSession(storage)
-    }
-
-    private fun loadLobby(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val params = context.request.params
-        val session = PlayFunStore.loadLanSession(storage)
-        val gameId = resolveGameId(storage, params, session)
-        val definition = GameCatalog.find(gameId)
-        val engine = GameCatalog.engine(gameId)
-        val metrics = ArrayList<PluginMetric>()
-        val items = ArrayList<PluginDataItem>()
-
-        if (session == null) {
-            val side = if (engine?.hasBoardSizeOption == true) {
-                TwentyFortyEightEngine.sanitizeBoardSize(PlayFunStore.loadSettings(storage).boardSize)
-            } else {
-                engine?.sanitizeBoardSize(0) ?: 0
-            }
-            metrics.add(PluginMetric(label = "状态", value = "未创建房间"))
-            metrics.add(PluginMetric(label = "游戏", value = definition?.name ?: "-"))
-            metrics.add(PluginMetric(label = "规格", value = boardLabelOf(gameId, side)))
-            metrics.add(PluginMetric(label = "房间地址", value = "-"))
-            items.add(
-                PluginDataItem(
-                    id = "hint_host",
-                    title = "我要当房主",
-                    subtitle = if (engine?.hasBoardSizeOption == true) {
-                        "先选好棋盘规格并点击「创建房间」，再把显示的 IP 与端口告诉对手。"
-                    } else {
-                        "点击「创建房间」，再把显示的 IP、端口（或二维码）告诉对手。"
-                    },
-                    leadingText = "🏠",
-                ),
-            )
-            items.add(
-                PluginDataItem(
-                    id = "hint_join",
-                    title = "我要加入",
-                    subtitle = "与房主连接同一热点/局域网，扫描房主屏幕二维码或输入 IP 与端口加入，棋盘规则由房主同步。",
-                    leadingText = "🔗",
-                ),
-            )
-            return PluginDataResult(
-                metrics = metrics,
-                items = items,
-                fieldValues = if (engine?.hasBoardSizeOption == true) {
-                    mapOf("board_size" to boardSizeValue(side))
-                } else {
-                    emptyMap()
-                },
-                emptyTitle = "尚未创建房间",
-                emptyMessage = "点击「创建房间」，或输入 IP 与端口加入。",
-            )
-        }
-
-        val side = engine?.sanitizeBoardSize(session.boardSize) ?: session.boardSize
-        val boardText = boardLabelOf(session.gameId, side)
-        val endpoint = if (session.port > 0) ":${session.port}" else ""
-        val addressText = when {
-            session.role == PlayFunLan.ROLE_HOST && session.addresses.isNotEmpty() ->
-                session.addresses.joinToString(" / ") + endpoint
-
-            session.host.isNotBlank() -> session.host + endpoint
-            else -> "-"
-        }
-        val phaseText = when (session.phase) {
-            PlayFunLan.PHASE_PLAYING -> "对局进行中"
-            PlayFunLan.PHASE_FINISHED -> "对局已结束：${resultText(resultFromName(session.localResult))}"
-            else -> if (session.connected) "已连接，等待开始" else "等待连接"
-        }
-        val opponentText = when {
-            session.opponentName.isNotBlank() -> session.opponentName
-            session.connected -> "已连接"
-            else -> "-"
-        }
-        val sessionEngine = GameCatalog.engine(session.gameId)
-        val roomQr = if (
-            session.role == PlayFunLan.ROLE_HOST &&
-            session.phase == PlayFunLan.PHASE_LOBBY &&
-            session.addresses.isNotEmpty() &&
-            session.port > 0
-        ) {
-            PluginQrCodeData(
-                payload = PlayFunQrCode.encode(
-                    host = session.addresses.first(),
-                    port = session.port,
-                    gameId = session.gameId,
-                    boardSize = if (sessionEngine?.hasBoardSizeOption == true) side else null,
-                ),
-                label = "对手扫码加入房间",
-                hint = "同一热点 / 局域网下，在加入页点「扫码加入房间」扫描此二维码",
-            )
-        } else {
-            null
-        }
-        metrics.add(PluginMetric(label = "状态", value = phaseText))
-        metrics.add(
-            PluginMetric(
-                label = "角色",
-                value = if (session.role == PlayFunLan.ROLE_HOST) "房主" else "加入者",
-            ),
-        )
-        metrics.add(PluginMetric(label = "房间地址", value = addressText))
-        metrics.add(PluginMetric(label = "规格", value = boardText))
-        metrics.add(PluginMetric(label = "对手", value = opponentText))
-
-        items.add(
-            PluginDataItem(
-                id = "room",
-                title = "游戏：${definition?.name ?: session.gameId} · $boardText",
-                subtitle = "房间地址 $addressText · 棋盘 $boardText",
-                leadingText = definition?.icon ?: "🎮",
-                badge = if (session.role == PlayFunLan.ROLE_HOST) "房主" else "加入者",
-                roomy = true,
-            ),
-        )
-        items.add(
-            PluginDataItem(
-                id = "guide",
-                title = if (session.role == PlayFunLan.ROLE_HOST) "等待对手加入" else "等待房主开始",
-                subtitle = if (session.role == PlayFunLan.ROLE_HOST) {
-                    "让对手连接同一热点并扫描上方二维码或输入 IP 与端口；对手准备完成后即可开始对局。"
-                } else {
-                    "连接成功后会自动发送准备信息；房主开始对局后，这里会出现「进入对局」入口。"
-                },
-                leadingText = "📡",
-            ),
-        )
-        if (session.lastError.isNotBlank()) {
-            items.add(
-                PluginDataItem(
-                    id = "error",
-                    title = "最近错误",
-                    subtitle = session.lastError,
-                    leadingText = "⚠️",
-                    tone = PluginDataTone.NEGATIVE,
-                ),
-            )
-        }
-        val lanGame = PlayFunStore.loadActive(storage, PlayFunStore.LAN_GAME_ID)
-        if (lanGame != null && session.phase != PlayFunLan.PHASE_LOBBY) {
-            items.add(
-                PluginDataItem(
-                    id = "enter_game",
-                    title = if (lanGame.finished) "对局已结束" else "对局进行中",
-                    subtitle = "点击进入对局页面查看棋盘与比分",
-                    leadingText = "🎯",
-                    trailing = "进入",
-                    tone = PluginDataTone.POSITIVE,
-                    clickAction = PluginAction.Navigate(
-                        playPageId(session.gameId),
-                        mapOf("gameId" to session.gameId, "mode" to "lan"),
-                    ),
-                ),
-            )
-        }
-        return PluginDataResult(
-            metrics = metrics,
-            items = items,
-            qrCode = roomQr,
-            fieldValues = if (sessionEngine?.hasBoardSizeOption == true) {
                 mapOf("board_size" to boardSizeValue(side))
             } else {
                 emptyMap()
@@ -1587,497 +1239,6 @@ object PlayFunPlugin : PluginModule {
         return okRefresh(SOURCE_PLAY)
     }
 
-    /** 《涂黑档案》：单人模式下切换案件卷宗并开始新侦查。 */
-    /** 《涂黑档案》：单人模式下切换案件卷宗并开始新侦查（支持从档案馆封面拆封直接进入证据墙）。 */
-    private fun redactedSelectCase(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val caseId = params["caseId"].orEmpty().ifBlank { params["redacted_case"].orEmpty() }.trim()
-        val navigateToPlay = params["navigateToPlay"] == "true"
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) ?: return failure("玩法引擎不可用")
-        val ctx = resolvePlay(storage, params)
-        if (ctx != null && ctx.mode == GameMode.LAN_2P) {
-            return failure("双人合作期间不可中途切换案卷")
-        }
-        val selected = RedactedCaseLibrary.find(caseId)
-        val now = now()
-        val fresh = engine.startNew(
-            seed = now,
-            nowMillis = now,
-            options = mapOf(
-                PLAYFUN_OPTION_MODE to GameMode.SINGLE.name,
-                "caseId" to selected.id,
-            ),
-        )
-        PlayFunStore.saveActive(storage, engine.singleActiveKey(fresh.boardSize), fresh)
-        rememberGame(storage, GameCatalog.ID_REDACTED)
-        return if (navigateToPlay) {
-            PluginActionResult.Navigate(
-                pageId = "redacted_play",
-                params = mapOf("gameId" to GameCatalog.ID_REDACTED),
-            )
-        } else {
-            okRefresh(
-                *playRefreshSources(GameCatalog.ID_REDACTED),
-                message = "已拆封 ${selected.code}《${selected.title}》",
-            )
-        }
-    }
-
-    /** 机密档案馆：展示 4 份牛皮纸机密档案袋封面，点击拆封进入软木证据墙。 */
-    private fun loadRedactedCases(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-        val activeCaseId = if (ctx != null && engine != null) engine.decodeBoard(ctx.state).caseId else null
-        val solvedNotes = PlayFunStore.loadHistory(storage)
-            .filter { GameCatalog.normalizeId(it.gameId) == GameCatalog.ID_REDACTED && it.result == HistoryResult.WIN }
-            .map { it.note }
-
-        val items = RedactedCaseLibrary.cases.map { c ->
-            val solved = solvedNotes.any { it.contains(c.code) || it.contains(c.title) }
-            val isActive = c.id == activeCaseId
-            PluginDataItem(
-                id = c.id,
-                title = "${c.code} · ${c.title}",
-                subtitle = c.subtitle,
-                coverAsset = c.coverAsset,
-                badge = when {
-                    isActive -> "正在侦查"
-                    solved -> "已结案"
-                    else -> "绝密待查"
-                },
-                tone = when {
-                    isActive -> PluginDataTone.NEGATIVE
-                    solved -> PluginDataTone.POSITIVE
-                    else -> PluginDataTone.NEUTRAL
-                },
-                footer = "${c.suspects.size} 名嫌疑人 · ${c.clues.size} 份涂黑笔录 · 点击拆封",
-                titleMaxLines = 2,
-                subtitleMaxLines = 2,
-                clickAction = PluginAction.Host(
-                    actionId = ACTION_REDACTED_CASE,
-                    params = mapOf(
-                        "gameId" to GameCatalog.ID_REDACTED,
-                        "caseId" to c.id,
-                        "navigateToPlay" to "true",
-                    ),
-                ),
-            )
-        }
-        return PluginDataResult(items = items)
-    }
-
-    /** 3D 机密卷宗翻页阅读器数据源。 */
-    private fun loadRedactedDossier(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-            ?: return PluginDataResult(emptyTitle = "暂无卷宗", emptyMessage = "请先从档案馆拆封一宗案件。")
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-            ?: return PluginDataResult(emptyTitle = "引擎不可用", isError = true)
-        return PluginDataResult(book = engine.buildDossierBook(ctx.state))
-    }
-
-    /** 离线沙箱 WebStage 一站式结构化快照数据源（符合宿主所有字段长度校验）。 */
-    private fun loadRedactedSnapshot(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-            ?: return PluginDataResult(emptyTitle = "暂无卷宗", emptyMessage = "请从大厅进入《涂黑档案》。")
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-            ?: return PluginDataResult(emptyTitle = "引擎不可用", isError = true)
-        val board = engine.decodeBoard(ctx.state)
-        val caseData = RedactedCaseLibrary.find(board.caseId)
-        val revealedSet = board.revealedIds.toSet()
-        val provenSet = board.provenContradictionIds.toSet()
-        val implicatedIds = engine.provenContradictions(caseData, provenSet)
-            .map { it.implicatesSuspectId }
-            .toSet()
-        val solvedNotes = PlayFunStore.loadHistory(storage)
-            .filter { GameCatalog.normalizeId(it.gameId) == GameCatalog.ID_REDACTED && it.result == HistoryResult.WIN }
-            .map { it.note }
-
-        val items = ArrayList<PluginDataItem>()
-        RedactedCaseLibrary.cases.forEach { c ->
-            val solved = solvedNotes.any { it.contains(c.code) || it.contains(c.title) }
-            items += PluginDataItem(
-                id = "case:${c.id}",
-                title = "${c.code} · ${c.title}",
-                subtitle = c.subtitle,
-                coverAsset = c.coverAsset,
-                badge = when {
-                    c.id == caseData.id -> "正在侦查"
-                    solved -> "已结案"
-                    else -> "绝密待查"
-                },
-                footer = "${c.suspects.size} 名嫌疑人 · ${c.clues.size} 份笔录",
-            )
-        }
-        caseData.timeline.forEachIndexed { idx, line ->
-            items += PluginDataItem(id = "timeline:$idx", title = line)
-        }
-        caseData.suspects.forEach { s ->
-            val badge = when {
-                ctx.state.finished && s.id == caseData.culpritId -> "本案真凶"
-                ctx.state.finished && s.id == board.accusedSuspectId -> "已指认"
-                s.id in implicatedIds -> "谎言击穿"
-                else -> "嫌疑人"
-            }
-            items += PluginDataItem(
-                id = "suspect:${s.id}",
-                title = s.name,
-                subtitle = s.alibiSummary,
-                footer = s.role,
-                badge = badge,
-                leadingArtAsset = s.portraitAsset,
-            )
-        }
-        caseData.clues.forEach { clue ->
-            val revealed = clue.id in revealedSet || ctx.state.finished
-            val viewable = engine.canViewClueContent(ctx.state, board, clue)
-            val faxShared = clue.id in board.sharedClueIds
-            val canReveal = !ctx.state.finished && !revealed &&
-                (ctx.mode == GameMode.SINGLE || clue.ownerSide == ctx.state.localSide)
-            val ownerLabel = if (clue.ownerSide == 0) "探员 A" else "探员 B"
-            val status = when {
-                viewable -> "revealed"
-                revealed -> "partner_revealed"
-                canReveal -> "sealed"
-                else -> "locked"
-            }
-            items += PluginDataItem(
-                id = "clue:${clue.id}",
-                title = "${clue.code}|${clue.source}|${clue.ownerSide}|${if (faxShared) "1" else "0"}",
-                subtitle = when {
-                    viewable -> clue.text
-                    revealed -> "【双盲加密】$ownerLabel 已拆封检视，请口头比对细节，或由搭档加密传真共享。"
-                    else -> clue.redactedHint
-                },
-                badge = status,
-                leadingText = if (clue.isEvidence) "evidence" else "testimony",
-                footer = when {
-                    viewable && faxShared -> "📠 已加密传真共享"
-                    viewable -> board.filedBy[clue.id]?.let { "由 $it 拆封" } ?: "公开档案"
-                    revealed -> "🔒 $ownerLabel 已阅 · 口头核对"
-                    canReveal -> "轻触拆封黑条"
-                    else -> "仅限 $ownerLabel 拆封"
-                },
-            )
-        }
-        caseData.methodOptions.forEach { opt ->
-            items += PluginDataItem(
-                id = "method:${opt.id}",
-                title = opt.label,
-            )
-        }
-        caseData.motiveOptions.forEach { opt ->
-            items += PluginDataItem(
-                id = "motive:${opt.id}",
-                title = opt.label,
-            )
-        }
-        caseData.contradictions.forEach { c ->
-            val proven = c.id in provenSet
-            if (proven || ctx.state.finished) {
-                items += PluginDataItem(
-                    id = "conflict:${c.id}",
-                    title = c.title,
-                    subtitle = c.explanation,
-                    footer = c.confrontationLine,
-                    badge = if (proven) "proven" else "missed",
-                    leadingText = "${c.clueA}|${c.clueB}|${c.implicatesSuspectId}",
-                )
-            }
-        }
-
-        return PluginDataResult(
-            items = items,
-            motionBoard = engine.renderBoard(ctx.state, ""),
-            fieldValues = mapOf(
-                "caseId" to caseData.id,
-                "caseCode" to caseData.code,
-                "caseTitle" to caseData.title,
-                "caseSubtitle" to caseData.subtitle,
-                "briefing" to caseData.briefing,
-                "mode" to ctx.mode.name,
-                "localSide" to ctx.state.localSide.toString(),
-                "credits" to board.credits.toString(),
-                "score" to ctx.state.score.toString(),
-                "finished" to ctx.state.finished.toString(),
-                "result" to (ctx.state.result?.name ?: ""),
-                "grade" to engine.detectiveGrade(ctx.state, board),
-                "culpritId" to if (ctx.state.finished) caseData.culpritId else "",
-                "accusedSuspectId" to (board.accusedSuspectId ?: ""),
-                "accusedMethodId" to (board.accusedMethodId ?: ""),
-                "accusedMotiveId" to (board.accusedMotiveId ?: ""),
-                "correctMethodId" to if (ctx.state.finished) caseData.correctMethodId else "",
-                "correctMotiveId" to if (ctx.state.finished) caseData.correctMotiveId else "",
-                "selectedClueId" to (board.selectedClueId ?: ""),
-                "pingedClueId" to (board.pingedClueId ?: ""),
-                "pingedBySide" to (board.pingedBySide?.toString() ?: ""),
-                "faxUsed" to board.sharedClueIds.size.toString(),
-                "faxLimit" to RedactedBoardState.MAX_FAX_SHARES.toString(),
-                "sharedClueIds" to board.sharedClueIds.joinToString(","),
-                "lastConfrontation" to board.lastConfrontation,
-                "truthSummary" to if (ctx.state.finished) caseData.truthSummary else "",
-                "revealedCount" to board.revealedIds.size.toString(),
-                "totalClues" to caseData.clues.size.toString(),
-                "provenCount" to board.provenContradictionIds.size.toString(),
-                "totalConflicts" to caseData.contradictions.size.toString(),
-            ),
-        )
-    }
-
-    private fun loadRedactedBrief(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-            ?: return PluginDataResult(emptyTitle = "暂无卷宗", emptyMessage = "请从大厅进入《涂黑档案》。")
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-            ?: return PluginDataResult(emptyTitle = "引擎不可用", isError = true)
-        val board = engine.decodeBoard(ctx.state)
-        val caseData = RedactedCaseLibrary.find(board.caseId)
-        val provenList = engine.provenContradictions(caseData, board.provenContradictionIds.toSet())
-        val items = ArrayList<PluginDataItem>()
-
-        if (ctx.state.finished) {
-            val won = ctx.state.result == HistoryResult.WIN
-            val grade = engine.detectiveGrade(ctx.state, board)
-            val accusedName = caseData.suspects.firstOrNull { it.id == board.accusedSuspectId }?.name.orEmpty()
-            items += PluginDataItem(
-                id = "verdict-${caseData.id}",
-                title = if (won) "结案通报：$grade（${ctx.state.score} 分）" else "结案通报：指认失误（指认了 $accusedName）",
-                subtitle = caseData.truthSummary,
-                leadingArtAsset = RedactedCaseLibrary.ART_STAMP_CLOSED,
-                badge = if (won) "CASE CLOSED" else "结案复盘",
-                tone = if (won) PluginDataTone.POSITIVE else PluginDataTone.NEGATIVE,
-                footer = "可点击上方「翻阅 3D 机密卷宗」查看完整结案档案",
-                titleMaxLines = 2,
-                subtitleMaxLines = 8,
-                roomy = true,
-            )
-        }
-
-        // 若证据墙上当前锁定了一条线索，优先在案台展示其完整笔录全文！
-        val selectedClue = board.selectedClueId?.let { id -> caseData.clues.firstOrNull { it.id == id } }
-        if (selectedClue != null && (selectedClue.id in board.revealedIds || ctx.state.finished)) {
-            val filer = board.filedBy[selectedClue.id]
-            items += PluginDataItem(
-                id = "inspect-${selectedClue.id}",
-                title = "📌 正在查阅：${selectedClue.code} · ${selectedClue.source}",
-                subtitle = selectedClue.text,
-                leadingArtAsset = RedactedCaseLibrary.ART_STAMP_SECRET,
-                badge = if (selectedClue.isEvidence) "物证全文" else "口供全文",
-                footer = buildString {
-                    if (filer != null) append("由「$filer」拆封归档") else append("已公开档案")
-                    if (!ctx.state.finished) append(" · 再点软木墙另一张已拆封档案即可拉红线举证")
-                },
-                tone = PluginDataTone.NEUTRAL,
-                titleMaxLines = 2,
-                subtitleMaxLines = 8,
-                roomy = true,
-            )
-        }
-
-        if (board.lastConfrontation.isNotBlank() && !ctx.state.finished) {
-            val isHit = board.lastConfrontation.startsWith("⚡")
-            items += PluginDataItem(
-                id = "confront-${board.revision}",
-                title = if (isHit) "当庭质证 · 谎言击穿" else "举证记录",
-                subtitle = board.lastConfrontation,
-                leadingArtAsset = if (isHit) RedactedCaseLibrary.ART_STAMP_BUSTED else RedactedCaseLibrary.ART_STAMP_SECRET,
-                badge = if (isHit) "红线成立" else "需再核查",
-                tone = if (isHit) PluginDataTone.NEGATIVE else PluginDataTone.NEUTRAL,
-                titleMaxLines = 2,
-                subtitleMaxLines = 6,
-                roomy = true,
-            )
-        }
-
-        items += PluginDataItem(
-            id = "brief-${caseData.id}",
-            title = "${caseData.code}《${caseData.title}》",
-            subtitle = caseData.briefing,
-            leadingArtAsset = caseData.coverAsset,
-            badge = caseData.subtitle,
-            footer = if (ctx.mode == GameMode.LAN_2P) {
-                val myTag = if (ctx.state.localSide == 0) "探员 A（A 系列）" else "探员 B（B 系列）"
-                "双人非对称合作 · 你是 $myTag · 点击顶部「3D 卷宗」可看时间线"
-            } else {
-                "拆封黑条 → 软木墙点选两张冲突档案拉红线举证 → 指认真凶"
-            },
-            titleMaxLines = 2,
-            subtitleMaxLines = 6,
-            roomy = true,
-        )
-
-        provenList.forEach { conflict ->
-            val targetName = caseData.suspects.firstOrNull { it.id == conflict.implicatesSuspectId }?.name.orEmpty()
-            items += PluginDataItem(
-                id = "conflict-${conflict.id}",
-                title = "⚡ 已击破谎言：${conflict.title}",
-                subtitle = conflict.explanation,
-                leadingArtAsset = RedactedCaseLibrary.ART_STAMP_BUSTED,
-                badge = if (targetName.isNotBlank()) "直指 $targetName" else "红线成立",
-                tone = PluginDataTone.NEGATIVE,
-                titleMaxLines = 2,
-                subtitleMaxLines = 5,
-                roomy = true,
-            )
-        }
-
-        return PluginDataResult(
-            items = items,
-            metrics = engine.renderMetrics(ctx.state, ""),
-            fieldValues = mapOf("redacted_case" to caseData.id),
-        )
-    }
-
-    private fun loadRedactedClues(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-            ?: return PluginDataResult(emptyTitle = "暂无档案", emptyMessage = "请先开启一宗案件。")
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-            ?: return PluginDataResult(emptyTitle = "引擎不可用", isError = true)
-        val board = engine.decodeBoard(ctx.state)
-        val caseData = RedactedCaseLibrary.find(board.caseId)
-        val revealedSet = board.revealedIds.toSet()
-        val bustedClueIds = engine.provenContradictions(caseData, board.provenContradictionIds.toSet())
-            .flatMap { listOf(it.clueA, it.clueB) }
-            .toSet()
-
-        val items = caseData.clues.map { clue ->
-            val revealed = clue.id in revealedSet || ctx.state.finished
-            val viewable = engine.canViewClueContent(ctx.state, board, clue)
-            val isBusted = clue.id in bustedClueIds
-            val isSelected = !ctx.state.finished && board.selectedClueId == clue.id
-            val canReveal = !ctx.state.finished && !revealed &&
-                (ctx.mode == GameMode.SINGLE || clue.ownerSide == ctx.state.localSide)
-            val ownerLabel = if (clue.ownerSide == 0) "探员 A" else "探员 B"
-            if (revealed) {
-                val filer = board.filedBy[clue.id]
-                PluginDataItem(
-                    id = clue.id,
-                    title = "${clue.code} · ${clue.source}",
-                    subtitle = if (viewable) {
-                        clue.text
-                    } else {
-                        "【双盲加密】$ownerLabel 已拆封检视，请通过口头比对细节，或由搭档加密传真共享。"
-                    },
-                    leadingArtAsset = if (isBusted) RedactedCaseLibrary.ART_STAMP_BUSTED else RedactedCaseLibrary.ART_STAMP_SECRET,
-                    badge = when {
-                        isSelected -> "已锁定"
-                        isBusted -> "红线击破"
-                        !viewable -> "搭档已阅"
-                        else -> "已拆封"
-                    },
-                    footer = buildString {
-                        if (!viewable) {
-                            append("🔒 双盲隔离 · 可点击参与跨探员红线举证")
-                        } else {
-                            if (filer != null) append("由「$filer」拆封归档") else append("结案公开档案")
-                            if (!ctx.state.finished) append(" · 点击可参与红线举证")
-                        }
-                    },
-                    tone = if (isBusted) PluginDataTone.NEGATIVE else PluginDataTone.NEUTRAL,
-                    titleMaxLines = 2,
-                    subtitleMaxLines = 6,
-                    roomy = true,
-                    clickAction = if (!ctx.state.finished) {
-                        PluginAction.Host(
-                            actionId = ACTION_PLAY_TAP,
-                            params = mapOf("gameId" to GameCatalog.ID_REDACTED, "clueId" to clue.id),
-                        )
-                    } else {
-                        null
-                    },
-                )
-            } else if (canReveal) {
-                PluginDataItem(
-                    id = clue.id,
-                    title = "${clue.code} · ████████████",
-                    subtitle = "【机密涂黑】${clue.redactedHint}（点此拆封归档上墙）",
-                    leadingArtAsset = RedactedCaseLibrary.ART_CARD_SEALED,
-                    badge = "待拆封",
-                    footer = if (ctx.mode == GameMode.LAN_2P) "你的专属权限（$ownerLabel）" else "点击拆封黑条",
-                    titleMaxLines = 2,
-                    subtitleMaxLines = 3,
-                    roomy = true,
-                    clickAction = PluginAction.Host(
-                        actionId = ACTION_PLAY_TAP,
-                        params = mapOf("gameId" to GameCatalog.ID_REDACTED, "clueId" to clue.id),
-                    ),
-                )
-            } else {
-                PluginDataItem(
-                    id = clue.id,
-                    title = "${clue.code} · ████████████",
-                    subtitle = "【权限锁定】仅限 $ownerLabel 拆封，等待搭档归档同步",
-                    leadingArtAsset = RedactedCaseLibrary.ART_CARD_SEALED,
-                    badge = "搭档权限",
-                    footer = clue.redactedHint,
-                    completed = true,
-                    titleMaxLines = 2,
-                    subtitleMaxLines = 3,
-                    roomy = true,
-                )
-            }
-        }
-        return PluginDataResult(items = items)
-    }
-
-    private fun loadRedactedSuspects(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val ctx = resolvePlay(storage, context.request.params + mapOf("gameId" to GameCatalog.ID_REDACTED))
-            ?: return PluginDataResult(emptyTitle = "暂无嫌疑人")
-        val engine = GameCatalog.engine(GameCatalog.ID_REDACTED) as? RedactedGameEngine
-            ?: return PluginDataResult(emptyTitle = "引擎不可用", isError = true)
-        val board = engine.decodeBoard(ctx.state)
-        val caseData = RedactedCaseLibrary.find(board.caseId)
-        val implicatedIds = engine.provenContradictions(caseData, board.provenContradictionIds.toSet())
-            .map { it.implicatesSuspectId }
-            .toSet()
-
-        val items = caseData.suspects.map { suspect ->
-            val isCulprit = ctx.state.finished && suspect.id == caseData.culpritId
-            val isAccused = ctx.state.finished && suspect.id == board.accusedSuspectId
-            val suspected = !ctx.state.finished && suspect.id in implicatedIds
-            val accuseAction = if (!ctx.state.finished) {
-                PluginAction.Host(
-                    actionId = ACTION_PLAY_TAP,
-                    params = mapOf("gameId" to GameCatalog.ID_REDACTED, "suspectId" to suspect.id),
-                    confirm = PluginConfirmDialog(
-                        title = "发起结案指控：${suspect.name}",
-                        message = "已击破 ${board.provenContradictionIds.size}/${caseData.contradictions.size} 处逻辑矛盾。确定将「${suspect.name}（${suspect.role}）」指认为本案真凶并立即结案吗？",
-                        confirmLabel = "当庭指认",
-                        cancelLabel = "继续调查",
-                    ),
-                )
-            } else {
-                null
-            }
-            PluginDataItem(
-                id = suspect.id,
-                title = "${suspect.name} · ${suspect.role}",
-                subtitle = suspect.alibiSummary,
-                leadingArtAsset = suspect.portraitAsset,
-                badge = when {
-                    isCulprit -> "本案真凶"
-                    isAccused -> "已指认"
-                    suspected -> "谎言击穿"
-                    else -> "嫌疑人"
-                },
-                tone = when {
-                    isCulprit || suspected -> PluginDataTone.NEGATIVE
-                    else -> PluginDataTone.NEUTRAL
-                },
-                footer = if (!ctx.state.finished) "点击档案照发起最终指认" else "",
-                titleMaxLines = 2,
-                subtitleMaxLines = 3,
-                clickAction = accuseAction,
-            )
-        }
-        return PluginDataResult(items = items)
-    }
-
     /**
      * 对局设置页的「结束本局」：设置页不带对局参数，只能按当前真实上下文判断——
      * 联机对局进行中 / 联机房间已结束待关闭时优先结束联机会话；否则结束当前规格的单人存档。
@@ -2489,271 +1650,4 @@ object PlayFunPlugin : PluginModule {
     // ---------------------------------------------------------------------
     // 历史记录
     // ---------------------------------------------------------------------
-
-    private fun historyFilter(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val current = PlayFunStore.loadSettings(storage)
-        val mode = params["filter_history_mode"].orEmpty()
-            .takeIf { it in setOf("all", "single", "local", "lan") } ?: current.historyMode
-        val gameRaw = params["filter_history_game"].orEmpty()
-        val game = when {
-            gameRaw == "all" -> "all"
-            GameCatalog.find(gameRaw) != null -> GameCatalog.normalizeId(gameRaw)
-            else -> current.historyGame
-        }
-        PlayFunStore.saveSettings(storage, current.copy(historyMode = mode, historyGame = game))
-        return okRefresh(SOURCE_HISTORY)
-    }
-
-    private fun historyReplay(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val gameId = GameCatalog.normalizeId(params["gameId"].orEmpty())
-        val definition = GameCatalog.find(gameId) ?: return failure("未知游戏：$gameId")
-        val engine = GameCatalog.engine(gameId) ?: return failure("玩法引擎不可用")
-        val mode = params["mode"].orEmpty()
-        val wantLan = mode == GameMode.LAN_2P.name || (mode.isBlank() && !definition.supportsSingle)
-        if (wantLan) {
-            rememberGame(storage, gameId)
-            return Navigate("lobby", mapOf("gameId" to gameId, "role" to "host"))
-        }
-        val settings = PlayFunStore.loadSettings(storage)
-        val side = if (engine.hasBoardSizeOption) {
-            TwentyFortyEightEngine.sanitizeBoardSize(
-                TwentyFortyEightEngine.parseBoardSize(params["side"])
-                    ?: params["side"]?.toIntOrNull()
-                    ?: settings.boardSize,
-            )
-        } else {
-            engine.sanitizeBoardSize(0)
-        }
-        if (engine.hasBoardSizeOption && settings.boardSize != side) {
-            PlayFunStore.saveSettings(storage, settings.copy(boardSize = side))
-        }
-        rememberGame(storage, gameId)
-        val wantLocal = mode == GameMode.LOCAL_2P.name && definition.supportsLocal2P
-        val replayMode = if (wantLocal) GameMode.LOCAL_2P else GameMode.SINGLE
-        val state = engine.startNew(
-            PlayFunRuntime.seedGenerator(),
-            now(),
-            playFunOptions(replayMode, side, localSide = 0),
-        )
-        PlayFunStore.saveActive(storage, engine.singleActiveKey(side), state)
-        val navParams = buildMap {
-            put("gameId", gameId)
-            put("mode", if (replayMode == GameMode.LOCAL_2P) "local" else "single")
-            if (engine.hasBoardSizeOption) put("side", side.toString())
-        }
-        return Navigate(playPageId(gameId), navParams)
-    }
-
-    private fun historyDelete(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val id = context.request.params["id"].orEmpty().trim()
-        if (id.isBlank()) return failure("缺少记录 id")
-        return if (PlayFunStore.deleteHistory(storage, id)) {
-            okRefresh(SOURCE_HISTORY, message = "已删除记录")
-        } else {
-            failure("记录不存在或已删除")
-        }
-    }
-
-    private fun historyItem(record: HistoryRecord, withActions: Boolean = true): PluginDataItem {
-        val engine = GameCatalog.engine(record.gameId)
-        val gameName = GameCatalog.find(record.gameId)?.name ?: record.gameId
-        val race = record.gameId == GameCatalog.ID_2048
-        val side = engine?.sanitizeBoardSize(record.boardSize) ?: record.boardSize
-        val boardText = engine?.boardLabel(side) ?: boardSizeLabel(side)
-        val mode = when (record.mode) {
-            GameMode.LAN_2P -> "双人热点"
-            GameMode.LOCAL_2P -> "同屏双人"
-            GameMode.SINGLE -> "单人"
-        }
-        val resultLabel = resultText(record.result)
-        val meta = if (race) {
-            val scoreLine = if (record.mode == GameMode.LAN_2P) {
-                "我方 ${formatScore(record.score)} vs ${record.opponentName.ifBlank { "对手" }} " +
-                    (record.opponentScore?.let(::formatScore) ?: "-")
-            } else {
-                "得分 ${formatScore(record.score)} · 最大 ${record.maxTile}"
-            }
-            buildString {
-                append(resultLabel)
-                append(" · ")
-                append(scoreLine)
-                append('\n')
-                append(formatDateTime(record.playedAt))
-                append(" · ")
-                append(formatDuration(record.durationSec))
-                append(" · ")
-                append(record.steps)
-                append(" 步")
-                if (record.note.isNotBlank()) {
-                    append(" · ")
-                    append(record.note)
-                }
-            }
-        } else {
-            buildString {
-                append(resultLabel)
-                if (record.mode == GameMode.LAN_2P) {
-                    append(" · 对手 ")
-                    append(record.opponentName.ifBlank { "对手" })
-                }
-                append(" · 共 ")
-                append(record.steps)
-                append(" 步")
-                if (record.note.isNotBlank()) {
-                    append(" · ")
-                    append(record.note)
-                }
-                append('\n')
-                append(formatDateTime(record.playedAt))
-                append(" · ")
-                append(formatDuration(record.durationSec))
-            }
-        }
-        val actions = if (!withActions) {
-            emptyList()
-        } else {
-            listOf(
-                PluginDataAction(
-                    label = "再来一局",
-                    action = PluginAction.Host(
-                        ACTION_HISTORY_REPLAY,
-                        mapOf(
-                            "gameId" to record.gameId,
-                            "mode" to record.mode.name,
-                            "side" to record.boardSize.toString(),
-                        ),
-                    ),
-                ),
-                PluginDataAction(
-                    label = "删除记录",
-                    action = PluginAction.Host(
-                        ACTION_HISTORY_DELETE,
-                        mapOf("id" to record.id),
-                        confirm = PluginConfirmDialog(
-                            title = "删除记录",
-                            message = "删除这条对局记录？删除后无法恢复。",
-                            confirmLabel = "删除",
-                            cancelLabel = "取消",
-                        ),
-                    ),
-                ),
-            )
-        }
-        return PluginDataItem(
-            id = record.id,
-            title = "$gameName · $boardText · $mode",
-            subtitle = meta,
-            trailing = resultLabel,
-            badge = mode,
-            subtitleMaxLines = 3,
-            tone = when (record.result) {
-                HistoryResult.WIN -> PluginDataTone.POSITIVE
-                HistoryResult.LOSE -> PluginDataTone.NEGATIVE
-                HistoryResult.FINISHED -> PluginDataTone.NEUTRAL
-            },
-            clickAction = PluginAction.Navigate(
-                detailPageId(record.gameId),
-                mapOf("gameId" to record.gameId),
-            ),
-            actions = actions,
-        )
-    }
-
-    private fun loadHistory(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val settings = PlayFunStore.loadSettings(storage)
-        val all = PlayFunStore.loadHistory(storage)
-        val totalSeconds = all.sumOf { it.durationSec }
-        val lanCount = all.count { it.mode == GameMode.LAN_2P }
-        val wins = all.count { it.mode == GameMode.LAN_2P && it.result == HistoryResult.WIN }
-        val metrics = listOf(
-            PluginMetric(label = "总场次", value = all.size.toString()),
-            PluginMetric(
-                label = "胜率",
-                value = if (lanCount > 0) "${wins * 100 / lanCount}%" else "-",
-            ),
-            PluginMetric(label = "总时长", value = formatDuration(totalSeconds)),
-        )
-        val gameFilter = if (settings.historyGame == "all") {
-            "all"
-        } else {
-            GameCatalog.normalizeId(settings.historyGame)
-        }
-        val filtered = all.filter { record ->
-            val modeMatch = when (settings.historyMode) {
-                "single" -> record.mode == GameMode.SINGLE
-                "local" -> record.mode == GameMode.LOCAL_2P
-                "lan" -> record.mode == GameMode.LAN_2P
-                else -> true
-            }
-            val gameMatch = gameFilter == "all" || record.gameId == gameFilter
-            modeMatch && gameMatch
-        }
-        val items = filtered.take(MAX_HISTORY_ITEMS).map { historyItem(it) }
-        return PluginDataResult(
-            metrics = metrics,
-            items = items,
-            emptyTitle = if (all.isEmpty()) "还没有对局记录" else "没有符合条件的记录",
-            emptyMessage = if (all.isEmpty()) {
-                "完成一局游戏后，结果会保存在这里。"
-            } else {
-                "换个筛选条件试试。"
-            },
-        )
-    }
-
-    // ---------------------------------------------------------------------
-    // 设置
-    // ---------------------------------------------------------------------
-
-    private fun settingsSave(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        val params = context.request.params
-        val current = PlayFunStore.loadSettings(storage)
-        val nickname = params["nickname"]?.trim().orEmpty()
-            .ifBlank { current.nickname }
-            .take(12)
-        val mergePulse = params["anim_merge_pulse"]?.toBooleanStrictOrNull() ?: current.mergePulse
-        val springMotion = params["anim_spring"]?.toBooleanStrictOrNull() ?: current.springMotion
-        PlayFunStore.saveSettings(
-            storage,
-            current.copy(
-                nickname = nickname.ifBlank { "玩家" },
-                mergePulse = mergePulse,
-                springMotion = springMotion,
-            ),
-        )
-        return okRefresh(SOURCE_SETTINGS, message = "设置已保存")
-    }
-
-    private fun settingsClearHistory(context: PluginActionContext): PluginActionResult {
-        val storage = storageOrNull(context) ?: return failure("需要存储授权")
-        PlayFunStore.clearHistory(storage)
-        return okRefresh(SOURCE_SETTINGS, message = "历史记录已清空")
-    }
-
-    private fun loadSettings(context: PluginPageDataContext): PluginDataResult {
-        val storage = storageOrNull(context) ?: return storageError()
-        val settings = PlayFunStore.loadSettings(storage)
-        val metrics = listOf(
-            PluginMetric(label = "玩家昵称", value = settings.nickname),
-            PluginMetric(label = "合并脉冲", value = if (settings.mergePulse) "开启" else "关闭"),
-            PluginMetric(label = "弹性位移", value = if (settings.springMotion) "开启" else "关闭"),
-        )
-        return PluginDataResult(
-            metrics = metrics,
-            fieldValues = mapOf(
-                "nickname" to settings.nickname,
-                "anim_merge_pulse" to settings.mergePulse.toString(),
-                "anim_spring" to settings.springMotion.toString(),
-            ),
-        )
-    }
-
-    private const val MAX_HISTORY_ITEMS = 100
 }
