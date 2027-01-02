@@ -33,8 +33,8 @@ android {
         applicationId = "com.lifehub.plugin.playfun"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.4.0"
     }
 
     signingConfigs {
@@ -50,7 +50,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             isDebuggable = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
@@ -89,6 +94,7 @@ dependencies {
     implementation(project(":"))
     implementation("com.lifehub:plugin-api:$lifehubSdkVersion")
     implementation("com.lifehub:plugin-runtime:$lifehubSdkVersion")
+    implementation("com.lifehub:plugin-apk-kit:$lifehubSdkVersion")
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
